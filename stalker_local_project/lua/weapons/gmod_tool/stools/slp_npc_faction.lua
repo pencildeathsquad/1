@@ -4,6 +4,8 @@ TOOL.Tab = "Utilities"
 TOOL.Command = nil
 TOOL.ConfigName = ""
 
+MsgN("[SLP NPC Faction] Stool file loaded on " .. (SERVER and "server" or "client") .. " realm.")
+
 TOOL.ClientConVar = {
     mode = "entity",
     faction = "singles"
