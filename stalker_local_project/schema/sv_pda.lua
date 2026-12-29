@@ -7,6 +7,8 @@ util.AddNetworkString("SLP_PDA_Data")
 util.AddNetworkString("SLP_PDA_Submit")
 util.AddNetworkString("SLP_PDA_AdminDelete")
 util.AddNetworkString("SLP_PDA_AdminGuideAdd")
+util.AddNetworkString("SLP_PDA_AdminGuideEdit")
+util.AddNetworkString("SLP_PDA_AdminGuideDelete")
 
 local function InitTables()
     sql.Query([[CREATE TABLE IF NOT EXISTS slp_pda_posts (
@@ -105,6 +107,26 @@ net.Receive("SLP_PDA_AdminGuideAdd",function(_,ply)
     if not valid[category] or #title<2 or #body<5 then return end
     sql.Query("INSERT INTO slp_pda_guide (category,title,body,author,created) VALUES ("..
         sql.SQLStr(category)..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..sql.SQLStr(ply:Nick())..","..os.time()..")")
+    SendData(ply)
+end)
+
+net.Receive("SLP_PDA_AdminGuideEdit",function(_,ply)
+    if not IsValid(ply) or not (ply:IsAdmin() or ply:IsSuperAdmin()) then return end
+    if not Allowed(ply,"guideedit",2) then return end
+    local id=net.ReadUInt(32)
+    local title=Clean(net.ReadString(),64)
+    local body=Clean(net.ReadString(),500)
+    if id<=0 or #title<2 or #body<5 then return end
+    sql.Query("UPDATE slp_pda_guide SET title="..sql.SQLStr(title)..", body="..sql.SQLStr(body).." WHERE id="..id)
+    SendData(ply)
+end)
+
+net.Receive("SLP_PDA_AdminGuideDelete",function(_,ply)
+    if not IsValid(ply) or not (ply:IsAdmin() or ply:IsSuperAdmin()) then return end
+    if not Allowed(ply,"guidedelete",1) then return end
+    local id=net.ReadUInt(32)
+    if id<=0 then return end
+    sql.Query("DELETE FROM slp_pda_guide WHERE id="..id)
     SendData(ply)
 end)
 
