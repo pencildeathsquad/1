@@ -19,6 +19,7 @@ function TOOL:LeftClick(trace)
     if (!IsValid(trace.Entity) or (!trace.Entity:IsNPC() and !trace.Entity:IsNextBot())) then return false end
     local mode = self:GetClientInfo("mode")
     local factionID = self:GetClientInfo("faction")
+    if (factionID == "") then factionID = nil end
     local ok
     if (mode == "class") then
         ok = SLP.NPCFactions.AssignClass(trace.Entity:GetClass(), factionID)
