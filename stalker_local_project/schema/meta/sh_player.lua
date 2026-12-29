@@ -1,0 +1,1 @@
+-- Player metadata extensions will be registered here.

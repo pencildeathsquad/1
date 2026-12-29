@@ -1,0 +1,1 @@
+-- Server-side schema initialization. Helix retains character creation and persistence.

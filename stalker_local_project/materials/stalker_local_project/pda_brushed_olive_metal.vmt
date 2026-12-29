@@ -1,0 +1,8 @@
+"UnlitGeneric"
+{
+ "$basetexture" "stalker_local_project/pda_brushed_olive_metal"
+ "$translucent" "0"
+ "$vertexcolor" "1"
+ "$vertexalpha" "1"
+ "$nolod" "1"
+}

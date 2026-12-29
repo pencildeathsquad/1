@@ -1,0 +1,1 @@
+-- Character metadata extensions will be registered here.

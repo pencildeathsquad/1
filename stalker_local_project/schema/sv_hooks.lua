@@ -1,0 +1,1 @@
+-- Server hooks reserved for Local Project gameplay systems.

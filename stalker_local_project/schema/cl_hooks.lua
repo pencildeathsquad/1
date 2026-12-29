@@ -1,0 +1,1 @@
+-- Client hooks reserved for Local Project UI extensions.

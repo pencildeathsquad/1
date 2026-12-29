@@ -1,0 +1,15 @@
+-- S.T.A.L.K.E.R. the Local Project
+Schema.name = "S.T.A.L.K.E.R. the Local Project"
+Schema.author = "Dentsonnes"
+Schema.description = "Локальная Зона. Своя история — свои правила."
+Schema.logo = "materials/stalker_local_project/logo.png"
+
+ix.faction.LoadFromDir("schema/factions")
+
+ix.util.Include("cl_schema.lua")
+ix.util.Include("sv_schema.lua")
+ix.util.Include("cl_hooks.lua")
+ix.util.Include("sh_hooks.lua")
+ix.util.Include("sv_hooks.lua")
+ix.util.Include("meta/sh_character.lua")
+ix.util.Include("meta/sh_player.lua")
