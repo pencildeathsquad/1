@@ -61,18 +61,52 @@ function NF.ApplyRelationship(ent, client)
     return false
 end
 
+local function ApplyNPCRelationship(ent, other)
+    if (!IsValid(ent) or !IsValid(other) or ent == other) then return false end
+    local firstFaction = NF.GetEffectiveFaction(ent)
+    local secondFaction = NF.GetEffectiveFaction(other)
+    if (!firstFaction or !secondFaction) then return false end
+
+    local relation = REP.GetFactionRelation(firstFaction, secondFaction)
+    local disposition = D_NU
+    if (relation == REP.RELATION.ALLY or relation == REP.RELATION.FRIENDLY) then
+        disposition = D_LI
+    elseif (relation == REP.RELATION.HOSTILE or relation == REP.RELATION.ENEMY) then
+        disposition = D_HT
+    end
+
+    if (ent:IsNPC() and isfunction(ent.AddEntityRelationship)) then
+        ent:AddEntityRelationship(other, disposition, 99)
+        return true
+    end
+
+    local adapter = ent.SLP_SetFactionRelationship or ent.SetFactionRelationship
+    if (isfunction(adapter)) then
+        adapter(ent, other, relation)
+        return true
+    end
+    return false
+end
+
 function NF.RecalculateEntity(ent)
     if (!IsValid(ent) or !NF.GetEffectiveFaction(ent)) then return end
     if (!IsSupportedAI(ent)) then
         if (!ent.SLPUnsupportedWarned) then
             ent.SLPUnsupportedWarned = true
-            ErrorNoHalt("[SLP NPC Factions] Unsupported AI adapter for " .. ent:GetClass() .. ". Faction stored, AI unchanged.\n")
+            ErrorNoHalt("[SLP NPC Factions] Unsupported AI adapter for " .. ent:GetClass() .. ". Faction stored, AI unchanged.\\n")
         end
         return
     end
 
     for _, client in ipairs(player.GetAll()) do
         NF.ApplyRelationship(ent, client)
+    end
+
+    -- Apply faction relations between assigned NPCs/NextBots as well.
+    for _, other in ipairs(ents.GetAll()) do
+        if (IsValid(other) and other != ent and (other:IsNPC() or other:IsNextBot())) then
+            ApplyNPCRelationship(ent, other)
+        end
     end
 end
 
