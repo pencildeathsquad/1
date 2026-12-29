@@ -23,6 +23,12 @@ local TABS={
 local chatLog, voiceActive = {}, {}
 local notices = {}
 local PDAData = {posts={},guide={},notes={},canModerate=false}
+local function SLP_Click(fn)
+    return function(...)
+        surface.PlaySound("buttons/button14.wav")
+        if fn then return fn(...) end
+    end
+end
 
 local function SLP_StyleEntry(entry)
     if not IsValid(entry) then return end
@@ -63,7 +69,7 @@ local function SLP_TextRequest(title,prompt,default,callback)
     local function addButton(label,x,fn)
         local b=win:Add("DButton"); b:SetText(label); b:SetFont("SLP_PDA_TAB"); b:SetTextColor(C.text); b:SetPos(x,256); b:SetSize(132,30)
         b.Paint=function(self,w,h) surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,w,h); surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1) end
-        b.DoClick=fn
+        b.DoClick=SLP_Click(fn)
     end
     addButton("ПОДТВЕРДИТЬ",180,function() local value=string.Trim(entry:GetValue() or ""); win:Close(); if callback then callback(value) end end)
     addButton("ОТМЕНА",324,function() win:Close() end)
@@ -102,12 +108,6 @@ local function SLP_ReadEntry(title,body)
     local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=SLP_Click(function() win:Close() end)
 end
 local activeBroadcasts={}
-local function SLP_Click(fn)
-    return function(...)
-        surface.PlaySound("buttons/button14.wav")
-        if fn then return fn(...) end
-    end
-end
 local function SLP_Notice(kind,author,title,body,model,faction)
     for i=#activeBroadcasts,1,-1 do if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end end
     local panel=vgui.Create("DPanel",vgui.GetWorldPanel())
