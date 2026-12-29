@@ -142,7 +142,7 @@ net.Receive("SLP_NPCFaction_ToolAssign", function(_, client)
     AssignLookTarget(client, mode, factionID == "" and nil or factionID)
 end)
 
-ix.command.Add("SLPNPCFaction", {
+ix.command.Add("SLP_NPC_Faction", {
     description = "Назначить или посмотреть фракцию NPC/NextBot.",
     adminOnly = true,
     arguments = ix.type.text,
@@ -172,7 +172,7 @@ ix.command.Add("SLPNPCFaction", {
             else ok, err = NF.AssignClass(trEnt:GetClass(), factionID) end
             return ok and "Назначение обновлено." or ("Ошибка: " .. tostring(err))
         end
-        return "Использование: /slpnpcfaction inspect | entity <factionID|clear> | class <factionID|clear>"
+        return "Использование: /slp_npc_faction inspect | entity <factionID|clear> | class <factionID|clear>"
     end
 })
 
