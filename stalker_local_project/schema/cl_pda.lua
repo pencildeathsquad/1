@@ -133,7 +133,7 @@ local function OpenPDA()
 
         if id=="map" then
             local x,y,mw,mh=22,80,w-44,h-102
-            DrawCard(x,y,mw,mh,"ЛОКАЛЬНЫЙ РАДАР // "..string.upper(mapName))
+            DrawCard(page,x,y,mw,mh,"ЛОКАЛЬНЫЙ РАДАР // "..string.upper(mapName))
             local rx,ry,rw,rh=x+14,y+42,mw-28,mh-104
             local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
             radar.Paint=function(_,radarW,radarH)
@@ -161,12 +161,12 @@ local function OpenPDA()
             local cw=(w-60)/2
             DrawCard(page,22,82,cw,190,"БИОМЕТРИЯ")
             DrawRow(page,32,122,cw-20,"ЗДОРОВЬЕ",LocalPlayer():Health().." HP",C.green)
-            DrawRow(32,158,cw-20,"БРОНЯ",LocalPlayer():Armor(),C.accent)
-            DrawRow(32,194,cw-20,"СОСТОЯНИЕ",LocalPlayer():Alive() and "АКТИВЕН" or "НЕДОСТУПЕН",C.green)
+            DrawRow(page,32,158,cw-20,"БРОНЯ",LocalPlayer():Armor(),C.accent)
+            DrawRow(page,32,194,cw-20,"СОСТОЯНИЕ",LocalPlayer():Alive() and "АКТИВЕН" or "НЕДОСТУПЕН",C.green)
             DrawCard(page,38+cw,82,cw,190,"ИДЕНТИФИКАЦИЯ")
             DrawRow(page,48+cw,122,cw-20,"ПОЗЫВНОЙ",ch and ch:GetName() or "НЕ АВТОРИЗОВАН")
-            DrawRow(48+cw,158,cw-20,"ГРУППИРОВКА",fac and fac.name or "НЕ ОПРЕДЕЛЕНА",fac and fac.color)
-            DrawRow(48+cw,194,cw-20,"ID",ch and ch:GetID() or "—",C.accent)
+            DrawRow(page,48+cw,158,cw-20,"ГРУППИРОВКА",fac and fac.name or "НЕ ОПРЕДЕЛЕНА",fac and fac.color)
+            DrawRow(page,48+cw,194,cw-20,"ID",ch and ch:GetID() or "—",C.accent)
             DrawCard(page,22,286,w-44,104,"ТЕКУЩЕЕ МЕСТОПОЛОЖЕНИЕ")
             MakeLabel(page,38,330,w-76,30,string.format("%s   //   X %.0f   Y %.0f   Z %.0f",game.GetMap(),p.x,p.y,p.z),"SLP_PDA_BODY",C.text)
         elseif id=="contacts" then
@@ -224,7 +224,7 @@ local function OpenPDA()
             MakeLabel(page,42,128,w-84,35,activeCount>0 and ("ОБНАРУЖЕНА АКТИВНОСТЬ: "..activeCount.." ПЕРЕДАЧ(И)") or "АКТИВНЫХ ГОЛОСОВЫХ ПЕРЕДАЧ НЕ ОБНАРУЖЕНО","SLP_PDA_BIG",activeCount>0 and C.green or C.muted)
             MakeLabel(page,42,178,w-84,56,"Монитор отображает только активность встроенного голосового чата Garry's Mod. Отдельная система радиоканалов пока не подключена.","SLP_PDA_BODY",C.text)
         elseif id=="board" then
-            DrawCard(22,82,w-44,190,"ДОСКА ОПЕРАТИВНЫХ ОБЪЯВЛЕНИЙ")
+            DrawCard(page,22,82,w-44,190,"ДОСКА ОПЕРАТИВНЫХ ОБЪЯВЛЕНИЙ")
             MakeLabel(page,42,130,w-84,38,"СЛУЖБА ОБЪЯВЛЕНИЙ НЕ ПОДКЛЮЧЕНА","SLP_PDA_BIG",C.warn)
             MakeLabel(page,42,182,w-84,62,"Этот модуль зарезервирован под реальные задания, контракты и объявления. Он не показывает фиктивные поручения: подключение будет выполнено вместе с игровой системой заданий.","SLP_PDA_BODY",C.text)
         end
