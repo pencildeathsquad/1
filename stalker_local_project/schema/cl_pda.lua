@@ -148,7 +148,7 @@ local function OpenPDA()
    local c=Card(22,84,w-44,150,m[1])
    Label(38,132,w-76,76,m[2],"SLP_PDA_BODY",C.warn)
   end
-  for key,btn in pairs(buttons) do btn:SetSelected(key==id) end
+  
  end
 
  for i,t in ipairs(TABS) do
