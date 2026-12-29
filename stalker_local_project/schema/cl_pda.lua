@@ -1,173 +1,239 @@
--- S.T.A.L.K.E.R. the Local Project — functional PDA shell / phase 02
+-- S.T.A.L.K.E.R. the Local Project — FIELD PDA / phase 03
+-- Client-only interface. Uses live Helix/GMod state; does not fake quest, map or reputation services.
 if not CLIENT then return end
 
 local C = {
-    bg=Color(5,8,7,250), panel=Color(14,20,16,250), panel2=Color(24,33,26,250),
-    line=Color(91,112,73,220), text=Color(220,224,207), muted=Color(145,158,127),
-    accent=Color(166,190,105), green=Color(119,190,87), warn=Color(190,151,83)
+    bg=Color(5,8,7,252), panel=Color(13,19,15,250), panel2=Color(22,31,24,250),
+    panel3=Color(30,41,31,250), line=Color(91,112,73,225), text=Color(220,224,207),
+    muted=Color(145,158,127), accent=Color(166,190,105), green=Color(119,190,87),
+    warn=Color(190,151,83), red=Color(174,89,71), blue=Color(116,157,166)
 }
 surface.CreateFont("SLP_PDA_TITLE",{font="Roboto Condensed",size=27,weight=900,extended=true})
 surface.CreateFont("SLP_PDA_TAB",{font="Roboto Condensed",size=16,weight=800,extended=true})
 surface.CreateFont("SLP_PDA_BODY",{font="Roboto",size=15,weight=500,extended=true})
 surface.CreateFont("SLP_PDA_SMALL",{font="Roboto Mono",size=11,weight=600,extended=true})
+surface.CreateFont("SLP_PDA_BIG",{font="Roboto Condensed",size=31,weight=900,extended=true})
 
 local TABS={
- {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СТАТИСТИКА","stats"},{"ОТНОШЕНИЯ","relations"},
- {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"}
+    {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СТАТИСТИКА","stats"},{"ОТНОШЕНИЯ","relations"},
+    {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"}
 }
+local chatLog, voiceActive = {}, {}
+local function AddLog(kind, author, message)
+    chatLog[#chatLog+1]={kind=kind,author=tostring(author or "СИСТЕМА"),message=tostring(message or ""),time=os.date("%H:%M:%S")}
+    while #chatLog>45 do table.remove(chatLog,1) end
+end
+hook.Add("OnPlayerChat","SLP_PDA_LogPlayerChat",function(ply,msg,teamChat,dead)
+    AddLog(teamChat and "ГРУППА" or (dead and "МЁРТВЫЕ" or "ОБЩИЙ"),IsValid(ply) and ply:Nick() or "СТАЛКЕР",msg)
+end)
+hook.Add("PlayerStartVoice","SLP_PDA_VoiceStart",function(ply) voiceActive[ply]=true end)
+hook.Add("PlayerEndVoice","SLP_PDA_VoiceEnd",function(ply) voiceActive[ply]=nil end)
+
+local function FactionOf(ply)
+    if not IsValid(ply) then return nil end
+    local ch=ply:GetCharacter()
+    return ch and ix.faction.indices[ch:GetFaction()] or nil
+end
+local function DrawCard(x,y,w,h,title)
+    surface.SetDrawColor(C.panel2); surface.DrawRect(x,y,w,h)
+    surface.SetDrawColor(C.line); surface.DrawOutlinedRect(x,y,w,h,1)
+    draw.SimpleText(title,"SLP_PDA_SMALL",x+12,y+16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+    surface.SetDrawColor(C.line.r,C.line.g,C.line.b,90); surface.DrawRect(x+10,y+30,w-20,1)
+end
+local function DrawRow(x,y,w,key,value,col)
+    surface.SetDrawColor(50,63,48,100); surface.DrawRect(x,y+30,w,1)
+    draw.SimpleText(key,"SLP_PDA_SMALL",x+8,y+15,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+    draw.SimpleText(tostring(value or "НЕТ ДАННЫХ"),"SLP_PDA_BODY",x+w-8,y+15,col or C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+end
+local function MakeLabel(parent,x,y,w,h,text,font,color)
+    local l=parent:Add("DLabel"); l:SetPos(x,y); l:SetSize(w,h); l:SetText(text)
+    l:SetFont(font or "SLP_PDA_BODY"); l:SetTextColor(color or C.text); l:SetWrap(true)
+    return l
+end
 
 local function OpenPDA()
- if IsValid(ix.gui.slpPDA) then ix.gui.slpPDA:Remove() return end
- local frame=vgui.Create("DFrame")
- ix.gui.slpPDA=frame
- frame:SetSize(math.min(ScrW()-48,1180),math.min(ScrH()-48,740))
- frame:Center() frame:SetTitle("") frame:ShowCloseButton(false) frame:SetDraggable(false) frame:MakePopup()
- frame.Paint=function(_,w,h)
-  surface.SetDrawColor(C.bg) surface.DrawRect(0,0,w,h)
-  surface.SetDrawColor(C.line) surface.DrawOutlinedRect(0,0,w,h,2)
-  surface.SetDrawColor(17,25,19,255) surface.DrawRect(10,10,w-20,54)
-  draw.SimpleText("S.T.A.L.K.E.R.  //  FIELD PDA","SLP_PDA_TITLE",25,37,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-  draw.SimpleText("ZONE NETWORK  •  LOCAL SESSION","SLP_PDA_SMALL",w-60,26,C.green,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-  draw.SimpleText(os.date("%d.%m.%Y  //  %H:%M:%S"),"SLP_PDA_SMALL",w-60,46,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-  surface.SetDrawColor(C.line) surface.DrawRect(18,72,w-36,1)
-  local pulse=math.abs(math.sin(RealTime()*2.5))
-  surface.SetDrawColor(100,220,110,80+pulse*150) surface.DrawRect(w-35,31,6,6)
- end
- frame.OnKeyCodePressed=function(self,key) if key==KEY_ESCAPE then self:Close() end end
-
- local close=frame:Add("DButton")
- close:SetText("×") close:SetFont("SLP_PDA_TITLE") close:SetTextColor(C.text)
- close:SetSize(34,32) close:SetPos(frame:GetWide()-48,20)
- close.Paint=function(self,w,h)
-  surface.SetDrawColor(self:IsHovered() and Color(80,45,36) or C.panel2) surface.DrawRect(0,0,w,h)
-  surface.SetDrawColor(C.line) surface.DrawOutlinedRect(0,0,w,h,1)
- end
- close.DoClick=function() frame:Close() end
-
- local nav=frame:Add("DPanel")
- nav:SetPos(18,84) nav:SetSize(178,frame:GetTall()-102)
- nav.Paint=function(_,w,h)
-  surface.SetDrawColor(C.panel) surface.DrawRect(0,0,w,h)
-  surface.SetDrawColor(C.line) surface.DrawOutlinedRect(0,0,w,h,1)
-  draw.SimpleText("МОДУЛИ","SLP_PDA_SMALL",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
- end
- local page=frame:Add("DPanel")
- page:SetPos(208,84) page:SetSize(frame:GetWide()-226,frame:GetTall()-102)
- page.Paint=function(_,w,h)
-  surface.SetDrawColor(C.panel) surface.DrawRect(0,0,w,h)
-  surface.SetDrawColor(C.line) surface.DrawOutlinedRect(0,0,w,h,1)
- end
-
- local active="stats"
- local buttons={}
- local function Clear()
-  for _,child in ipairs(page:GetChildren()) do child:Remove() end
- end
- local function Label(x,y,w,h,txt,font,col)
-  local l=page:Add("DLabel") l:SetPos(x,y) l:SetSize(w,h)
-  l:SetText(txt) l:SetFont(font or "SLP_PDA_BODY") l:SetTextColor(col or C.text)
-  l:SetWrap(true) return l
- end
- local function Card(x,y,w,h,title)
-  local p=page:Add("DPanel") p:SetPos(x,y) p:SetSize(w,h)
-  p.Paint=function(_,pw,ph)
-   surface.SetDrawColor(C.panel2) surface.DrawRect(0,0,pw,ph)
-   surface.SetDrawColor(C.line) surface.DrawOutlinedRect(0,0,pw,ph,1)
-   draw.SimpleText(title,"SLP_PDA_SMALL",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-   surface.SetDrawColor(C.line.r,C.line.g,C.line.b,80) surface.DrawRect(10,30,pw-20,1)
-  end
-  return p
- end
- local function Row(parent,y,w,key,value,color)
-  local r=parent:Add("DPanel") r:SetPos(10,y) r:SetSize(w-20,34)
-  r.Paint=function(_,rw,rh)
-   surface.SetDrawColor(40,50,39,100) surface.DrawRect(0,rh-1,rw,1)
-   draw.SimpleText(key,"SLP_PDA_SMALL",7,16,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-   draw.SimpleText(tostring(value or "НЕТ ДАННЫХ"),"SLP_PDA_BODY",rw-7,16,color or C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-  end
- end
- local function Populate(id)
-  active=id Clear()
-  local w,h=page:GetWide(),page:GetTall()
-  local tabTitle,tabName
-  for _,t in ipairs(TABS) do if t[2]==id then tabTitle=t[1] tabName=t[1] break end end
-  Label(22,16,w-44,34,tabTitle or "PDA","SLP_PDA_TITLE",C.accent)
-  Label(23,48,w-46,20,"FIELD TERMINAL  //  "..string.upper(id),"SLP_PDA_SMALL",C.muted)
-  local ch=LocalPlayer():GetCharacter()
-  local fac=ch and ix.faction.indices[ch:GetFaction()]
-  if id=="stats" then
-   local a=Card(22,82,w*0.48-28,190,"БИОМЕТРИЯ")
-   Row(a,40,a:GetWide(),"ЗДОРОВЬЕ",LocalPlayer():Health().." HP",C.green)
-   Row(a,76,a:GetWide(),"БРОНЯ",LocalPlayer():Armor(),C.accent)
-   Row(a,112,a:GetWide(),"СОСТОЯНИЕ",LocalPlayer():Alive() and "АКТИВЕН" or "НЕДОСТУПЕН",C.green)
-   local b=Card(w*0.5+2,82,w*0.5-24,190,"ИДЕНТИФИКАЦИЯ")
-   Row(b,40,b:GetWide(),"ПОЗЫВНОЙ",ch and ch:GetName() or "НЕ АВТОРИЗОВАН")
-   Row(b,76,b:GetWide(),"ГРУППИРОВКА",fac and fac.name or "НЕ ОПРЕДЕЛЕНА",fac and fac.color)
-   Row(b,112,b:GetWide(),"ID",ch and ch:GetID() or "—",C.accent)
-   local p=LocalPlayer():GetPos()
-   local c=Card(22,286,w-44,90,"ТЕКУЩИЕ КООРДИНАТЫ")
-   Label(36,330,w-72,28,string.format("X  %.0f     Y  %.0f     Z  %.0f",p.x,p.y,p.z),"SLP_PDA_BODY",C.text)
-  elseif id=="contacts" then
-   local y=84
-   for _,ply in ipairs(player.GetAll()) do
-    local pc=ply:GetCharacter() local pf=pc and ix.faction.indices[pc:GetFaction()]
-    local r=page:Add("DPanel") r:SetPos(22,y) r:SetSize(w-44,43)
-    r.Paint=function(_,rw,rh)
-     surface.SetDrawColor(C.panel2) surface.DrawRect(0,0,rw,rh)
-     surface.SetDrawColor(pf and pf.color or C.line) surface.DrawRect(0,0,4,rh)
-     draw.SimpleText(ply:Nick(),"SLP_PDA_BODY",13,13,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-     draw.SimpleText(pf and pf.name or "НЕ ИДЕНТИФИЦИРОВАН","SLP_PDA_SMALL",13,31,pf and pf.color or C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-     draw.SimpleText(ply==LocalPlayer() and "ЭТО ВЫ" or "В СЕТИ","SLP_PDA_SMALL",rw-12,22,C.green,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+    if IsValid(ix.gui.slpPDA) then
+        ix.gui.slpPDA:Close()
+        return
     end
-    y=y+49
-   end
-  elseif id=="relations" or id=="guide" then
-   local y=84
-   for _,f in SortedPairsByMemberValue(ix.faction.teams,"name") do
-    local r=page:Add("DPanel") r:SetPos(22,y) r:SetSize(w-44,id=="guide" and 62 or 38)
-    r.Paint=function(_,rw,rh)
-     surface.SetDrawColor(C.panel2) surface.DrawRect(0,0,rw,rh)
-     surface.SetDrawColor(f.color or C.line) surface.DrawRect(0,0,4,rh)
-     draw.SimpleText(f.name,"SLP_PDA_TAB",13,17,f.color or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-     if id=="guide" then
-      draw.SimpleText(string.sub(f.description or "Запись отсутствует.",1,130).."...","SLP_PDA_SMALL",13,43,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-     else
-      draw.SimpleText(f.index==(ch and ch:GetFaction()) and "ВАША ГРУППИРОВКА" or "РЕПУТАЦИЯ НЕ НАСТРОЕНА","SLP_PDA_SMALL",rw-12,19,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-     end
+    local frame=vgui.Create("DFrame")
+    ix.gui.slpPDA=frame
+    local fw,fh=math.min(ScrW()-36,1240),math.min(ScrH()-36,780)
+    frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
+    frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.18,0)
+    frame.Paint=function(_,w,h)
+        surface.SetDrawColor(C.bg); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,2)
+        surface.SetDrawColor(0,0,0,220); surface.DrawOutlinedRect(4,4,w-8,h-8,1)
+        surface.SetDrawColor(17,25,19,255); surface.DrawRect(10,10,w-20,54)
+        draw.SimpleText("S.T.A.L.K.E.R.  //  FIELD PDA","SLP_PDA_TITLE",25,37,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        draw.SimpleText("ZONE NETWORK  •  LOCAL SESSION","SLP_PDA_SMALL",w-64,26,C.green,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+        draw.SimpleText(os.date("%d.%m.%Y  //  %H:%M:%S"),"SLP_PDA_SMALL",w-64,46,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+        surface.SetDrawColor(C.line); surface.DrawRect(18,72,w-36,1)
+        local pulse=math.abs(math.sin(RealTime()*2.5))
+        surface.SetDrawColor(100,220,110,80+pulse*150); surface.DrawRect(w-35,31,6,6)
+        surface.SetDrawColor(100,220,110,25+pulse*40); surface.DrawOutlinedRect(w-39,27,14,14,1)
     end
-    y=y+(id=="guide" and 68 or 44)
-   end
-  else
-   local messages={
-    map={"КАРТОГРАФИЧЕСКИЙ МОДУЛЬ","Карта не подключена. Для отображения необходимы игровые map-ресурсы и навигационные данные."},
-    board={"ДОСКА ОБЪЯВЛЕНИЙ","Модуль ожидает подключения системы заданий и объявлений."},
-    radio={"РАДИОПРИЁМНИК","Нет доступного радиоканала. Модуль ожидает игровую систему радиосвязи."},
-    messages={"АРХИВ СООБЩЕНИЙ","Нет подключённого сервиса личных сообщений и системных уведомлений."}
-   }
-   local m=messages[id] or {"МОДУЛЬ","Нет данных."}
-   local c=Card(22,84,w-44,150,m[1])
-   Label(38,132,w-76,76,m[2],"SLP_PDA_BODY",C.warn)
-  end
-  
- end
+    local function ClosePDA()
+        if not IsValid(frame) or frame.slpClosing then return end
+        frame.slpClosing=true; frame:SetKeyboardInputEnabled(false); frame:SetMouseInputEnabled(false)
+        frame:AlphaTo(0,.14,0,function() if IsValid(frame) then frame:Remove() end end)
+    end
+    frame.OnKeyCodePressed=function(_,key) if key==KEY_ESCAPE then ClosePDA() end end
+    frame.OnRemove=function() if ix.gui.slpPDA==frame then ix.gui.slpPDA=nil end end
 
- for i,t in ipairs(TABS) do
-  local btn=nav:Add("DButton") buttons[t[2]]=btn
-  btn:SetText("") btn:SetPos(8,38+(i-1)*43) btn:SetSize(nav:GetWide()-16,37)
-  btn.Paint=function(self,w,h)
-   local on=active==t[2]
-   surface.SetDrawColor(on and Color(48,64,42) or (self:IsHovered() and Color(35,47,35) or C.panel2))
-   surface.DrawRect(0,0,w,h)
-   surface.SetDrawColor(on and C.accent or C.line) surface.DrawRect(0,0,3,h)
-   draw.SimpleText(string.format("%02d",i),"SLP_PDA_SMALL",10,h/2,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-   draw.SimpleText(t[1],"SLP_PDA_TAB",36,h/2,on and C.accent or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-  end
-  btn.DoClick=function() Populate(t[2]) end
- end
- Populate("stats")
+    local close=frame:Add("DButton")
+    close:SetText("×"); close:SetFont("SLP_PDA_TITLE"); close:SetTextColor(C.text)
+    close:SetSize(34,32); close:SetPos(fw-49,20)
+    close.Paint=function(self,w,h)
+        surface.SetDrawColor(self:IsHovered() and Color(80,45,36) or C.panel2); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+    end
+    close.DoClick=ClosePDA
+
+    local nav=frame:Add("DPanel"); nav:SetPos(18,84); nav:SetSize(188,fh-102)
+    nav.Paint=function(_,w,h)
+        surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+        draw.SimpleText("МОДУЛИ","SLP_PDA_SMALL",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        draw.SimpleText("SLP // FIELD UNIT","SLP_PDA_SMALL",12,h-17,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+    end
+    local page=frame:Add("DPanel"); page:SetPos(218,84); page:SetSize(fw-236,fh-102)
+    page.Paint=function(_,w,h)
+        surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+    end
+    local active="map"
+    local function ClearPage()
+        for _,child in ipairs(page:GetChildren()) do child:Remove() end
+    end
+    local function Header(title,code)
+        local w=page:GetWide()
+        MakeLabel(page,22,12,w-44,34,title,"SLP_PDA_TITLE",C.accent)
+        MakeLabel(page,23,44,w-46,20,"FIELD TERMINAL  //  "..string.upper(code),"SLP_PDA_SMALL",C.muted)
+    end
+    local function Populate(id)
+        active=id; ClearPage()
+        local w,h=page:GetWide(),page:GetTall()
+        local ch=LocalPlayer():GetCharacter()
+        local fac=FactionOf(LocalPlayer())
+        local p=LocalPlayer():GetPos()
+        local mapName=game.GetMap() or "UNKNOWN"
+        local title="МОДУЛЬ"
+        for _,t in ipairs(TABS) do if t[2]==id then title=t[1] break end end
+        Header(title,id)
+
+        if id=="map" then
+            local x,y,mw,mh=22,80,w-44,h-102
+            DrawCard(x,y,mw,mh,"ЛОКАЛЬНЫЙ РАДАР // "..string.upper(mapName))
+            local rx,ry,rw,rh=x+14,y+42,mw-28,mh-104
+            surface.SetDrawColor(7,12,9,255); surface.DrawRect(rx,ry,rw,rh)
+            surface.SetDrawColor(58,76,53,100)
+            for gx=0,10 do local xx=rx+gx*rw/10; surface.DrawLine(xx,ry,xx,ry+rh) end
+            for gy=0,8 do local yy=ry+gy*rh/8; surface.DrawLine(rx,yy,rx+rw,yy) end
+            local range=1800
+            local me=LocalPlayer()
+            for _,ply in ipairs(player.GetAll()) do
+                if IsValid(ply) and ply:Alive() then
+                    local pos=ply:GetPos()-p
+                    local px=math.Clamp(rw*.5+pos.x/range*rw*.45,rx+5,rx+rw-5)
+                    local py=math.Clamp(rh*.5-pos.y/range*rh*.45,ry+5,ry+rh-5)
+                    local f=FactionOf(ply); local col=ply==me and C.green or (f and f.color or C.warn)
+                    surface.SetDrawColor(col); surface.DrawRect(px-3,py-3,6,6)
+                    if ply==me then surface.SetDrawColor(C.green.r,C.green.g,C.green.b,80); surface.DrawOutlinedRect(px-7,py-7,14,14,1) end
+                end
+            end
+            surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(rx+rw*.5-5,ry+rh*.5-5,10,10,1)
+            MakeLabel(page, x+14,y+mh-52,mw-28,18,"ЦЕНТР — ВАША ПОЗИЦИЯ  •  МЕТКИ — ИГРОКИ СЕССИИ","SLP_PDA_SMALL",C.muted)
+            MakeLabel(page,x+14,y+mh-31,mw-28,18,string.format("X %.0f   Y %.0f   Z %.0f   //   РАДИУС %.0f u",p.x,p.y,p.z,range),"SLP_PDA_SMALL",C.text)
+        elseif id=="stats" then
+            local cw=(w-60)/2
+            DrawCard(22,82,cw,190,"БИОМЕТРИЯ")
+            DrawRow(32,122,cw-20,"ЗДОРОВЬЕ",LocalPlayer():Health().." HP",C.green)
+            DrawRow(32,158,cw-20,"БРОНЯ",LocalPlayer():Armor(),C.accent)
+            DrawRow(32,194,cw-20,"СОСТОЯНИЕ",LocalPlayer():Alive() and "АКТИВЕН" or "НЕДОСТУПЕН",C.green)
+            DrawCard(38+cw,82,cw,190,"ИДЕНТИФИКАЦИЯ")
+            DrawRow(48+cw,122,cw-20,"ПОЗЫВНОЙ",ch and ch:GetName() or "НЕ АВТОРИЗОВАН")
+            DrawRow(48+cw,158,cw-20,"ГРУППИРОВКА",fac and fac.name or "НЕ ОПРЕДЕЛЕНА",fac and fac.color)
+            DrawRow(48+cw,194,cw-20,"ID",ch and ch:GetID() or "—",C.accent)
+            DrawCard(22,286,w-44,104,"ТЕКУЩЕЕ МЕСТОПОЛОЖЕНИЕ")
+            MakeLabel(page,38,330,w-76,30,string.format("%s   //   X %.0f   Y %.0f   Z %.0f",game.GetMap(),p.x,p.y,p.z),"SLP_PDA_BODY",C.text)
+        elseif id=="contacts" then
+            local y=80
+            for _,ply in ipairs(player.GetAll()) do
+                local pf=FactionOf(ply); local row=page:Add("DPanel")
+                row:SetPos(22,y); row:SetSize(w-44,44)
+                row.Paint=function(_,rw,rh)
+                    surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
+                    surface.SetDrawColor(pf and pf.color or C.line); surface.DrawRect(0,0,4,rh)
+                    draw.SimpleText(ply:Nick(),"SLP_PDA_BODY",13,13,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(pf and pf.name or "НЕ ИДЕНТИФИЦИРОВАН","SLP_PDA_SMALL",13,31,pf and pf.color or C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(ply==LocalPlayer() and "ЭТО ВЫ" or (voiceActive[ply] and "ПЕРЕДАЧА ГОЛОСА" or "В СЕТИ"),"SLP_PDA_SMALL",rw-12,22,voiceActive[ply] and C.green or C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                end
+                y=y+50
+            end
+            if y==80 then MakeLabel(page,28,92,w-56,40,"В локальной сессии пока нет зарегистрированных контактов.","SLP_PDA_BODY",C.muted) end
+        elseif id=="guide" or id=="relations" then
+            local y=80
+            for _,f in SortedPairsByMemberValue(ix.faction.teams,"name") do
+                local row=page:Add("DPanel"); row:SetPos(22,y); row:SetSize(w-44,id=="guide" and 70 or 46)
+                row.Paint=function(_,rw,rh)
+                    surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
+                    surface.SetDrawColor(f.color or C.line); surface.DrawRect(0,0,4,rh)
+                    local dark=f.name=="Тёмное Небо" or f.name=="Грех"
+                    draw.SimpleText(string.upper(f.name),"SLP_PDA_TAB",13,17,dark and C.text or f.color or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    if id=="guide" then
+                        draw.SimpleText(f.stalkerTagline or "ЗАПИСЬ АРХИВА","SLP_PDA_SMALL",13,39,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(f.description or "ДАННЫЕ ОТСУТСТВУЮТ",1,150),"SLP_PDA_SMALL",13,56,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    else
+                        draw.SimpleText(f.index==(ch and ch:GetFaction()) and "ВАША ГРУППИРОВКА" or "ОТНОШЕНИЯ НЕ НАСТРОЕНЫ","SLP_PDA_SMALL",rw-12,23,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                    end
+                end
+                y=y+(id=="guide" and 76 or 52)
+            end
+        elseif id=="messages" then
+            DrawCard(22,80,w-44,h-102,"ПЕРЕХВАЧЕННЫЕ СООБЩЕНИЯ // ЛОКАЛЬНЫЙ ЖУРНАЛ")
+            local y=122
+            for i=math.max(1,#chatLog-17),#chatLog do
+                local item=chatLog[i]
+                if item then
+                    local line=page:Add("DPanel"); line:SetPos(34,y); line:SetSize(w-68,27)
+                    line.Paint=function(_,rw,rh)
+                        draw.SimpleText(item.time.."  ["..item.kind.."]","SLP_PDA_SMALL",2,13,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(item.author..": "..item.message,1,100),"SLP_PDA_BODY",160,13,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    end
+                    y=y+29
+                end
+            end
+            if #chatLog==0 then MakeLabel(page,36,132,w-72,40,"Журнал пуст. Новые сообщения локальной игровой сессии будут появляться здесь.","SLP_PDA_BODY",C.muted) end
+        elseif id=="radio" then
+            DrawCard(22,82,w-44,190,"МОНИТОР РАДИОЭФИРА")
+            local activeCount=0
+            for ply,isTalking in pairs(voiceActive) do if isTalking and IsValid(ply) then activeCount=activeCount+1 end end
+            MakeLabel(page,42,128,w-84,35,activeCount>0 and ("ОБНАРУЖЕНА АКТИВНОСТЬ: "..activeCount.." ПЕРЕДАЧ(И)") or "АКТИВНЫХ ГОЛОСОВЫХ ПЕРЕДАЧ НЕ ОБНАРУЖЕНО","SLP_PDA_BIG",activeCount>0 and C.green or C.muted)
+            MakeLabel(page,42,178,w-84,56,"Монитор отображает только активность встроенного голосового чата Garry's Mod. Отдельная система радиоканалов пока не подключена.","SLP_PDA_BODY",C.text)
+        elseif id=="board" then
+            DrawCard(22,82,w-44,190,"ДОСКА ОПЕРАТИВНЫХ ОБЪЯВЛЕНИЙ")
+            MakeLabel(page,42,130,w-84,38,"СЛУЖБА ОБЪЯВЛЕНИЙ НЕ ПОДКЛЮЧЕНА","SLP_PDA_BIG",C.warn)
+            MakeLabel(page,42,182,w-84,62,"Этот модуль зарезервирован под реальные задания, контракты и объявления. Он не показывает фиктивные поручения: подключение будет выполнено вместе с игровой системой заданий.","SLP_PDA_BODY",C.text)
+        end
+    end
+
+    for i,t in ipairs(TABS) do
+        local btn=nav:Add("DButton"); btn:SetText(""); btn:SetPos(8,38+(i-1)*43); btn:SetSize(nav:GetWide()-16,37)
+        btn.Paint=function(self,w,h)
+            local on=active==t[2]
+            surface.SetDrawColor(on and Color(48,64,42) or (self:IsHovered() and Color(35,47,35) or C.panel2)); surface.DrawRect(0,0,w,h)
+            surface.SetDrawColor(on and C.accent or C.line); surface.DrawRect(0,0,3,h)
+            draw.SimpleText(string.format("%02d",i),"SLP_PDA_SMALL",10,h/2,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+            draw.SimpleText(t[1],"SLP_PDA_TAB",36,h/2,on and C.accent or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        end
+        btn.DoClick=function() Populate(t[2]) end
+    end
+    Populate("map")
 end
 
 concommand.Add("slp_pda",OpenPDA)
 hook.Add("OnPlayerChat","SLP_PDA_ChatCommand",function(ply,message)
- if ply==LocalPlayer() and string.Trim(string.lower(message or ""))=="/pda" then OpenPDA() return true end
+    if ply==LocalPlayer() and string.Trim(string.lower(message or ""))=="/pda" then OpenPDA(); return true end
 end)
