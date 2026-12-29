@@ -518,7 +518,10 @@ local function OpenPDA()
             for _,post in ipairs(PDAData.posts or {}) do
                 if post.kind==(isBoard and "board" or "message") then
                     count=count+1
-                    local card=feed:Add("DPanel"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(88)
+                    local card=feed:Add("DButton"); card:SetText(""); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(88); card:SetTooltip("ОТКРЫТЬ ПОЛНЫЙ ТЕКСТ")
+                    card.DoClick=SLP_Click(function()
+                        SLP_ReadEntry((isBoard and "ОБЪЯВЛЕНИЕ // " or "СООБЩЕНИЕ // ")..(post.title or post.author or "СЕТЬ ЗОНЫ"),post.body or "Текст отсутствует.")
+                    end)
                     local avatar=card:Add("SpawnIcon"); avatar:SetPos(8,20); avatar:SetSize(42,42); avatar:SetModel(post.model and post.model~="" and post.model or "models/player/kleiner.mdl")
                     card.Paint=function(_,cw,ch)
                         surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,cw,ch)
