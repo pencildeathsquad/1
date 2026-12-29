@@ -402,7 +402,6 @@ local function OpenPDA()
                         end)
                     end)
                 end
-            end
         elseif id=="board" or id=="messages" then
             local isBoard=id=="board"
             DrawCard(page,22,80,w-44,h-102,isBoard and "ОБЪЯВЛЕНИЯ СТАЛКЕРОВ // СЕТЕВОЙ РЕЕСТР" or "ОБЩАЯ СЕТЬ // СООБЩЕНИЯ СТАЛКЕРОВ")
