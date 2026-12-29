@@ -5,7 +5,7 @@ if (!SERVER) then return end
 
 local NF = SLP.NPCFactions
 local REP = SLP.Reputation
-util.AddNetworkString("SLP_NPCFaction_ToolAssign")
+util.AddNetworkString("SLP_NPCFaction_ToolAction")
 
 sql.Query([[
     CREATE TABLE IF NOT EXISTS slp_npc_class_factions (
@@ -116,30 +116,66 @@ local function Notify(client, message)
     if (IsValid(client)) then client:ChatPrint("[SLP NPC] " .. message) end
 end
 
-local function AssignLookTarget(client, mode, factionID)
-    local tr = client:GetEyeTrace()
-    local ent = tr.Entity
-    if (!IsValid(ent) or (!ent:IsNPC() and !ent:IsNextBot())) then
-        Notify(client, "Наведи прицел на NPC или NextBot.")
-        return
-    end
-    local ok, err
-    if (mode == "entity") then
-        ok, err = NF.AssignEntity(ent, factionID)
-    elseif (mode == "class") then
-        ok, err = NF.AssignClass(ent:GetClass(), factionID)
-    end
-    if (!ok) then Notify(client, "Не удалось назначить фракцию: " .. tostring(err)) return end
-    Notify(client, factionID and ("Назначена фракция " .. factionID .. " (" .. mode .. ").") or ("Назначение очищено (" .. mode .. ")."))
+local function GetAssignmentSource(ent)
+    if (NF.IsFactionID(ent.SLPFactionID)) then return "entity" end
+    if (NF.ClassAssignments[ent:GetClass()]) then return "class" end
+    return "none"
 end
 
-net.Receive("SLP_NPCFaction_ToolAssign", function(_, client)
+net.Receive("SLP_NPCFaction_ToolAction", function(_, client)
     if (!IsAdmin(client)) then return end
+
+    local action = net.ReadString()
     local mode = net.ReadString()
     local factionID = net.ReadString()
+    local ent = net.ReadEntity()
+
+    if (action != "assign" and action != "clear" and action != "inspect") then return end
     if (mode != "entity" and mode != "class") then return end
-    if (factionID != "" and !NF.IsFactionID(factionID)) then return end
-    AssignLookTarget(client, mode, factionID == "" and nil or factionID)
+    if (!IsValid(ent) or (!ent:IsNPC() and !ent:IsNextBot())) then
+        Notify(client, "Цель не является NPC или NextBot.")
+        return
+    end
+
+    -- Prevent remote assignment by forged client messages.
+    local aimed = client:GetEyeTrace().Entity
+    if (aimed != ent or client:GetPos():DistToSqr(ent:GetPos()) > (300 * 300)) then
+        Notify(client, "Нужно смотреть прямо на NPC в пределах досягаемости инструмента.")
+        return
+    end
+
+    if (action == "inspect") then
+        local faction = NF.GetEffectiveFaction(ent) or NF.NO_FACTION
+        local source = GetAssignmentSource(ent)
+        Notify(client, "Класс: " .. ent:GetClass() .. " | Фракция: " .. faction .. " | Источник: " .. source)
+        return
+    end
+
+    if (action == "clear") then
+        local ok, err
+        if (mode == "class") then
+            ok, err = NF.AssignClass(ent:GetClass(), nil)
+        else
+            ok, err = NF.AssignEntity(ent, nil)
+        end
+        if (!ok) then Notify(client, "Не удалось очистить назначение: " .. tostring(err)) return end
+        Notify(client, mode == "class" and ("Назначение класса " .. ent:GetClass() .. " очищено.") or "Назначение этой сущности очищено.")
+        return
+    end
+
+    if (!NF.IsFactionID(factionID)) then
+        Notify(client, "Выбери корректную группировку в панели инструмента.")
+        return
+    end
+
+    local ok, err
+    if (mode == "class") then
+        ok, err = NF.AssignClass(ent:GetClass(), factionID)
+    else
+        ok, err = NF.AssignEntity(ent, factionID)
+    end
+    if (!ok) then Notify(client, "Не удалось назначить фракцию: " .. tostring(err)) return end
+    Notify(client, "Назначена фракция " .. factionID .. " (" .. mode .. ").")
 end)
 
 ix.command.Add("SLP_NPC_Faction", {
