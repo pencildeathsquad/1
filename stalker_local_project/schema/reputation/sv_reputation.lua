@@ -86,10 +86,12 @@ hook.Add("OnCharacterCreated", "SLP_Reputation_InitializeNewCharacter", function
     if (!IsCharacter(character)) then return end
     if (istable(character:GetData(REP.DATA_KEY, nil))) then return end
 
-    local faction = character:GetFaction()
-    local profile = REP.CreateStartingProfile(faction)
+    local factionIndex = character:GetFaction()
+    local faction = ix.faction.indices[factionIndex]
+    local factionID = faction and faction.uniqueID
+    local profile = REP.CreateStartingProfile(factionID)
     if (!profile) then
-        ErrorNoHalt("[SLP Reputation] Cannot initialize character: invalid faction '" .. tostring(faction) .. "'.\n")
+        ErrorNoHalt("[SLP Reputation] Cannot initialize character: invalid faction '" .. tostring(factionID) .. "'.\n")
         return
     end
 
@@ -97,8 +99,8 @@ hook.Add("OnCharacterCreated", "SLP_Reputation_InitializeNewCharacter", function
     SyncCharacter(character)
 end)
 
-hook.Add("PlayerLoadedCharacter", "SLP_Reputation_SyncOnCharacterLoad", function(client, character)
-    if (!IsValid(client) or !IsCharacter(character)) then return end
+hook.Add("CharacterLoaded", "SLP_Reputation_SyncOnCharacterLoad", function(character)
+    if (!IsCharacter(character)) then return end
 
     local profile = character:GetData(REP.DATA_KEY, nil)
     if (istable(profile)) then
