@@ -171,6 +171,10 @@ local function OpenPDA()
         surface.SetDrawColor(42,51,39,255); surface.DrawOutlinedRect(0,0,w,h,3)
         surface.SetDrawColor(8,11,9,255); surface.DrawOutlinedRect(4,4,w-8,h-8,2)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(9,9,w-18,h-18,1)
+        for _,corner in ipairs({{14,14},{w-14,14},{14,h-14},{w-14,h-14}}) do
+            surface.SetDrawColor(7,9,7,230); surface.DrawCircle(corner[1],corner[2],4,8,10,7)
+            surface.SetDrawColor(126,139,109,170); surface.DrawCircle(corner[1],corner[2],2,95,105,82)
+        end
         surface.SetDrawColor(0,0,0,220); surface.DrawOutlinedRect(4,4,w-8,h-8,1)
         surface.SetDrawColor(17,25,19,255); surface.DrawRect(10,10,w-20,54)
         draw.SimpleText("S.T.A.L.K.E.R.  //  FIELD PDA","SLP_PDA_TITLE",25,37,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
