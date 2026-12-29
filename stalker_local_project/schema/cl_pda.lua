@@ -45,7 +45,7 @@ local function SLP_InputRequest(title,prompt,default,callback)
     local function addButton(label,x,fn)
         local b=win:Add("DButton"); b:SetText(label); b:SetFont("SLP_PDA_TAB"); b:SetTextColor(C.text); b:SetPos(x,137); b:SetSize(132,34)
         b.Paint=function(self,w,h) surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,w,h); surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1) end
-        b.DoClick=fn
+        b.DoClick=SLP_Click(fn)
     end
     addButton("ПОДТВЕРДИТЬ",180,function() local value=string.Trim(entry:GetValue() or ""); win:Close(); if callback then callback(value) end end)
     addButton("ОТМЕНА",324,function() win:Close() end)
@@ -79,7 +79,7 @@ local function SLP_Confirm(message,title,yesLabel,yesFn,noLabel,noFn)
     local function addButton(label,x,fn)
         local b=win:Add("DButton"); b:SetText(label); b:SetFont("SLP_PDA_TAB"); b:SetTextColor(C.text); b:SetPos(x,116); b:SetSize(120,32)
         b.Paint=function(self,w,h) surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,w,h); surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1) end
-        b.DoClick=function() win:Close(); if fn then fn() end end
+        b.DoClick=SLP_Click(function() win:Close(); if fn then fn() end end)
     end
     addButton(yesLabel or "ПОДТВЕРДИТЬ",170,yesFn); addButton(noLabel or "ОТМЕНА",300,noFn)
 end
@@ -99,18 +99,24 @@ local function SLP_ReadEntry(title,body)
         draw.SimpleText("СПРАВОЧНЫЙ МАТЕРИАЛ // ЛОКАЛЬНАЯ БАЗА","SLP_PDA_SMALL",20,53,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
     end
     local text=win:Add("DTextEntry"); text:SetPos(18,76); text:SetSize(524,286); text:SetMultiline(true); text:SetVerticalScrollbarEnabled(true); text:SetText(body or "Нет подробной записи."); SLP_StyleEntry(text); text:SetEditable(false)
-    local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=function() win:Close() end
+    local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=SLP_Click(function() win:Close() end)
 end
 local activeBroadcasts={}
+local function SLP_Click(fn)
+    return function(...)
+        surface.PlaySound("buttons/button14.wav")
+        if fn then return fn(...) end
+    end
+end
 local function SLP_Notice(kind,author,title,body,model,faction)
     for i=#activeBroadcasts,1,-1 do if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end end
     local panel=vgui.Create("DPanel",vgui.GetWorldPanel())
     panel:SetSize(math.min(440,ScrW()-32),112)
     local index=#activeBroadcasts+1
-    panel:SetPos(ScrW()-panel:GetWide()-18,90+(index-1)*122)
+    panel:SetPos(ScrW()-panel:GetWide()-18,90)
     panel:SetAlpha(0)
     panel:AlphaTo(245,.2,0)
-    panel:SetZPos(32760)
+    panel:SetZPos(30000+index)
     panel:SetMouseInputEnabled(true)
     panel.Paint=function(self,w,h)
         surface.SetDrawColor(7,12,9,220); surface.DrawRect(0,0,w,h)
@@ -137,15 +143,13 @@ local function SLP_Notice(kind,author,title,body,model,faction)
         surface.SetDrawColor(self:IsHovered() and C.red or C.panel2); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
     end
-    close.DoClick=function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(p) if IsValid(p) then p:Remove() end end) end end
+    close.DoClick=SLP_Click(function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(p) if IsValid(p) then p:Remove() end end) end end)
     activeBroadcasts[#activeBroadcasts+1]=panel
     surface.PlaySound("buttons/button15.wav")
     timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(p) if IsValid(p) then p:Remove() end end) end end)
-    for i,p in ipairs(activeBroadcasts) do
-        if not IsValid(p) then table.remove(activeBroadcasts,i) end
+    for i=#activeBroadcasts,1,-1 do
+        if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end
     end
-    local live=0
-    for _,p in ipairs(activeBroadcasts) do if IsValid(p) then live=live+1; p:SetPos(ScrW()-p:GetWide()-18,90+(live-1)*122) end end
 end
 local function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
 local function AddLog(kind, author, message)
@@ -242,7 +246,7 @@ local function OpenPDA()
         surface.SetDrawColor(self:IsHovered() and Color(80,45,36) or C.panel2); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
     end
-    close.DoClick=ClosePDA
+    close.DoClick=SLP_Click(ClosePDA)
 
     local nav=frame:Add("DPanel"); nav:SetPos(18,84); nav:SetSize(188,fh-102)
     nav.Paint=function(_,w,h)
@@ -296,16 +300,33 @@ local function OpenPDA()
                 for _,ply in ipairs(player.GetAll()) do
                     if IsValid(ply) and ply:Alive() then
                         local pos=ply:GetPos()-origin
-                        local px=math.Clamp(radarW*.5+pos.x/range*radarW*.45,5,radarW-5)
-                        local py=math.Clamp(radarH*.5-pos.y/range*radarH*.45,5,radarH-5)
-                        local f=FactionOf(ply); local col=ply==me and C.green or (f and f.color or C.warn)
-                        surface.SetDrawColor(col); surface.DrawRect(px-3,py-3,6,6)
-                        if ply==me then surface.SetDrawColor(C.green.r,C.green.g,C.green.b,80); surface.DrawOutlinedRect(px-7,py-7,14,14,1) end
+                        if pos:LengthSqr()<=range*range then
+                            local px=math.Clamp(radarW*.5+pos.x/range*radarW*.45,5,radarW-5)
+                            local py=math.Clamp(radarH*.5-pos.y/range*radarH*.45,5,radarH-5)
+                            local f=FactionOf(ply); local col=ply==me and C.green or (f and f.color or C.warn)
+                            surface.SetDrawColor(col); surface.DrawRect(px-3,py-3,6,6)
+                            if ply==me then surface.SetDrawColor(C.green.r,C.green.g,C.green.b,80); surface.DrawOutlinedRect(px-7,py-7,14,14,1) end
+                        end
+                    end
+                end
+                for _,npc in ipairs(ents.GetAll()) do
+                    if IsValid(npc) and (npc:IsNPC() or npc:IsNextBot()) then
+                        local alive=true
+                        if npc.Health and npc:Health()<=0 then alive=false end
+                        if alive then
+                            local pos=npc:GetPos()-origin
+                            if pos:LengthSqr()<=range*range then
+                                local px=math.Clamp(radarW*.5+pos.x/range*radarW*.45,5,radarW-5)
+                                local py=math.Clamp(radarH*.5-pos.y/range*radarH*.45,5,radarH-5)
+                                surface.SetDrawColor(C.red); surface.DrawRect(px-3,py-3,6,6)
+                                surface.SetDrawColor(C.warn); surface.DrawOutlinedRect(px-5,py-5,10,10,1)
+                            end
+                        end
                     end
                 end
                 surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(radarW*.5-5,radarH*.5-5,10,10,1)
             end
-            MakeLabel(page, x+14,y+mh-52,mw-28,18,"ЦЕНТР — ВАША ПОЗИЦИЯ  •  МЕТКИ — ИГРОКИ СЕССИИ","SLP_PDA_SMALL",C.muted)
+            MakeLabel(page, x+14,y+mh-52,mw-28,18,"ЦЕНТР — ВАША ПОЗИЦИЯ  •  МЕТКИ: ИГРОКИ / NPC","SLP_PDA_SMALL",C.muted)
             MakeLabel(page,x+14,y+mh-31,mw-28,18,string.format("X %.0f   Y %.0f   Z %.0f   //   РАДИУС %.0f u",p.x,p.y,p.z,range),"SLP_PDA_SMALL",C.text)
         elseif id=="stats" then
             local cw=(w-60)/2
@@ -389,7 +410,7 @@ local function OpenPDA()
                         draw.SimpleText(string.sub(entry.title or "",1,titleLimit),"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         if selected~="ГРУППИРОВКИ" then draw.SimpleText(string.sub(entry.body or "",1,math.max(10,math.floor((cw-28)/7))),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
                     end
-                    card.DoClick=function()
+                    card.DoClick=SLP_Click(function()
                         if selected=="ЗАМЕТКИ" then
                             SLP_InputRequest("ЛИЧНАЯ ЗАМЕТКА","Название:",entry.title or "",function(title)
                                 SLP_TextRequest("ЛИЧНАЯ ЗАМЕТКА","ТЕКСТ ЗАМЕТКИ:",entry.body or "",function(body)
@@ -405,15 +426,15 @@ local function OpenPDA()
                         else
                             SLP_ReadEntry("АРХИВ ЗОНЫ // "..entry.title,entry.body or "Нет подробной записи.")
                         end
-                    end
+                    end)
                     if (PDAData.canModerate and entry.id) or (selected=="ЗАМЕТКИ" and entry.id) then
                         local del=card:Add("DButton"); del:SetText("×"); del:SetSize(24,22); del:SetPos(0,0); del:SetVisible(true); SLP_StyleButton(del)
                         card.PerformLayout=function(self,cw,ch) if IsValid(del) then del:SetPos(cw-30,5) end end
-                        del.DoClick=function()
+                        del.DoClick=SLP_Click(function()
                             SLP_Confirm("Удалить запись из справочника?","РЕДАКТОР АРХИВА","УДАЛИТЬ",function()
                                 if selected=="ЗАМЕТКИ" then net.Start("SLP_PDA_NoteDelete") else net.Start("SLP_PDA_AdminGuideDelete") end; net.WriteUInt(tonumber(entry.id) or 0,32); net.SendToServer()
                             end,"ОТМЕНА",function() end)
-                        end
+                        end)
                     end
                 end
                 if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
@@ -427,29 +448,29 @@ local function OpenPDA()
                     surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
                     surface.SetDrawColor(selected==category and C.accent or C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                 end
-                btn.DoClick=function()
+                btn.DoClick=SLP_Click(function()
                     selected=category; FillGuide()
                     if IsValid(add) then
                         add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ")
                         add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ")
                     end
-                end
+                end)
             end
             FillGuide()
             add=page:Add("DButton"); add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28); add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ"); SLP_StyleButton(add)
-            add.DoClick=function()
+            add.DoClick=SLP_Click(function()
                     SLP_InputRequest("НОВАЯ ЗАПИСЬ","Введите название записи:", "",function(title)
                         SLP_TextRequest("НОВАЯ ЗАПИСЬ","ОПИСАНИЕ ЗАПИСИ:", "",function(body)
                             if selected=="ЗАМЕТКИ" then net.Start("SLP_PDA_NoteAdd"); net.WriteString(title); net.WriteString(body) else net.Start("SLP_PDA_AdminGuideAdd"); net.WriteString(selected); net.WriteString(title); net.WriteString(body) end; net.SendToServer()
                         end)
                     end)
-                end
+                end)
         elseif id=="board" or id=="messages" then
             local isBoard=id=="board"
             DrawCard(page,22,80,w-44,h-102,isBoard and "ОБЪЯВЛЕНИЯ СТАЛКЕРОВ // СЕТЕВОЙ РЕЕСТР" or "ОБЩАЯ СЕТЬ // СООБЩЕНИЯ СТАЛКЕРОВ")
             local add=page:Add("DButton"); add:SetText(isBoard and "РАЗМЕСТИТЬ ОБЪЯВЛЕНИЕ" or "НАПИСАТЬ СООБЩЕНИЕ")
             add:SetPos(w-244,12); add:SetSize(220,28); SLP_StyleButton(add)
-            add.DoClick=function()
+            add.DoClick=SLP_Click(function()
                 local function submit(title)
                     SLP_TextRequest("СЕТЬ ЗОНЫ",isBoard and "ТЕКСТ ОБЪЯВЛЕНИЯ (ДО 500 СИМВОЛОВ):" or "ТЕКСТ СООБЩЕНИЯ (ДО 500 СИМВОЛОВ):","",function(body)
                         if body=="" then return end
@@ -461,7 +482,7 @@ local function OpenPDA()
                 else
                     submit("")
                 end
-            end
+            end)
             local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
             local feedBar=feed:GetVBar()
             feedBar:SetWide(10)
@@ -486,11 +507,11 @@ local function OpenPDA()
                     if PDAData.canModerate then
                         local del=card:Add("DButton"); del:SetText("×"); del:SetSize(26,26); del:SetVisible(true); SLP_StyleButton(del)
                         card.PerformLayout=function(self,cw,ch) if IsValid(del) then del:SetPos(cw-34,31) end end
-                        del.DoClick=function()
+                        del.DoClick=SLP_Click(function()
                             SLP_Confirm("Удалить публикацию?","МОДЕРАЦИЯ","УДАЛИТЬ",function()
                                 net.Start("SLP_PDA_AdminDelete"); net.WriteUInt(tonumber(post.id) or 0,32); net.SendToServer()
                             end,"ОТМЕНА",function() end)
-                        end
+                        end)
                     end
                 end
             end
@@ -517,7 +538,7 @@ local function OpenPDA()
             draw.SimpleText(string.format("%02d",i),"SLP_PDA_SMALL",10,h/2,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
             draw.SimpleText(t[1],"SLP_PDA_TAB",36,h/2,on and C.accent or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         end
-        btn.DoClick=function() Populate(t[2]) end
+        btn.DoClick=SLP_Click(function() Populate(t[2]) end)
     end
     Populate("map")
     frame.SLPRefresh=function() Populate(active) end
@@ -534,6 +555,10 @@ net.Receive("SLP_PDA_Notify",function()
     local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString()
     local body=net.ReadString(); local model=net.ReadString(); local faction=net.ReadString()
     SLP_Notice(kind,author,title,body,model,faction)
-    chat.AddText(Color(166,190,105),"[ПДА] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(220,224,207),kind=="ОБЪЯВЛЕНИЕ" and (title or "") or (body or ""))
+    if kind=="ОБЪЯВЛЕНИЕ" then
+        chat.AddText(Color(166,190,105),"[ОБЪЯВЛЕНИЕ] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(166,190,105),title or "",Color(220,224,207)," — ",body or "")
+    else
+        chat.AddText(Color(166,190,105),"[СООБЩЕНИЕ] ",Color(220,224,207),author,Color(145,158,127)," // ",body or "")
+    end
 end)
 concommand.Add("slp_pda",OpenPDA)
