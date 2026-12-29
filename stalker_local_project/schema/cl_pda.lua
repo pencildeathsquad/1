@@ -18,7 +18,7 @@ local TABS={
     {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СТАТИСТИКА","stats"},{"ОТНОШЕНИЯ","relations"},
     {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"}
 }
-local chatLog, voiceActive = {}, {}
+local chatLog, voiceActive = {}, {}\nlocal PDAData = {posts={},guide={},canModerate=false}\nlocal function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
 local function AddLog(kind, author, message)
     chatLog[#chatLog+1]={kind=kind,author=tostring(author or "СИСТЕМА"),message=tostring(message or ""),time=os.date("%H:%M:%S")}
     while #chatLog>45 do table.remove(chatLog,1) end
@@ -184,23 +184,83 @@ local function OpenPDA()
                 y=y+50
             end
             if y==80 then MakeLabel(page,28,92,w-56,40,"В локальной сессии пока нет зарегистрированных контактов.","SLP_PDA_BODY",C.muted) end
-        elseif id=="guide" or id=="relations" then
-            local y=80
-            for _,f in SortedPairsByMemberValue(ix.faction.teams,"name") do
-                local row=page:Add("DPanel"); row:SetPos(22,y); row:SetSize(w-44,id=="guide" and 70 or 46)
-                row.Paint=function(_,rw,rh)
-                    surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
-                    surface.SetDrawColor(f.color or C.line); surface.DrawRect(0,0,4,rh)
-                    local dark=f.name=="Тёмное Небо" or f.name=="Грех"
-                    draw.SimpleText(string.upper(f.name),"SLP_PDA_TAB",13,17,dark and C.text or f.color or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                    if id=="guide" then
-                        draw.SimpleText(f.stalkerTagline or "ЗАПИСЬ АРХИВА","SLP_PDA_SMALL",13,39,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(f.description or "ДАННЫЕ ОТСУТСТВУЮТ",1,150),"SLP_PDA_SMALL",13,56,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                    else
-                        draw.SimpleText(f.index==(ch and ch:GetFaction()) and "ВАША ГРУППИРОВКА" or "ОТНОШЕНИЯ НЕ НАСТРОЕНЫ","SLP_PDA_SMALL",rw-12,23,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+        elseif id=="relations" then
+            local relation={
+                ["Одиночки"]={["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["ОКСОП"]="НАПРЯЖЁННО",["Долг"]="НЕЙТРАЛЬНО",["Свобода"]="ДРУЖЕСТВЕННО",["Чистое Небо"]="ДРУЖЕСТВЕННО",["Наёмники"]="НЕЙТРАЛЬНО",["Тёмное Небо"]="НЕИЗВЕСТНО",["Грех"]="НЕИЗВЕСТНО",["Неизвестные"]="НЕИЗВЕСТНО"},
+                ["Долг"]={["Свобода"]="ВРАЖДА",["Бандиты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Одиночки"]="НЕЙТРАЛЬНО",["ОКСОП"]="СИТУАТИВНО",["Чистое Небо"]="НЕЙТРАЛЬНО",["Наёмники"]="СИТУАТИВНО"},
+                ["Свобода"]={["Долг"]="ВРАЖДА",["Бандиты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Одиночки"]="ДРУЖЕСТВЕННО",["Чистое Небо"]="ДРУЖЕСТВЕННО",["ОКСОП"]="НАПРЯЖЁННО",["Наёмники"]="СИТУАТИВНО"},
+                ["Чистое Небо"]={["Одиночки"]="ДРУЖЕСТВЕННО",["Свобода"]="ДРУЖЕСТВЕННО",["Долг"]="НЕЙТРАЛЬНО",["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Монолит"]="ВРАЖДА"},
+                ["Бандиты"]={["Одиночки"]="ВРАЖДА",["Долг"]="ВРАЖДА",["Свобода"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Ренегаты"]="СИТУАТИВНО"},
+                ["Монолит"]={["Одиночки"]="ВРАЖДА",["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Долг"]="ВРАЖДА",["Свобода"]="ВРАЖДА",["Чистое Небо"]="ВРАЖДА",["ОКСОП"]="ВРАЖДА",["Наёмники"]="ВРАЖДА"},
+                ["Ренегаты"]={["Одиночки"]="ВРАЖДА",["Бандиты"]="СИТУАТИВНО",["Долг"]="ВРАЖДА",["Свобода"]="ВРАЖДА",["Чистое Небо"]="ВРАЖДА"},
+                ["ОКСОП"]={["Одиночки"]="НАПРЯЖЁННО",["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Долг"]="СИТУАТИВНО",["Свобода"]="НАПРЯЖЁННО"},
+                ["Наёмники"]={["Одиночки"]="СИТУАТИВНО",["Долг"]="СИТУАТИВНО",["Свобода"]="СИТУАТИВНО",["Монолит"]="ВРАЖДА"},
+            }
+            local own=fac and fac.name or ""
+            local y=82
+            for _,other in ipairs(player.GetAll()) do end
+            for _,faction in SortedPairsByMemberValue(ix.faction.teams,"name") do
+                if faction.name~=own then
+                    local status=(relation[own] and relation[own][faction.name]) or "НЕТ ДОСТОВЕРНЫХ ДАННЫХ"
+                    local col=status=="ВРАЖДА" and C.red or (status=="ДРУЖЕСТВЕННО" and C.green or (status=="НЕИЗВЕСТНО" and C.warn or C.muted))
+                    local row=page:Add("DPanel"); row:SetPos(22,y); row:SetSize(w-44,35)
+                    row.Paint=function(_,rw,rh)
+                        surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
+                        surface.SetDrawColor(faction.color or C.line); surface.DrawRect(0,0,4,rh)
+                        draw.SimpleText(faction.name,"SLP_PDA_BODY",13,18,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(status,"SLP_PDA_SMALL",rw-12,18,col,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                    end
+                    y=y+40
+                end
+            end
+            MakeLabel(page,24,h-36,w-48,20,"ОЦЕНКА ПО МОТИВАМ И СОБЫТИЯМ КАНОНА; НЕ ЯВЛЯЕТСЯ ДИНАМИЧЕСКОЙ РЕПУТАЦИЕЙ.","SLP_PDA_SMALL",C.muted)
+        elseif id=="guide" then
+            local categories={"ГРУППИРОВКИ","МУТАНТЫ","АРТЕФАКТЫ","ОРУЖИЕ","БОЕПРИПАСЫ","СНАРЯЖЕНИЕ","АНОМАЛИИ","ПРОЧЕЕ"}
+            local selected="ГРУППИРОВКИ"
+            local list=page:Add("DScrollPanel"); list:SetPos(22,126); list:SetSize(w-44,h-145)
+            local function FillGuide()
+                list:Clear()
+                local items={}
+                if selected=="ГРУППИРОВКИ" then
+                    for _,faction in SortedPairsByMemberValue(ix.faction.teams,"name") do
+                        items[#items+1]={title=faction.name,body=faction.description or faction.stalkerTagline or ""}
                     end
                 end
-                y=y+(id=="guide" and 76 or 52)
+                for _,entry in ipairs(PDAData.guide or {}) do if entry.category==selected then items[#items+1]=entry end end
+                for _,entry in ipairs(items) do
+                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(58); card:SetText("")
+                    card.Paint=function(self,cw,ch)
+                        surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
+                        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+                        draw.SimpleText(entry.title,"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(entry.body or "",1,150),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    end
+                    card.DoClick=function()
+                        Derma_Message(entry.body or "Нет подробной записи.","АРХИВ ЗОНЫ // "..entry.title,"ЗАКРЫТЬ")
+                    end
+                end
+                if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
+            end
+            local tabX=22
+            for _,category in ipairs(categories) do
+                local btn=page:Add("DButton"); btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
+                btn:SetPos(tabX,82); btn:SetSize(92,34); tabX=tabX+96
+                btn.Paint=function(self,cw,ch)
+                    surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
+                    surface.SetDrawColor(selected==category and C.accent or C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+                end
+                btn.DoClick=function() selected=category; FillGuide() end
+            end
+            FillGuide()
+            if PDAData.canModerate then
+                local add=page:Add("DButton"); add:SetText("ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28)
+                add.DoClick=function()
+                    Derma_StringRequest("НОВАЯ ЗАПИСЬ","Введите название записи:", "",function(title)
+                        Derma_StringRequest("НОВАЯ ЗАПИСЬ","Введите описание:", "",function(body)
+                            net.Start("SLP_PDA_AdminGuideAdd"); net.WriteString(selected); net.WriteString(title); net.WriteString(body); net.SendToServer()
+                        end)
+                    end)
+                end
             end
         elseif id=="messages" then
             DrawCard(page,22,80,w-44,h-102,"ПЕРЕХВАЧЕННЫЕ СООБЩЕНИЯ // ЛОКАЛЬНЫЙ ЖУРНАЛ")
