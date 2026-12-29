@@ -376,6 +376,7 @@ local function OpenPDA()
                 end
                 if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
             end
+            local add
             local tabX=22
             for _,category in ipairs(categories) do
                 local btn=page:Add("DButton"); btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
@@ -384,12 +385,17 @@ local function OpenPDA()
                     surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
                     surface.SetDrawColor(selected==category and C.accent or C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                 end
-                btn.DoClick=function() selected=category; FillGuide() end
+                btn.DoClick=function()
+                    selected=category; FillGuide()
+                    if IsValid(add) then
+                        add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ")
+                        add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ")
+                    end
+                end
             end
             FillGuide()
-            if PDAData.canModerate or selected=="ЗАМЕТКИ" then
-                local add=page:Add("DButton"); add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28); SLP_StyleButton(add)
-                add.DoClick=function()
+            add=page:Add("DButton"); add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28); add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ"); SLP_StyleButton(add)
+            add.DoClick=function()
                     SLP_InputRequest("НОВАЯ ЗАПИСЬ","Введите название записи:", "",function(title)
                         SLP_InputRequest("НОВАЯ ЗАПИСЬ","Введите описание:", "",function(body)
                             if selected=="ЗАМЕТКИ" then net.Start("SLP_PDA_NoteAdd"); net.WriteString(title); net.WriteString(body) else net.Start("SLP_PDA_AdminGuideAdd"); net.WriteString(selected); net.WriteString(title); net.WriteString(body) end; net.SendToServer()
