@@ -34,16 +34,24 @@ local function FactionOf(ply)
     local ch=ply:GetCharacter()
     return ch and ix.faction.indices[ch:GetFaction()] or nil
 end
-local function DrawCard(x,y,w,h,title)
-    surface.SetDrawColor(C.panel2); surface.DrawRect(x,y,w,h)
-    surface.SetDrawColor(C.line); surface.DrawOutlinedRect(x,y,w,h,1)
-    draw.SimpleText(title,"SLP_PDA_SMALL",x+12,y+16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-    surface.SetDrawColor(C.line.r,C.line.g,C.line.b,90); surface.DrawRect(x+10,y+30,w-20,1)
+local function DrawCard(parent,x,y,w,h,title)
+    local card=parent:Add("DPanel"); card:SetPos(x,y); card:SetSize(w,h)
+    card.Paint=function(_,cw,ch)
+        surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,cw,ch)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+        draw.SimpleText(title,"SLP_PDA_SMALL",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        surface.SetDrawColor(C.line.r,C.line.g,C.line.b,90); surface.DrawRect(10,30,cw-20,1)
+    end
+    return card
 end
-local function DrawRow(x,y,w,key,value,col)
-    surface.SetDrawColor(50,63,48,100); surface.DrawRect(x,y+30,w,1)
-    draw.SimpleText(key,"SLP_PDA_SMALL",x+8,y+15,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-    draw.SimpleText(tostring(value or "НЕТ ДАННЫХ"),"SLP_PDA_BODY",x+w-8,y+15,col or C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+local function DrawRow(parent,x,y,w,key,value,col)
+    local row=parent:Add("DPanel"); row:SetPos(x,y); row:SetSize(w,32)
+    row.Paint=function(_,rw,rh)
+        surface.SetDrawColor(50,63,48,100); surface.DrawRect(0,rh-1,rw,1)
+        draw.SimpleText(key,"SLP_PDA_SMALL",8,15,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        draw.SimpleText(tostring(value or "НЕТ ДАННЫХ"),"SLP_PDA_BODY",rw-8,15,col or C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+    end
+    return row
 end
 local function MakeLabel(parent,x,y,w,h,text,font,color)
     local l=parent:Add("DLabel"); l:SetPos(x,y); l:SetSize(w,h); l:SetText(text)
@@ -127,36 +135,39 @@ local function OpenPDA()
             local x,y,mw,mh=22,80,w-44,h-102
             DrawCard(x,y,mw,mh,"ЛОКАЛЬНЫЙ РАДАР // "..string.upper(mapName))
             local rx,ry,rw,rh=x+14,y+42,mw-28,mh-104
-            surface.SetDrawColor(7,12,9,255); surface.DrawRect(rx,ry,rw,rh)
-            surface.SetDrawColor(58,76,53,100)
-            for gx=0,10 do local xx=rx+gx*rw/10; surface.DrawLine(xx,ry,xx,ry+rh) end
-            for gy=0,8 do local yy=ry+gy*rh/8; surface.DrawLine(rx,yy,rx+rw,yy) end
-            local range=1800
-            local me=LocalPlayer()
-            for _,ply in ipairs(player.GetAll()) do
-                if IsValid(ply) and ply:Alive() then
-                    local pos=ply:GetPos()-p
-                    local px=math.Clamp(rw*.5+pos.x/range*rw*.45,rx+5,rx+rw-5)
-                    local py=math.Clamp(rh*.5-pos.y/range*rh*.45,ry+5,ry+rh-5)
-                    local f=FactionOf(ply); local col=ply==me and C.green or (f and f.color or C.warn)
-                    surface.SetDrawColor(col); surface.DrawRect(px-3,py-3,6,6)
-                    if ply==me then surface.SetDrawColor(C.green.r,C.green.g,C.green.b,80); surface.DrawOutlinedRect(px-7,py-7,14,14,1) end
+            local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
+            radar.Paint=function(_,radarW,radarH)
+                surface.SetDrawColor(7,12,9,255); surface.DrawRect(0,0,radarW,radarH)
+                surface.SetDrawColor(58,76,53,100)
+                for gx=0,10 do local xx=gx*radarW/10; surface.DrawLine(xx,0,xx,radarH) end
+                for gy=0,8 do local yy=gy*radarH/8; surface.DrawLine(0,yy,radarW,yy) end
+                local range=1800
+                local me=LocalPlayer(); local origin=me:GetPos()
+                for _,ply in ipairs(player.GetAll()) do
+                    if IsValid(ply) and ply:Alive() then
+                        local pos=ply:GetPos()-origin
+                        local px=math.Clamp(radarW*.5+pos.x/range*radarW*.45,5,radarW-5)
+                        local py=math.Clamp(radarH*.5-pos.y/range*radarH*.45,5,radarH-5)
+                        local f=FactionOf(ply); local col=ply==me and C.green or (f and f.color or C.warn)
+                        surface.SetDrawColor(col); surface.DrawRect(px-3,py-3,6,6)
+                        if ply==me then surface.SetDrawColor(C.green.r,C.green.g,C.green.b,80); surface.DrawOutlinedRect(px-7,py-7,14,14,1) end
+                    end
                 end
+                surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(radarW*.5-5,radarH*.5-5,10,10,1)
             end
-            surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(rx+rw*.5-5,ry+rh*.5-5,10,10,1)
             MakeLabel(page, x+14,y+mh-52,mw-28,18,"ЦЕНТР — ВАША ПОЗИЦИЯ  •  МЕТКИ — ИГРОКИ СЕССИИ","SLP_PDA_SMALL",C.muted)
             MakeLabel(page,x+14,y+mh-31,mw-28,18,string.format("X %.0f   Y %.0f   Z %.0f   //   РАДИУС %.0f u",p.x,p.y,p.z,range),"SLP_PDA_SMALL",C.text)
         elseif id=="stats" then
             local cw=(w-60)/2
-            DrawCard(22,82,cw,190,"БИОМЕТРИЯ")
-            DrawRow(32,122,cw-20,"ЗДОРОВЬЕ",LocalPlayer():Health().." HP",C.green)
+            DrawCard(page,22,82,cw,190,"БИОМЕТРИЯ")
+            DrawRow(page,32,122,cw-20,"ЗДОРОВЬЕ",LocalPlayer():Health().." HP",C.green)
             DrawRow(32,158,cw-20,"БРОНЯ",LocalPlayer():Armor(),C.accent)
             DrawRow(32,194,cw-20,"СОСТОЯНИЕ",LocalPlayer():Alive() and "АКТИВЕН" or "НЕДОСТУПЕН",C.green)
-            DrawCard(38+cw,82,cw,190,"ИДЕНТИФИКАЦИЯ")
-            DrawRow(48+cw,122,cw-20,"ПОЗЫВНОЙ",ch and ch:GetName() or "НЕ АВТОРИЗОВАН")
+            DrawCard(page,38+cw,82,cw,190,"ИДЕНТИФИКАЦИЯ")
+            DrawRow(page,48+cw,122,cw-20,"ПОЗЫВНОЙ",ch and ch:GetName() or "НЕ АВТОРИЗОВАН")
             DrawRow(48+cw,158,cw-20,"ГРУППИРОВКА",fac and fac.name or "НЕ ОПРЕДЕЛЕНА",fac and fac.color)
             DrawRow(48+cw,194,cw-20,"ID",ch and ch:GetID() or "—",C.accent)
-            DrawCard(22,286,w-44,104,"ТЕКУЩЕЕ МЕСТОПОЛОЖЕНИЕ")
+            DrawCard(page,22,286,w-44,104,"ТЕКУЩЕЕ МЕСТОПОЛОЖЕНИЕ")
             MakeLabel(page,38,330,w-76,30,string.format("%s   //   X %.0f   Y %.0f   Z %.0f",game.GetMap(),p.x,p.y,p.z),"SLP_PDA_BODY",C.text)
         elseif id=="contacts" then
             local y=80
@@ -192,7 +203,7 @@ local function OpenPDA()
                 y=y+(id=="guide" and 76 or 52)
             end
         elseif id=="messages" then
-            DrawCard(22,80,w-44,h-102,"ПЕРЕХВАЧЕННЫЕ СООБЩЕНИЯ // ЛОКАЛЬНЫЙ ЖУРНАЛ")
+            DrawCard(page,22,80,w-44,h-102,"ПЕРЕХВАЧЕННЫЕ СООБЩЕНИЯ // ЛОКАЛЬНЫЙ ЖУРНАЛ")
             local y=122
             for i=math.max(1,#chatLog-17),#chatLog do
                 local item=chatLog[i]
@@ -207,7 +218,7 @@ local function OpenPDA()
             end
             if #chatLog==0 then MakeLabel(page,36,132,w-72,40,"Журнал пуст. Новые сообщения локальной игровой сессии будут появляться здесь.","SLP_PDA_BODY",C.muted) end
         elseif id=="radio" then
-            DrawCard(22,82,w-44,190,"МОНИТОР РАДИОЭФИРА")
+            DrawCard(page,22,82,w-44,190,"МОНИТОР РАДИОЭФИРА")
             local activeCount=0
             for ply,isTalking in pairs(voiceActive) do if isTalking and IsValid(ply) then activeCount=activeCount+1 end end
             MakeLabel(page,42,128,w-84,35,activeCount>0 and ("ОБНАРУЖЕНА АКТИВНОСТЬ: "..activeCount.." ПЕРЕДАЧ(И)") or "АКТИВНЫХ ГОЛОСОВЫХ ПЕРЕДАЧ НЕ ОБНАРУЖЕНО","SLP_PDA_BIG",activeCount>0 and C.green or C.muted)
