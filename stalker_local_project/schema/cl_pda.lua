@@ -103,6 +103,7 @@ local function SLP_ReadEntry(title,body)
 end
 local activeBroadcasts={}
 local function SLP_Notice(kind,author,title,body,model,faction)
+    for i=#activeBroadcasts,1,-1 do if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end end
     local panel=vgui.Create("DPanel",vgui.GetWorldPanel())
     panel:SetSize(math.min(440,ScrW()-32),112)
     local index=#activeBroadcasts+1
@@ -136,10 +137,10 @@ local function SLP_Notice(kind,author,title,body,model,faction)
         surface.SetDrawColor(self:IsHovered() and C.red or C.panel2); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
     end
-    close.DoClick=function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(_,p) if IsValid(p) then p:Remove() end end) end end
+    close.DoClick=function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(p) if IsValid(p) then p:Remove() end end) end end
     activeBroadcasts[#activeBroadcasts+1]=panel
     surface.PlaySound("buttons/button15.wav")
-    timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(_,p) if IsValid(p) then p:Remove() end end) end end)
+    timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(p) if IsValid(p) then p:Remove() end end) end end)
     for i,p in ipairs(activeBroadcasts) do
         if not IsValid(p) then table.remove(activeBroadcasts,i) end
     end
@@ -461,6 +462,12 @@ local function OpenPDA()
                 end
             end
             local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
+            local feedBar=feed:GetVBar()
+            feedBar:SetWide(10)
+            feedBar.Paint=function(_,bw,bh) surface.SetDrawColor(5,9,7,210); surface.DrawRect(0,0,bw,bh) end
+            feedBar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawRect(1,1,bw-2,bh-2) end
+            feedBar.btnUp.Paint=function() end
+            feedBar.btnDown.Paint=function() end
             local count=0
             for _,post in ipairs(PDAData.posts or {}) do
                 if post.kind==(isBoard and "board" or "message") then
@@ -471,8 +478,8 @@ local function OpenPDA()
                         surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                         draw.SimpleText(isBoard and string.sub(post.title or "",1,42) or "", "SLP_PDA_TAB",58,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,48),"SLP_PDA_TAB",58,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(post.body,1,isBoard and 78 or 112),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,math.max(12,math.floor((cw-155)/7))),"SLP_PDA_TAB",58,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.body,1,math.max(12,math.floor((cw-155)/7))),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         draw.SimpleText(os.date("%d.%m %H:%M",tonumber(post.created) or os.time()),"SLP_PDA_SMALL",cw-12,16,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                     end
                     if PDAData.canModerate then
