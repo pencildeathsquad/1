@@ -1,5 +1,5 @@
 -- S.T.A.L.K.E.R. the Local Project
--- Stage 09.2: canonical faction relationship matrix.
+-- Stage 09.2: canonical baseline faction relationship matrix.
 -- This matrix is independent from personal character reputation.
 
 SLP = SLP or {}
@@ -15,8 +15,6 @@ REP.RELATION = {
     ENEMY = "ENEMY"
 }
 
--- Directed lookup table. Unspecified ordinary-faction pairs are NEUTRAL
--- until their canonical relationship is explicitly approved and entered.
 REP.FACTION_RELATIONS = {}
 
 local function SetPair(firstID, secondID, relation)
@@ -27,12 +25,13 @@ local function SetPair(firstID, secondID, relation)
     REP.FACTION_RELATIONS[secondID][firstID] = relation
 end
 
+-- Every faction is allied with itself.
 for _, factionID in ipairs(REP.FACTION_IDS) do
     SetPair(factionID, factionID, REP.RELATION.ALLY)
 end
 
--- Absolute hostility: Monolith and Sin are hostile to every other faction,
--- including each other. Personal reputation cannot override this rule.
+-- Monolith and Sin are absolute enemies of every other faction,
+-- including each other. Personal reputation cannot override this.
 for _, absoluteID in ipairs({"monolith", "sin"}) do
     for _, otherID in ipairs(REP.FACTION_IDS) do
         if (absoluteID != otherID) then
@@ -41,6 +40,27 @@ for _, absoluteID in ipairs({"monolith", "sin"}) do
     end
 end
 
+-- Canonical long-term faction conflicts seen across the original games.
+SetPair("singles", "bandits", REP.RELATION.ENEMY)
+SetPair("dolg", "freedom", REP.RELATION.ENEMY)
+SetPair("clear_sky", "renegades", REP.RELATION.ENEMY)
+
+-- Recurring hostile relations. These are hostile, but not treated as
+-- absolute/irreversible enmity by the personal-reputation rules.
+SetPair("dolg", "bandits", REP.RELATION.HOSTILE)
+SetPair("freedom", "bandits", REP.RELATION.HOSTILE)
+
+-- OKSOP represents the Zone's military structure. Canonically, military
+-- units oppose unauthorized stalkers and are in conflict with Freedom,
+-- Duty and independent stalkers. Do not infer a military alliance with Duty.
+for _, factionID in ipairs({
+    "singles", "bandits", "renegades", "dolg", "freedom", "mercenaries"
+}) do
+    SetPair("oksoop", factionID, REP.RELATION.HOSTILE)
+end
+
+-- All other ordinary faction pairs remain NEUTRAL as a conservative baseline.
+-- This avoids inventing permanent alliances from temporary story situations.
 function REP.GetFactionRelation(firstID, secondID)
     if (!REP.IsFactionID(firstID) or !REP.IsFactionID(secondID)) then
         return nil
