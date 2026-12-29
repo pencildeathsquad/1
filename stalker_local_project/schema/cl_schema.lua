@@ -155,9 +155,3 @@ hook.Add("OnCharacterMenuCreated", "SLP_TotalRework_FactionContrast", function(m
         walk(creation)
     end)
 end)
-
--- Standalone PDA access command; character menu buttons remain the primary entry point.
-concommand.Add("slp_pda", function()
-    if IsValid(ix.gui.slpPDA) then ix.gui.slpPDA:Remove() end
-    if isfunction(OpenPDA) then OpenPDA() end
-end)
