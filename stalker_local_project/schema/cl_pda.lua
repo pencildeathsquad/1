@@ -362,7 +362,7 @@ local function OpenPDA()
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                         draw.SimpleText(entry.title,"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(entry.body or "",1,85),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        if selected~="ГРУППИРОВКИ" then draw.SimpleText(string.sub(entry.body or "",1,85),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
                     end
                     card.DoClick=function()
                         if selected=="ЗАМЕТКИ" then
@@ -382,9 +382,8 @@ local function OpenPDA()
                         end
                     end
                     if (PDAData.canModerate and entry.id) or (selected=="ЗАМЕТКИ" and entry.id) then
-                        local del=card:Add("DButton"); del:SetText("×"); del:SetSize(24,22); del:SetPos(card:GetWide()-30,5); del:SetVisible(false); SLP_StyleButton(del)
-                        card.OnCursorEntered=function() if IsValid(del) then del:SetVisible(true) end end
-                        card.OnCursorExited=function() if IsValid(del) then del:SetVisible(false) end end
+                        local del=card:Add("DButton"); del:SetText("×"); del:SetSize(24,22); del:SetPos(0,0); del:SetVisible(true); SLP_StyleButton(del)
+                        card.PerformLayout=function(self,cw,ch) if IsValid(del) then del:SetPos(cw-30,5) end end
                         del.DoClick=function()
                             SLP_Confirm("Удалить запись из справочника?","РЕДАКТОР АРХИВА","УДАЛИТЬ",function()
                                 if selected=="ЗАМЕТКИ" then net.Start("SLP_PDA_NoteDelete") else net.Start("SLP_PDA_AdminGuideDelete") end; net.WriteUInt(tonumber(entry.id) or 0,32); net.SendToServer()
@@ -426,11 +425,17 @@ local function OpenPDA()
             local add=page:Add("DButton"); add:SetText(isBoard and "РАЗМЕСТИТЬ ОБЪЯВЛЕНИЕ" or "НАПИСАТЬ СООБЩЕНИЕ")
             add:SetPos(w-244,12); add:SetSize(220,28); SLP_StyleButton(add)
             add.DoClick=function()
-                SLP_InputRequest(isBoard and "ОБЪЯВЛЕНИЕ" or "СООБЩЕНИЕ","Заголовок:", "",function(title)
-                    SLP_TextRequest("СЕТЬ ЗОНЫ","ТЕКСТ ПУБЛИКАЦИИ (ДО 500 СИМВОЛОВ):","",function(body)
-                        net.Start("SLP_PDA_Submit"); net.WriteString(isBoard and "board" or "message"); net.WriteString(title); net.WriteString(body); net.SendToServer()
+                local function submit(title)
+                    SLP_TextRequest("СЕТЬ ЗОНЫ",isBoard and "ТЕКСТ ОБЪЯВЛЕНИЯ (ДО 500 СИМВОЛОВ):" or "ТЕКСТ СООБЩЕНИЯ (ДО 500 СИМВОЛОВ):","",function(body)
+                        if body=="" then return end
+                        net.Start("SLP_PDA_Submit"); net.WriteString(isBoard and "board" or "message"); net.WriteString(title or ""); net.WriteString(body); net.SendToServer()
                     end)
-                end)
+                end
+                if isBoard then
+                    SLP_InputRequest("ОБЪЯВЛЕНИЕ","ЗАГОЛОВОК ОБЪЯВЛЕНИЯ:","",function(title) if title~="" then submit(title) end end)
+                else
+                    submit("")
+                end
             end
             local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
             local count=0
@@ -442,17 +447,14 @@ local function OpenPDA()
                     card.Paint=function(_,cw,ch)
                         surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
-                        surface.SetScissorRect(56,4,cw-96,ch-4,true)
-                        draw.SimpleText(post.title,"SLP_PDA_TAB",58,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,110),"SLP_PDA_TAB",58,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(post.body,1,105),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        surface.SetScissorRect(0,0,0,0,false)
+                        draw.SimpleText(isBoard and string.sub(post.title or "",1,42) or "", "SLP_PDA_TAB",58,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,48),"SLP_PDA_TAB",58,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.body,1,isBoard and 78 or 112),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         draw.SimpleText(os.date("%d.%m %H:%M",tonumber(post.created) or os.time()),"SLP_PDA_SMALL",cw-12,16,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                     end
                     if PDAData.canModerate then
-                        local del=card:Add("DButton"); del:SetText("УДАЛИТЬ"); del:SetSize(74,22); del:SetPos(card:GetWide()-86,35); del:SetVisible(false); SLP_StyleButton(del)
-                        card.OnCursorEntered=function() if IsValid(del) then del:SetVisible(true) end end
-                        card.OnCursorExited=function() if IsValid(del) then del:SetVisible(false) end end
+                        local del=card:Add("DButton"); del:SetText("×"); del:SetSize(26,26); del:SetVisible(true); SLP_StyleButton(del)
+                        card.PerformLayout=function(self,cw,ch) if IsValid(del) then del:SetPos(cw-34,31) end end
                         del.DoClick=function()
                             SLP_Confirm("Удалить публикацию?","МОДЕРАЦИЯ","УДАЛИТЬ",function()
                                 net.Start("SLP_PDA_AdminDelete"); net.WriteUInt(tonumber(post.id) or 0,32); net.SendToServer()
