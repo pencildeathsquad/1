@@ -18,7 +18,9 @@ local TABS={
     {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СТАТИСТИКА","stats"},{"ОТНОШЕНИЯ","relations"},
     {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"}
 }
-local chatLog, voiceActive = {}, {}\nlocal PDAData = {posts={},guide={},canModerate=false}\nlocal function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
+local chatLog, voiceActive = {}, {}
+local PDAData = {posts={},guide={},canModerate=false}
+local function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
 local function AddLog(kind, author, message)
     chatLog[#chatLog+1]={kind=kind,author=tostring(author or "СИСТЕМА"),message=tostring(message or ""),time=os.date("%H:%M:%S")}
     while #chatLog>45 do table.remove(chatLog,1) end
@@ -126,6 +128,7 @@ local function OpenPDA()
         local ch=LocalPlayer():GetCharacter()
         local fac=FactionOf(LocalPlayer())
         local p=LocalPlayer():GetPos()
+        local range=1800
         local mapName=game.GetMap() or "UNKNOWN"
         local title="МОДУЛЬ"
         for _,t in ipairs(TABS) do if t[2]==id then title=t[1] break end end
@@ -135,7 +138,11 @@ local function OpenPDA()
             local x,y,mw,mh=22,80,w-44,h-102
             DrawCard(page,x,y,mw,mh,"ЛОКАЛЬНЫЙ РАДАР // "..string.upper(mapName))
             local rx,ry,rw,rh=x+14,y+42,mw-28,mh-104
-            local overview=Material("overviews/"..mapName..".png","smooth")\n            if not overview:IsError() then\n                local mapImage=page:Add("DImage"); mapImage:SetPos(rx,ry); mapImage:SetSize(rw,rh); mapImage:SetMaterial(overview)\n            end\n            local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
+            local overview=Material("overviews/"..mapName..".png","smooth")
+            if not overview:IsError() then
+                local mapImage=page:Add("DImage"); mapImage:SetPos(rx,ry); mapImage:SetSize(rw,rh); mapImage:SetMaterial(overview)
+            end
+            local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
             radar.Paint=function(_,radarW,radarH)
                 surface.SetDrawColor(7,12,9,overview:IsError() and 255 or 165); surface.DrawRect(0,0,radarW,radarH)
                 surface.SetDrawColor(58,76,53,100)
@@ -173,15 +180,16 @@ local function OpenPDA()
             local y=80
             for _,ply in ipairs(player.GetAll()) do
                 local pf=FactionOf(ply); local row=page:Add("DPanel")
-                row:SetPos(22,y); row:SetSize(w-44,44)
+                row:SetPos(22,y); row:SetSize(w-44,52)
+                local avatar=row:Add("SpawnIcon"); avatar:SetPos(7,6); avatar:SetSize(40,40); avatar:SetModel(ply:GetModel() or "models/player/kleiner.mdl")
                 row.Paint=function(_,rw,rh)
                     surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
                     surface.SetDrawColor(pf and pf.color or C.line); surface.DrawRect(0,0,4,rh)
-                    draw.SimpleText(ply:Nick(),"SLP_PDA_BODY",13,13,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                    draw.SimpleText(pf and pf.name or "НЕ ИДЕНТИФИЦИРОВАН","SLP_PDA_SMALL",13,31,pf and pf.color or C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                    draw.SimpleText(ply==LocalPlayer() and "ЭТО ВЫ" or (voiceActive[ply] and "ПЕРЕДАЧА ГОЛОСА" or "В СЕТИ"),"SLP_PDA_SMALL",rw-12,22,voiceActive[ply] and C.green or C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(ply:Nick(),"SLP_PDA_BODY",56,16,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(pf and pf.name or "НЕ ИДЕНТИФИЦИРОВАН","SLP_PDA_SMALL",56,36,pf and pf.color or C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(ply==LocalPlayer() and "ЭТО ВЫ" or (voiceActive[ply] and "ПЕРЕДАЧА ГОЛОСА" or "В СЕТИ"),"SLP_PDA_SMALL",rw-12,26,voiceActive[ply] and C.green or C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                 end
-                y=y+50
+                y=y+58
             end
             if y==80 then MakeLabel(page,28,92,w-56,40,"В локальной сессии пока нет зарегистрированных контактов.","SLP_PDA_BODY",C.muted) end
         elseif id=="relations" then
