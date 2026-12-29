@@ -1,5 +1,6 @@
 TOOL.Category = "S.T.A.L.K.E.R."
 TOOL.Name = "Фракция NPC"
+TOOL.Tab = "Utilities"
 TOOL.Command = nil
 TOOL.ConfigName = ""
 
@@ -59,18 +60,43 @@ if (CLIENT) then
     language.Add("tool.slp_npc_faction.0", "ЛКМ: назначить | ПКМ: снять назначение в выбранном режиме | R: информация")
 
     function TOOL.BuildCPanel(panel)
-        panel:Help("Назначение фракции NPC или NextBot. Администраторский инструмент.")
+        panel:ClearControls()
+        panel:Help("НАЗНАЧЕНИЕ ФРАКЦИИ NPC / NEXTBOT")
+        panel:Help("Выбери режим и группировку ниже. После этого наведи Toolgun на NPC.")
 
-        local mode = panel:ComboBox("Режим назначения", "slp_npc_faction_mode")
-        mode:AddChoice("Только выбранная сущность", "entity")
-        mode:AddChoice("Весь класс сущностей", "class")
+        -- Use the standard Sandbox AddControl API. It binds the menu directly
+        -- to the stool client convars and does not depend on DForm:ComboBox.
+        panel:AddControl("ComboBox", {
+            Label = "Режим назначения",
+            MenuButton = 0,
+            Options = {
+                ["Только выбранная сущность"] = {
+                    slp_npc_faction_mode = "entity"
+                },
+                ["Весь класс сущностей"] = {
+                    slp_npc_faction_mode = "class"
+                }
+            },
+            CVars = { "slp_npc_faction_mode" }
+        })
 
-        local faction = panel:ComboBox("Группировка", "slp_npc_faction_faction")
+        local factionOptions = {}
         for _, entry in ipairs(factions) do
-            faction:AddChoice(entry[1], entry[2])
+            factionOptions[entry[1]] = {
+                slp_npc_faction_faction = entry[2]
+            }
         end
 
-        panel:Help("ЛКМ — назначить выбранную группировку. ПКМ — очистить назначение в выбранном режиме. R — показать класс, назначение и источник.")
-        panel:Help("Назначение класса сохраняется между перезапусками. Назначение отдельной сущности действует до её удаления.")
+        panel:AddControl("ComboBox", {
+            Label = "Группировка",
+            MenuButton = 0,
+            Options = factionOptions,
+            CVars = { "slp_npc_faction_faction" }
+        })
+
+        panel:Help("ЛКМ — назначить выбранную группировку.")
+        panel:Help("ПКМ — снять назначение в выбранном режиме.")
+        panel:Help("R — вывести в чат класс NPC, эффективную фракцию и источник назначения.")
+        panel:Help("Режим «Весь класс» сохраняется между перезапусками. Режим «Только выбранная сущность» действует до удаления NPC.")
     end
 end
