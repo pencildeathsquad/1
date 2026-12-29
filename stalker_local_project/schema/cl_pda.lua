@@ -49,7 +49,7 @@ local function SLP_InputRequest(title,prompt,default,callback)
     addButton("ОТМЕНА",324,function() win:Close() end)
     entry:RequestFocus(); entry:SelectAllText()
 end
-local function SLP_Confirm(message,title,yes,no)
+local function SLP_Confirm(message,title,yesLabel,yesFn,noLabel,noFn)
     local win=vgui.Create("DFrame"); win:SetSize(440,164); win:Center(); win:SetTitle(""); win:MakePopup(); win:ShowCloseButton(false)
     win.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h); surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,2)
@@ -61,7 +61,7 @@ local function SLP_Confirm(message,title,yes,no)
         b.Paint=function(self,w,h) surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,w,h); surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1) end
         b.DoClick=function() win:Close(); if fn then fn() end end
     end
-    addButton("ПОДТВЕРДИТЬ",170,yes); addButton("ОТМЕНА",300,no)
+    addButton(yesLabel or "ПОДТВЕРДИТЬ",170,yesFn); addButton(noLabel or "ОТМЕНА",300,noFn)
 end
 local function SLP_StyleButton(button)
     button:SetTextColor(C.text)
@@ -69,6 +69,17 @@ local function SLP_StyleButton(button)
         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1)
     end
+end
+
+local function SLP_ReadEntry(title,body)
+    local win=vgui.Create("DFrame"); win:SetSize(560,420); win:Center(); win:SetTitle(""); win:MakePopup(); win:ShowCloseButton(false)
+    win.Paint=function(_,w,h)
+        surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h); surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,2)
+        draw.SimpleText(title or "АРХИВ ЗОНЫ","SLP_PDA_TITLE",18,24,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        draw.SimpleText("СПРАВОЧНЫЙ МАТЕРИАЛ // ЛОКАЛЬНАЯ БАЗА","SLP_PDA_SMALL",20,53,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+    end
+    local text=win:Add("DTextEntry"); text:SetPos(18,76); text:SetSize(524,286); text:SetMultiline(true); text:SetVerticalScrollbarEnabled(true); text:SetText(body or "Нет подробной записи."); SLP_StyleEntry(text); text:SetEditable(false)
+    local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=function() win:Close() end
 end
 local function SLP_Notice(message,kind)
     notices[#notices+1]={text=tostring(message or ""),kind=tostring(kind or "ВХОДЯЩЕЕ"),started=CurTime()}
@@ -336,7 +347,7 @@ local function OpenPDA()
                                 end)
                             end)
                         else
-                            Derma_Message(entry.body or "Нет подробной записи.","АРХИВ ЗОНЫ // "..entry.title,"ЗАКРЫТЬ")
+                            SLP_ReadEntry("АРХИВ ЗОНЫ // "..entry.title,entry.body or "Нет подробной записи.")
                         end
                     end
                     if (PDAData.canModerate and entry.id) or (selected=="ЗАМЕТКИ" and entry.id) then
@@ -364,7 +375,7 @@ local function OpenPDA()
             end
             FillGuide()
             if PDAData.canModerate or selected=="ЗАМЕТКИ" then
-                local add=page:Add("DButton"); add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28)
+                local add=page:Add("DButton"); add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28); SLP_StyleButton(add)
                 add.DoClick=function()
                     SLP_InputRequest("НОВАЯ ЗАПИСЬ","Введите название записи:", "",function(title)
                         SLP_InputRequest("НОВАЯ ЗАПИСЬ","Введите описание:", "",function(body)
