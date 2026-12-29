@@ -50,9 +50,9 @@ end
 local function CreateAction(parent, y, title, code, accent, callback, disabled)
     local b = parent:Add("DButton")
     b:SetText("")
-    b:SetTall(66)
+    b:SetTall(58)
     b:Dock(TOP)
-    b:DockMargin(0, 0, 0, 10)
+    b:DockMargin(0, 0, 0, 8)
     b:SetEnabled(not disabled)
     b.DoClick = callback
     b.Paint = function(self, w, h)
@@ -125,8 +125,8 @@ local function BuildEntryScreen(menu)
 
     local rightW = math.min(540, math.max(390, ScrW() - left:GetWide() - 90))
     local module = screen:Add("DPanel")
-    module:SetSize(rightW, 470)
-    module:SetPos(ScrW() - rightW - 58, math.floor((ScrH() - 470) * 0.5))
+    module:SetSize(rightW, 500)
+    module:SetPos(ScrW() - rightW - 58, math.floor((ScrH() - 500) * 0.5))
     module.Paint = function(_, w, h)
         DrawPlate(w, h, "TERMINAL // IDENTITY MANAGEMENT")
         draw.SimpleText("ДОСТУП К СИСТЕМЕ", "SLP_R1_SUB", 22, 70, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -138,7 +138,7 @@ local function BuildEntryScreen(menu)
 
     local actions = module:Add("DPanel")
     actions:SetPos(22, 139)
-    actions:SetSize(rightW - 44, 320)
+    actions:SetSize(rightW - 44, 350)
     actions.Paint = nil
 
     local function OpenCreation()
