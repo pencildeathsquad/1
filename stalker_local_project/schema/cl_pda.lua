@@ -8,6 +8,8 @@ local C = {
     muted=Color(145,158,127), accent=Color(166,190,105), green=Color(119,190,87),
     warn=Color(190,151,83), red=Color(174,89,71), blue=Color(116,157,166)
 }
+local MAT_CASE=Material("stalker_local_project/pda_rubber_grain","smooth")
+local MAT_METAL=Material("stalker_local_project/pda_brushed_olive_metal","smooth")
 surface.CreateFont("SLP_PDA_TITLE",{font="Roboto Condensed",size=27,weight=900,extended=true})
 surface.CreateFont("SLP_PDA_TAB",{font="Roboto Condensed",size=16,weight=800,extended=true})
 surface.CreateFont("SLP_PDA_BODY",{font="Roboto",size=15,weight=500,extended=true})
@@ -155,7 +157,14 @@ local function OpenPDA()
     frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
     frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); surface.PlaySound("buttons/button17.wav")
     frame.Paint=function(_,w,h)
-        surface.SetDrawColor(17,21,17,255); surface.DrawRect(0,0,w,h)
+        if not MAT_CASE:IsError() then
+            surface.SetMaterial(MAT_CASE); surface.SetDrawColor(255,255,255,255); surface.DrawTexturedRect(0,0,w,h)
+        else
+            surface.SetDrawColor(17,21,17,255); surface.DrawRect(0,0,w,h)
+        end
+        if not MAT_METAL:IsError() then
+            surface.SetMaterial(MAT_METAL); surface.SetDrawColor(160,170,145,45); surface.DrawTexturedRect(8,8,w-16,h-16)
+        end
         local scanY=math.floor((RealTime()*95)%math.max(h,1))
         surface.SetDrawColor(132,166,100,18); surface.DrawRect(10,scanY,w-20,2)
         surface.SetDrawColor(180,205,150,7); surface.DrawRect(10,scanY+3,w-20,1)
