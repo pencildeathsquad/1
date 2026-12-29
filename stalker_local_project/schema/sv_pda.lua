@@ -132,13 +132,20 @@ net.Receive("SLP_PDA_Submit",function(_,ply)
     local title=Clean(net.ReadString(),64)
     local body=Clean(net.ReadString(),500)
     if kind~="board" and kind~="message" then return end
-    if #title<3 or #body<5 then return end
+    if (kind=="board" and #title<3) or (kind=="message" and #title>0) or #body<5 then return end
     local author,faction=CharacterInfo(ply)
     local model=Clean(ply:GetModel() or "",128)
     sql.Query("INSERT INTO slp_pda_posts (kind,author,steamid,faction,title,body,created,model) VALUES ("..
         sql.SQLStr(kind)..","..sql.SQLStr(author)..","..sql.SQLStr(ply:SteamID64() or ply:SteamID())..","..
         sql.SQLStr(faction)..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..os.time()..","..sql.SQLStr(model)..")")
-    net.Start("SLP_PDA_Notify"); net.WriteString(kind=="board" and "НОВОЕ ОБЪЯВЛЕНИЕ" or "НОВОЕ СООБЩЕНИЕ"); net.WriteString(author); net.WriteString(title); net.Broadcast()
+    net.Start("SLP_PDA_Notify")
+        net.WriteString(kind=="board" and "ОБЪЯВЛЕНИЕ" or "СООБЩЕНИЕ")
+        net.WriteString(author)
+        net.WriteString(title)
+        net.WriteString(body)
+        net.WriteString(model)
+        net.WriteString(faction)
+    net.Broadcast()
     BroadcastData()
 end)
 
