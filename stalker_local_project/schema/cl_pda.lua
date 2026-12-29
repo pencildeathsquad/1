@@ -58,16 +58,34 @@ local function SLP_InputRequest(title,prompt,default,callback)
     entry:RequestFocus(); entry:SelectAllText()
 end
 
-local function SLP_TextRequest(title,prompt,default,callback)
-    local win=vgui.Create("DFrame"); win:SetSize(560,300); win:Center(); win:SetTitle(""); win:MakePopup(); win:ShowCloseButton(false)
+local function SLP_TextRequest(title,prompt,default,callback,maxChars)
+    local win=vgui.Create("DFrame"); win:SetSize(560,316); win:Center(); win:SetTitle(""); win:MakePopup(); win:ShowCloseButton(false)
     win.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h); surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,2)
         draw.SimpleText(title or "ТЕРМИНАЛ","SLP_PDA_TITLE",18,24,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         draw.SimpleText(prompt or "ТЕКСТОВОЕ СООБЩЕНИЕ","SLP_PDA_SMALL",20,56,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
     end
-    local entry=win:Add("DTextEntry"); entry:SetPos(18,76); entry:SetSize(524,166); entry:SetMultiline(true); entry:SetVerticalScrollbarEnabled(true); entry:SetText(default or ""); SLP_StyleEntry(entry)
+    local entry=win:Add("DTextEntry"); entry:SetPos(18,76); entry:SetSize(524,164); entry:SetMultiline(true); entry:SetVerticalScrollbarEnabled(true); entry:SetText(default or ""); SLP_StyleEntry(entry)
+    local counter
+    if maxChars then
+        counter=win:Add("DLabel"); counter:SetPos(382,244); counter:SetSize(160,16); counter:SetFont("SLP_PDA_SMALL"); counter:SetTextColor(C.muted); counter:SetContentAlignment(6)
+        local function updateCount()
+            local value=entry:GetValue() or ""
+            local length=utf8.len(value) or #value
+            if length>maxChars and not entry.slpTrimming then
+                entry.slpTrimming=true
+                entry:SetText(utf8.sub(value,1,maxChars))
+                entry:SetCaretPos(#entry:GetValue())
+                entry.slpTrimming=false
+                value=entry:GetValue() or ""; length=utf8.len(value) or #value
+            end
+            counter:SetText(length.." / "..maxChars)
+        end
+        entry.OnChange=updateCount
+        updateCount()
+    end
     local function addButton(label,x,fn)
-        local b=win:Add("DButton"); b:SetText(label); b:SetFont("SLP_PDA_TAB"); b:SetTextColor(C.text); b:SetPos(x,256); b:SetSize(132,30)
+        local b=win:Add("DButton"); b:SetText(label); b:SetFont("SLP_PDA_TAB"); b:SetTextColor(C.text); b:SetPos(x,270); b:SetSize(132,30)
         b.Paint=function(self,w,h) surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,w,h); surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1) end
         b.DoClick=SLP_Click(fn)
     end
@@ -111,7 +129,8 @@ local activeBroadcasts={}
 local function SLP_Notice(kind,author,title,body,model,faction)
     for i=#activeBroadcasts,1,-1 do if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end end
     local panel=vgui.Create("DPanel",vgui.GetWorldPanel())
-    panel:SetSize(math.min(440,ScrW()-32),112)
+    local panelWidth=math.min(440,ScrW()-32)
+    panel:SetSize(panelWidth,112)
     local index=#activeBroadcasts+1
     panel:SetPos(ScrW()-panel:GetWide()-18,90)
     panel:SetAlpha(0)
@@ -131,11 +150,16 @@ local function SLP_Notice(kind,author,title,body,model,faction)
     avatar:SetPos(12,27); avatar:SetSize(42,52)
     avatar:SetModel(model and model~="" and model or "models/player/kleiner.mdl")
     local bodyLabel=panel:Add("DLabel")
-    bodyLabel:SetPos(62,kind=="ОБЪЯВЛЕНИЕ" and 72 or 62)
-    bodyLabel:SetSize(panel:GetWide()-112,34)
+    local bodyY=kind=="ОБЪЯВЛЕНИЕ" and 76 or 62
+    bodyLabel:SetPos(62,bodyY)
+    bodyLabel:SetWide(panelWidth-112)
     bodyLabel:SetFont("SLP_PDA_BODY"); bodyLabel:SetTextColor(C.text)
-    bodyLabel:SetWrap(true); bodyLabel:SetAutoStretchVertical(false)
-    bodyLabel:SetText(string.sub(body or "",1,130))
+    bodyLabel:SetWrap(true); bodyLabel:SetAutoStretchVertical(true)
+    bodyLabel:SetText(body or "")
+    bodyLabel:InvalidateLayout(true)
+    bodyLabel:SizeToContentsY()
+    local bodyHeight=math.Clamp(bodyLabel:GetTall(),34,112)
+    panel:SetTall(math.Clamp(bodyY+bodyHeight+12,112,230))
     local close=panel:Add("DButton")
     close:SetText("×"); close:SetFont("SLP_PDA_TAB"); close:SetTextColor(C.text)
     close:SetSize(24,24); close:SetPos(panel:GetWide()-29,5)
@@ -472,10 +496,10 @@ local function OpenPDA()
             add:SetPos(w-244,12); add:SetSize(220,28); SLP_StyleButton(add)
             add.DoClick=SLP_Click(function()
                 local function submit(title)
-                    SLP_TextRequest("СЕТЬ ЗОНЫ",isBoard and "ТЕКСТ ОБЪЯВЛЕНИЯ (ДО 500 СИМВОЛОВ):" or "ТЕКСТ СООБЩЕНИЯ (ДО 500 СИМВОЛОВ):","",function(body)
+                    SLP_TextRequest("СЕТЬ ЗОНЫ",isBoard and "ТЕКСТ ОБЪЯВЛЕНИЯ (ДО 255 СИМВОЛОВ):" or "ТЕКСТ СООБЩЕНИЯ (ДО 255 СИМВОЛОВ):","",function(body)
                         if body=="" then return end
                         net.Start("SLP_PDA_Submit"); net.WriteString(isBoard and "board" or "message"); net.WriteString(title or ""); net.WriteString(body); net.SendToServer()
-                    end)
+                    end,255)
                 end
                 if isBoard then
                     SLP_InputRequest("ОБЪЯВЛЕНИЕ","ЗАГОЛОВОК ОБЪЯВЛЕНИЯ:","",function(title) if title~="" then submit(title) end end)
