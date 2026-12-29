@@ -19,6 +19,7 @@ local TABS={
     {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"}
 }
 local chatLog, voiceActive = {}, {}
+local notices = {}
 local PDAData = {posts={},guide={},notes={},canModerate=false}
 
 local function SLP_StyleEntry(entry)
@@ -70,9 +71,27 @@ local function SLP_StyleButton(button)
     end
 end
 local function SLP_Notice(message,kind)
-    chatLog[#chatLog+1]={kind=kind or "ВХОДЯЩЕЕ",author="СЕТЬ ЗОНЫ",message=tostring(message or ""),time=os.date("%H:%M:%S")}
+    notices[#notices+1]={text=tostring(message or ""),kind=tostring(kind or "ВХОДЯЩЕЕ"),started=CurTime()}
+    while #notices>4 do table.remove(notices,1) end
     surface.PlaySound("buttons/button15.wav")
 end
+hook.Add("HUDPaint","SLP_PDA_IncomingNotice",function()
+    local now=CurTime()
+    for i=#notices,1,-1 do
+        local n=notices[i]; local age=now-n.started
+        if age>6 then table.remove(notices,i) end
+    end
+    for i,n in ipairs(notices) do
+        local age=now-n.started
+        local alpha=math.floor(255*math.min(1,age/.22,math.max(0,(6-age)/.45)))
+        local x=ScrW()-386; local y=90+(i-1)*76
+        surface.SetDrawColor(8,13,10,alpha); surface.DrawRect(x,y,366,66)
+        surface.SetDrawColor(91,112,73,alpha); surface.DrawOutlinedRect(x,y,366,66,1)
+        surface.SetDrawColor(119,190,87,alpha); surface.DrawRect(x,y,4,66)
+        draw.SimpleText(string.upper(n.kind),"SLP_PDA_SMALL",x+15,y+17,Color(166,190,105,alpha),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        draw.SimpleText(n.text,"SLP_PDA_BODY",x+15,y+42,Color(220,224,207,alpha),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+    end
+end)
 local function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
 local function AddLog(kind, author, message)
     chatLog[#chatLog+1]={kind=kind,author=tostring(author or "СИСТЕМА"),message=tostring(message or ""),time=os.date("%H:%M:%S")}
@@ -126,6 +145,9 @@ local function OpenPDA()
     frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); surface.PlaySound("buttons/button17.wav")
     frame.Paint=function(_,w,h)
         surface.SetDrawColor(17,21,17,255); surface.DrawRect(0,0,w,h)
+        local scanY=math.floor((RealTime()*95)%math.max(h,1))
+        surface.SetDrawColor(132,166,100,18); surface.DrawRect(10,scanY,w-20,2)
+        surface.SetDrawColor(180,205,150,7); surface.DrawRect(10,scanY+3,w-20,1)
         surface.SetDrawColor(42,51,39,255); surface.DrawOutlinedRect(0,0,w,h,3)
         surface.SetDrawColor(8,11,9,255); surface.DrawOutlinedRect(4,4,w-8,h-8,2)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(9,9,w-18,h-18,1)
@@ -298,7 +320,7 @@ local function OpenPDA()
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                         draw.SimpleText(entry.title,"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(entry.body or "",1,150),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(entry.body or "",1,85),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                     end
                     card.DoClick=function()
                         if selected=="ЗАМЕТКИ" then
@@ -318,7 +340,7 @@ local function OpenPDA()
                         end
                     end
                     if (PDAData.canModerate and entry.id) or (selected=="ЗАМЕТКИ" and entry.id) then
-                        local del=card:Add("DButton"); del:SetText("×"); del:SetSize(24,22); del:SetPos(8,18); del:SetVisible(false); SLP_StyleButton(del)
+                        local del=card:Add("DButton"); del:SetText("×"); del:SetSize(24,22); del:SetPos(card:GetWide()-30,5); del:SetVisible(false); SLP_StyleButton(del)
                         card.OnCursorEntered=function() if IsValid(del) then del:SetVisible(true) end end
                         card.OnCursorExited=function() if IsValid(del) then del:SetVisible(false) end end
                         del.DoClick=function()
@@ -355,7 +377,7 @@ local function OpenPDA()
             local isBoard=id=="board"
             DrawCard(page,22,80,w-44,h-102,isBoard and "ОБЪЯВЛЕНИЯ СТАЛКЕРОВ // СЕТЕВОЙ РЕЕСТР" or "ОБЩАЯ СЕТЬ // СООБЩЕНИЯ СТАЛКЕРОВ")
             local add=page:Add("DButton"); add:SetText(isBoard and "РАЗМЕСТИТЬ ОБЪЯВЛЕНИЕ" or "НАПИСАТЬ СООБЩЕНИЕ")
-            add:SetPos(w-244,12); add:SetSize(220,28)
+            add:SetPos(w-244,12); add:SetSize(220,28); SLP_StyleButton(add)
             add.DoClick=function()
                 SLP_InputRequest(isBoard and "ОБЪЯВЛЕНИЕ" or "СООБЩЕНИЕ","Заголовок:", "",function(title)
                     SLP_InputRequest("СЕТЬ ЗОНЫ","Текст публикации (до 500 символов):","",function(body)
@@ -375,11 +397,11 @@ local function OpenPDA()
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                         draw.SimpleText(post.title,"SLP_PDA_TAB",58,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,110),"SLP_PDA_TAB",58,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(post.body,1,150),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.body,1,105),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         draw.SimpleText(os.date("%d.%m %H:%M",tonumber(post.created) or os.time()),"SLP_PDA_SMALL",cw-12,16,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                     end
                     if PDAData.canModerate then
-                        local del=card:Add("DButton"); del:SetText("УДАЛИТЬ"); del:SetSize(74,22); del:SetPos(card:GetWide()-86,55); del:SetVisible(false); SLP_StyleButton(del)
+                        local del=card:Add("DButton"); del:SetText("УДАЛИТЬ"); del:SetSize(74,22); del:SetPos(card:GetWide()-86,35); del:SetVisible(false); SLP_StyleButton(del)
                         card.OnCursorEntered=function() if IsValid(del) then del:SetVisible(true) end end
                         card.OnCursorExited=function() if IsValid(del) then del:SetVisible(false) end end
                         del.DoClick=function()
