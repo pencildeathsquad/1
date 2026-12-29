@@ -419,9 +419,11 @@ local function OpenPDA()
                     card.Paint=function(_,cw,ch)
                         surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+                        surface.SetScissorRect(56,4,cw-96,ch-4,true)
                         draw.SimpleText(post.title,"SLP_PDA_TAB",58,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,110),"SLP_PDA_TAB",58,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         draw.SimpleText(string.sub(post.body,1,105),"SLP_PDA_BODY",58,65,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        surface.SetScissorRect(0,0,0,0,false)
                         draw.SimpleText(os.date("%d.%m %H:%M",tonumber(post.created) or os.time()),"SLP_PDA_SMALL",cw-12,16,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                     end
                     if PDAData.canModerate then
