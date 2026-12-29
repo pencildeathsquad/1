@@ -385,8 +385,9 @@ local function OpenPDA()
                     card.Paint=function(self,cw,ch)
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
-                        draw.SimpleText(entry.title,"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        if selected~="ГРУППИРОВКИ" then draw.SimpleText(string.sub(entry.body or "",1,85),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
+                        local titleLimit=math.max(10,math.floor((cw-(PDAData.canModerate and 64 or 28))/8))
+                        draw.SimpleText(string.sub(entry.title or "",1,titleLimit),"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        if selected~="ГРУППИРОВКИ" then draw.SimpleText(string.sub(entry.body or "",1,math.max(10,math.floor((cw-28)/7))),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
                     end
                     card.DoClick=function()
                         if selected=="ЗАМЕТКИ" then
