@@ -101,28 +101,51 @@ local function SLP_ReadEntry(title,body)
     local text=win:Add("DTextEntry"); text:SetPos(18,76); text:SetSize(524,286); text:SetMultiline(true); text:SetVerticalScrollbarEnabled(true); text:SetText(body or "Нет подробной записи."); SLP_StyleEntry(text); text:SetEditable(false)
     local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=function() win:Close() end
 end
-local function SLP_Notice(message,kind)
-    notices[#notices+1]={text=tostring(message or ""),kind=tostring(kind or "ВХОДЯЩЕЕ"),started=CurTime()}
-    while #notices>4 do table.remove(notices,1) end
+local activeBroadcasts={}
+local function SLP_Notice(kind,author,title,body,model,faction)
+    local panel=vgui.Create("DPanel",vgui.GetWorldPanel())
+    panel:SetSize(math.min(440,ScrW()-32),112)
+    local index=#activeBroadcasts+1
+    panel:SetPos(ScrW()-panel:GetWide()-18,90+(index-1)*122)
+    panel:SetAlpha(0)
+    panel:AlphaTo(245,.2,0)
+    panel:SetZPos(32760)
+    panel:SetMouseInputEnabled(true)
+    panel.Paint=function(self,w,h)
+        surface.SetDrawColor(7,12,9,220); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(91,112,73,245); surface.DrawOutlinedRect(0,0,w,h,1)
+        surface.SetDrawColor(119,190,87,220); surface.DrawRect(0,0,3,h)
+        surface.SetDrawColor(255,255,255,12); surface.DrawRect(4,4,w-8,h-8)
+        draw.SimpleText(string.upper(kind or "СЕТЬ ЗОНЫ"),"SLP_PDA_SMALL",62,17,Color(166,190,105),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        draw.SimpleText(string.sub(author or "НЕИЗВЕСТНЫЙ",1,34).."  //  "..string.sub(faction or "СТАЛКЕР",1,24),"SLP_PDA_TAB",62,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        if title and title~="" then draw.SimpleText(string.sub(title,1,44),"SLP_PDA_SMALL",62,59,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
+    end
+    local avatar=panel:Add("SpawnIcon")
+    avatar:SetPos(12,27); avatar:SetSize(42,52)
+    avatar:SetModel(model and model~="" and model or "models/player/kleiner.mdl")
+    local bodyLabel=panel:Add("DLabel")
+    bodyLabel:SetPos(62,kind=="ОБЪЯВЛЕНИЕ" and 72 or 62)
+    bodyLabel:SetSize(panel:GetWide()-112,34)
+    bodyLabel:SetFont("SLP_PDA_BODY"); bodyLabel:SetTextColor(C.text)
+    bodyLabel:SetWrap(true); bodyLabel:SetAutoStretchVertical(false)
+    bodyLabel:SetText(string.sub(body or "",1,130))
+    local close=panel:Add("DButton")
+    close:SetText("×"); close:SetFont("SLP_PDA_TAB"); close:SetTextColor(C.text)
+    close:SetSize(24,24); close:SetPos(panel:GetWide()-29,5)
+    close.Paint=function(self,w,h)
+        surface.SetDrawColor(self:IsHovered() and C.red or C.panel2); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+    end
+    close.DoClick=function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(_,p) if IsValid(p) then p:Remove() end end) end end
+    activeBroadcasts[#activeBroadcasts+1]=panel
     surface.PlaySound("buttons/button15.wav")
+    timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(_,p) if IsValid(p) then p:Remove() end end) end end)
+    for i,p in ipairs(activeBroadcasts) do
+        if not IsValid(p) then table.remove(activeBroadcasts,i) end
+    end
+    local live=0
+    for _,p in ipairs(activeBroadcasts) do if IsValid(p) then live=live+1; p:SetPos(ScrW()-p:GetWide()-18,90+(live-1)*122) end end
 end
-hook.Add("HUDPaint","SLP_PDA_IncomingNotice",function()
-    local now=CurTime()
-    for i=#notices,1,-1 do
-        local n=notices[i]; local age=now-n.started
-        if age>6 then table.remove(notices,i) end
-    end
-    for i,n in ipairs(notices) do
-        local age=now-n.started
-        local alpha=math.floor(255*math.min(1,age/.22,math.max(0,(6-age)/.45)))
-        local x=ScrW()-386; local y=90+(i-1)*76
-        surface.SetDrawColor(8,13,10,alpha); surface.DrawRect(x,y,366,66)
-        surface.SetDrawColor(91,112,73,alpha); surface.DrawOutlinedRect(x,y,366,66,1)
-        surface.SetDrawColor(119,190,87,alpha); surface.DrawRect(x,y,4,66)
-        draw.SimpleText(string.upper(n.kind),"SLP_PDA_SMALL",x+15,y+17,Color(166,190,105,alpha),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-        draw.SimpleText(n.text,"SLP_PDA_BODY",x+15,y+42,Color(220,224,207,alpha),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-    end
-end)
 local function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
 local function AddLog(kind, author, message)
     chatLog[#chatLog+1]={kind=kind,author=tostring(author or "СИСТЕМА"),message=tostring(message or ""),time=os.date("%H:%M:%S")}
@@ -499,5 +522,10 @@ net.Receive("SLP_PDA_Data",function()
     PDAData=net.ReadTable() or {posts={},guide={},notes={},canModerate=false}
     if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then ix.gui.slpPDA.SLPRefresh() end
 end)
-net.Receive("SLP_PDA_Notify",function() local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString(); SLP_Notice(author.." // "..title,kind) end)
+net.Receive("SLP_PDA_Notify",function()
+    local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString()
+    local body=net.ReadString(); local model=net.ReadString(); local faction=net.ReadString()
+    SLP_Notice(kind,author,title,body,model,faction)
+    chat.AddText(Color(166,190,105),"[ПДА] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(220,224,207),kind=="ОБЪЯВЛЕНИЕ" and (title or "") or (body or ""))
+end)
 concommand.Add("slp_pda",OpenPDA)
