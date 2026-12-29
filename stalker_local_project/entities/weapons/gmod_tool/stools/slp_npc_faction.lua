@@ -17,25 +17,33 @@ function TOOL:LeftClick(trace)
     if (CLIENT) then return true end
     if (!IsValid(self:GetOwner()) or !self:GetOwner():IsAdmin()) then return false end
     if (!IsValid(trace.Entity) or (!trace.Entity:IsNPC() and !trace.Entity:IsNextBot())) then return false end
-    net.Start("SLP_NPCFaction_ToolAssign")
-        net.WriteString(self:GetClientInfo("mode"))
-        net.WriteString(self:GetClientInfo("faction"))
-    net.Send(self:GetOwner())
-    return true
+    local mode = self:GetClientInfo("mode")
+    local factionID = self:GetClientInfo("faction")
+    local ok
+    if (mode == "class") then
+        ok = SLP.NPCFactions.AssignClass(trace.Entity:GetClass(), factionID)
+    else
+        ok = SLP.NPCFactions.AssignEntity(trace.Entity, factionID)
+    end
+    if (ok) then
+        self:GetOwner():ChatPrint("[SLP NPC] Назначена фракция " .. factionID .. " (" .. mode .. ").")
+    end
+    return ok
 end
 
 function TOOL:RightClick(trace)
     if (CLIENT) then return true end
     if (!IsValid(self:GetOwner()) or !self:GetOwner():IsAdmin()) then return false end
     if (!IsValid(trace.Entity) or (!trace.Entity:IsNPC() and !trace.Entity:IsNextBot())) then return false end
-    trace.Entity.SLPFactionID = nil
-    return true
+    local ok = SLP.NPCFactions.AssignEntity(trace.Entity, nil)
+    if (ok) then self:GetOwner():ChatPrint("[SLP NPC] Назначение сущности очищено.") end
+    return ok
 end
 
 function TOOL:Reload(trace)
     if (CLIENT) then return true end
     if (!IsValid(trace.Entity)) then return false end
-    self:GetOwner():ChatPrint("[SLP NPC] " .. trace.Entity:GetClass() .. " / " .. tostring(trace.Entity.SLPFactionID or "NO_FACTION"))
+    self:GetOwner():ChatPrint("[SLP NPC] " .. trace.Entity:GetClass() .. " / " .. tostring(SLP.NPCFactions.GetEffectiveFaction(trace.Entity) or "NO_FACTION"))
     return true
 end
 
@@ -53,7 +61,8 @@ if (CLIENT) then
             CVars = {"slp_npc_faction_mode"}
         })
         local combo = panel:ComboBox("Фракция", "slp_npc_faction_faction")
-        for _, factionID in ipairs(factions) do combo:AddChoice(factionID, factionID) end
+        combo:AddChoice("Очистить назначение класса (через команду)", "")
+    for _, factionID in ipairs(factions) do combo:AddChoice(factionID, factionID) end
         panel:Help("Для очистки назначения класса используй /slpnpcfaction class clear, наведя прицел на сущность нужного класса.")
     end
 end
