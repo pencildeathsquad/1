@@ -7,7 +7,7 @@ S.T.A.L.K.E.R. the Local Project
   сохранённое назначение класса, затем NO_FACTION.
 - Назначение конкретной сущности живёт только пока существует сама сущность.
 - Назначение класса хранится в SQLite и переживает перезапуск карты/игры.
-- Админ-команда /slpnpcfaction:
+- Админ-команда /slp_npc_faction:
   inspect
   entity <factionID|clear>
   class <factionID|clear>
