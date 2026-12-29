@@ -7,6 +7,7 @@ Schema.logo = "materials/stalker_local_project/logo.png"
 ix.faction.LoadFromDir("schema/factions")
 
 ix.util.Include("cl_schema.lua")
+ix.util.Include("cl_pda.lua")
 ix.util.Include("sv_schema.lua")
 ix.util.Include("cl_hooks.lua")
 ix.util.Include("sh_hooks.lua")
