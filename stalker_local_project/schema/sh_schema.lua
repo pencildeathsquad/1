@@ -10,6 +10,11 @@ ix.util.Include("cl_schema.lua")
 ix.util.Include("cl_total_ui.lua")
 ix.util.Include("cl_pda.lua")
 ix.util.Include("sv_schema.lua")
+
+-- Reputation core (stage 09.1).
+ix.util.Include("reputation/sh_reputation.lua")
+ix.util.Include("reputation/sv_reputation.lua")
+ix.util.Include("reputation/cl_reputation.lua")
 ix.util.Include("sv_pda.lua")
 ix.util.Include("cl_hooks.lua")
 ix.util.Include("sh_hooks.lua")
