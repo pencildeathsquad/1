@@ -262,21 +262,43 @@ local function OpenPDA()
                     end)
                 end
             end
-        elseif id=="messages" then
-            DrawCard(page,22,80,w-44,h-102,"ПЕРЕХВАЧЕННЫЕ СООБЩЕНИЯ // ЛОКАЛЬНЫЙ ЖУРНАЛ")
-            local y=122
-            for i=math.max(1,#chatLog-17),#chatLog do
-                local item=chatLog[i]
-                if item then
-                    local line=page:Add("DPanel"); line:SetPos(34,y); line:SetSize(w-68,27)
-                    line.Paint=function(_,rw,rh)
-                        draw.SimpleText(item.time.."  ["..item.kind.."]","SLP_PDA_SMALL",2,13,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(string.sub(item.author..": "..item.message,1,100),"SLP_PDA_BODY",160,13,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        elseif id=="board" or id=="messages" then
+            local isBoard=id=="board"
+            DrawCard(page,22,80,w-44,h-102,isBoard and "ОБЪЯВЛЕНИЯ СТАЛКЕРОВ // СЕТЕВОЙ РЕЕСТР" or "ОБЩАЯ СЕТЬ // СООБЩЕНИЯ СТАЛКЕРОВ")
+            local add=page:Add("DButton"); add:SetText(isBoard and "РАЗМЕСТИТЬ ОБЪЯВЛЕНИЕ" or "НАПИСАТЬ СООБЩЕНИЕ")
+            add:SetPos(w-244,12); add:SetSize(220,28)
+            add.DoClick=function()
+                Derma_StringRequest(isBoard and "ОБЪЯВЛЕНИЕ" or "СООБЩЕНИЕ","Заголовок:", "",function(title)
+                    Derma_StringRequest("СЕТЬ ЗОНЫ","Текст публикации (до 500 символов):","",function(body)
+                        net.Start("SLP_PDA_Submit"); net.WriteString(isBoard and "board" or "message"); net.WriteString(title); net.WriteString(body); net.SendToServer()
+                    end)
+                end)
+            end
+            local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
+            local count=0
+            for _,post in ipairs(PDAData.posts or {}) do
+                if post.kind==(isBoard and "board" or "message") then
+                    count=count+1
+                    local card=feed:Add("DPanel"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(88)
+                    card.Paint=function(_,cw,ch)
+                        surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,cw,ch)
+                        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+                        draw.SimpleText(post.title,"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.author.."  //  "..post.faction,1,110),"SLP_PDA_SMALL",12,37,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(string.sub(post.body,1,210),"SLP_PDA_BODY",12,63,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        draw.SimpleText(os.date("%d.%m %H:%M",tonumber(post.created) or os.time()),"SLP_PDA_SMALL",cw-12,16,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                     end
-                    y=y+29
+                    if PDAData.canModerate then
+                        local del=card:Add("DButton"); del:SetText("УДАЛИТЬ"); del:SetSize(74,22); del:SetPos(card:GetWide()-88,55)
+                        del.DoClick=function()
+                            Derma_Query("Удалить публикацию?","МОДЕРАЦИЯ","УДАЛИТЬ",function()
+                                net.Start("SLP_PDA_AdminDelete"); net.WriteUInt(tonumber(post.id) or 0,32); net.SendToServer()
+                            end,"ОТМЕНА",function() end)
+                        end
+                    end
                 end
             end
-            if #chatLog==0 then MakeLabel(page,36,132,w-72,40,"Журнал пуст. Новые сообщения локальной игровой сессии будут появляться здесь.","SLP_PDA_BODY",C.muted) end
+            if count==0 then MakeLabel(feed,12,8,feed:GetWide()-24,36,isBoard and "Пока нет объявлений. Стань первым, кто оставит заметку на доске." or "Сеть молчит. Оставь сообщение для других сталкеров.","SLP_PDA_BODY",C.muted) end
         elseif id=="radio" then
             DrawCard(page,22,82,w-44,190,"МОНИТОР РАДИОЭФИРА")
             local activeCount=0
@@ -302,9 +324,14 @@ local function OpenPDA()
         btn.DoClick=function() Populate(t[2]) end
     end
     Populate("map")
+    frame.SLPRefresh=function() Populate(active) end
+    RequestPDAData()
 end
 
-concommand.Add("slp_pda",OpenPDA)
-hook.Add("OnPlayerChat","SLP_PDA_ChatCommand",function(ply,message)
-    if ply==LocalPlayer() and string.Trim(string.lower(message or ""))=="/pda" then OpenPDA(); return true end
+SLP_OpenPDA=OpenPDA
+net.Receive("SLP_PDA_Open",function() OpenPDA() end)
+net.Receive("SLP_PDA_Data",function()
+    PDAData=net.ReadTable() or {posts={},guide={},canModerate=false}
+    if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then ix.gui.slpPDA.SLPRefresh() end
 end)
+concommand.Add("slp_pda",OpenPDA)
