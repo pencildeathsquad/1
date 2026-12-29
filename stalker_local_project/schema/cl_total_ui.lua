@@ -132,8 +132,8 @@ local function BuildEntryScreen(menu)
         draw.SimpleText("ДОСТУП К СИСТЕМЕ", "SLP_R1_SUB", 22, 70, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         draw.SimpleText("Выберите операцию для продолжения", "SLP_R1_BODY", 22, 98, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         surface.SetDrawColor(C.edgeDim); surface.DrawRect(20, 120, w - 40, 1)
-        draw.SimpleText("SESSION STATUS", "SLP_R1_META", 22, h - 55, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("AUTHENTICATED / LOCAL", "SLP_R1_META", w - 22, h - 55, C.lime, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        draw.SimpleText("SESSION STATUS", "SLP_R1_META", 22, h - 18, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText("AUTHENTICATED / LOCAL", "SLP_R1_META", w - 22, h - 18, C.lime, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     end
 
     local actions = module:Add("DPanel")
