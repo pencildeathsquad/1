@@ -135,9 +135,9 @@ local function OpenPDA()
             local x,y,mw,mh=22,80,w-44,h-102
             DrawCard(page,x,y,mw,mh,"ЛОКАЛЬНЫЙ РАДАР // "..string.upper(mapName))
             local rx,ry,rw,rh=x+14,y+42,mw-28,mh-104
-            local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
+            local overview=Material("overviews/"..mapName..".png","smooth")\n            if not overview:IsError() then\n                local mapImage=page:Add("DImage"); mapImage:SetPos(rx,ry); mapImage:SetSize(rw,rh); mapImage:SetMaterial(overview)\n            end\n            local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
             radar.Paint=function(_,radarW,radarH)
-                surface.SetDrawColor(7,12,9,255); surface.DrawRect(0,0,radarW,radarH)
+                surface.SetDrawColor(7,12,9,overview:IsError() and 255 or 165); surface.DrawRect(0,0,radarW,radarH)
                 surface.SetDrawColor(58,76,53,100)
                 for gx=0,10 do local xx=gx*radarW/10; surface.DrawLine(xx,0,xx,radarH) end
                 for gy=0,8 do local yy=gy*radarH/8; surface.DrawLine(0,yy,radarW,yy) end
@@ -236,7 +236,23 @@ local function OpenPDA()
                         draw.SimpleText(string.sub(entry.body or "",1,150),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                     end
                     card.DoClick=function()
-                        Derma_Message(entry.body or "Нет подробной записи.","АРХИВ ЗОНЫ // "..entry.title,"ЗАКРЫТЬ")
+                        if PDAData.canModerate and entry.id then
+                            Derma_StringRequest("РЕДАКТОР АРХИВА","Название записи:",entry.title or "",function(title)
+                                Derma_StringRequest("РЕДАКТОР АРХИВА","Описание записи:",entry.body or "",function(body)
+                                    net.Start("SLP_PDA_AdminGuideEdit"); net.WriteUInt(tonumber(entry.id) or 0,32); net.WriteString(title); net.WriteString(body); net.SendToServer()
+                                end)
+                            end)
+                        else
+                            Derma_Message(entry.body or "Нет подробной записи.","АРХИВ ЗОНЫ // "..entry.title,"ЗАКРЫТЬ")
+                        end
+                    end
+                    if PDAData.canModerate and entry.id then
+                        local del=card:Add("DButton"); del:SetText("×"); del:SetSize(24,22); del:SetPos(card:GetWide()-30,5)
+                        del.DoClick=function()
+                            Derma_Query("Удалить запись из справочника?","РЕДАКТОР АРХИВА","УДАЛИТЬ",function()
+                                net.Start("SLP_PDA_AdminGuideDelete"); net.WriteUInt(tonumber(entry.id) or 0,32); net.SendToServer()
+                            end,"ОТМЕНА",function() end)
+                        end
                     end
                 end
                 if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
