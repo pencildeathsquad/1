@@ -9,6 +9,10 @@ util.AddNetworkString("SLP_PDA_AdminDelete")
 util.AddNetworkString("SLP_PDA_AdminGuideAdd")
 util.AddNetworkString("SLP_PDA_AdminGuideEdit")
 util.AddNetworkString("SLP_PDA_AdminGuideDelete")
+util.AddNetworkString("SLP_PDA_Notify")
+util.AddNetworkString("SLP_PDA_NoteAdd")
+util.AddNetworkString("SLP_PDA_NoteEdit")
+util.AddNetworkString("SLP_PDA_NoteDelete")
 
 local function InitTables()
     sql.Query([[CREATE TABLE IF NOT EXISTS slp_pda_posts (
@@ -19,7 +23,8 @@ local function InitTables()
         faction TEXT NOT NULL,
         title TEXT NOT NULL,
         body TEXT NOT NULL,
-        created INTEGER NOT NULL
+        created INTEGER NOT NULL,
+        model TEXT NOT NULL DEFAULT ''
     )]])
     sql.Query([[CREATE TABLE IF NOT EXISTS slp_pda_guide (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,6 +34,11 @@ local function InitTables()
         author TEXT NOT NULL,
         created INTEGER NOT NULL
     )]])
+    sql.Query([[CREATE TABLE IF NOT EXISTS slp_pda_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, steamid TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL)]])
+    local columns=sql.Query("PRAGMA table_info(slp_pda_posts)") or {}
+    local hasModel=false
+    for _,column in ipairs(columns) do if column.name=="model" then hasModel=true break end end
+    if not hasModel then sql.Query("ALTER TABLE slp_pda_posts ADD COLUMN model TEXT NOT NULL DEFAULT ''") end
     local seed={
         {"МУТАНТЫ","Плоть","Мутировавшее животное, обычно встречающееся небольшими группами. Не стоит недооценивать скорость и агрессию стаи."},
         {"МУТАНТЫ","Снорк","Опасный мутант, передвигающийся низко к земле и атакующий резкими прыжками."},
@@ -93,9 +103,13 @@ end
 local function SendData(ply)
     local posts=sql.Query("SELECT * FROM slp_pda_posts ORDER BY created DESC LIMIT 50") or {}
     local guide=sql.Query("SELECT * FROM slp_pda_guide ORDER BY category ASC, title ASC LIMIT 150") or {}
+    local notes=sql.Query("SELECT id,title,body,created FROM slp_pda_notes WHERE steamid="..sql.SQLStr(ply:SteamID64() or ply:SteamID()).." ORDER BY created DESC LIMIT 80") or {}
     net.Start("SLP_PDA_Data")
-        net.WriteTable({posts=posts,guide=guide,canModerate=ply:IsAdmin() or ply:IsSuperAdmin()})
+        net.WriteTable({posts=posts,guide=guide,notes=notes,canModerate=ply:IsAdmin() or ply:IsSuperAdmin()})
     net.Send(ply)
+end
+local function BroadcastData()
+    for _,target in ipairs(player.GetAll()) do SendData(target) end
 end
 
 hook.Add("PlayerSay","SLP_PDA_ChatOpen",function(ply,message)
@@ -120,10 +134,12 @@ net.Receive("SLP_PDA_Submit",function(_,ply)
     if kind~="board" and kind~="message" then return end
     if #title<3 or #body<5 then return end
     local author,faction=CharacterInfo(ply)
-    sql.Query("INSERT INTO slp_pda_posts (kind,author,steamid,faction,title,body,created) VALUES ("..
+    local model=Clean(ply:GetModel() or "",128)
+    sql.Query("INSERT INTO slp_pda_posts (kind,author,steamid,faction,title,body,created,model) VALUES ("..
         sql.SQLStr(kind)..","..sql.SQLStr(author)..","..sql.SQLStr(ply:SteamID64() or ply:SteamID())..","..
-        sql.SQLStr(faction)..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..os.time()..")")
-    SendData(ply)
+        sql.SQLStr(faction)..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..os.time()..","..sql.SQLStr(model)..")")
+    net.Start("SLP_PDA_Notify"); net.WriteString(kind=="board" and "НОВОЕ ОБЪЯВЛЕНИЕ" or "НОВОЕ СООБЩЕНИЕ"); net.WriteString(author); net.WriteString(title); net.Broadcast()
+    BroadcastData()
 end)
 
 net.Receive("SLP_PDA_AdminDelete",function(_,ply)
@@ -132,7 +148,7 @@ net.Receive("SLP_PDA_AdminDelete",function(_,ply)
     local id=net.ReadUInt(32)
     if id<=0 then return end
     sql.Query("DELETE FROM slp_pda_posts WHERE id="..id)
-    SendData(ply)
+    BroadcastData()
 end)
 
 net.Receive("SLP_PDA_AdminGuideAdd",function(_,ply)
@@ -145,7 +161,7 @@ net.Receive("SLP_PDA_AdminGuideAdd",function(_,ply)
     if not valid[category] or #title<2 or #body<5 then return end
     sql.Query("INSERT INTO slp_pda_guide (category,title,body,author,created) VALUES ("..
         sql.SQLStr(category)..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..sql.SQLStr(ply:Nick())..","..os.time()..")")
-    SendData(ply)
+    BroadcastData()
 end)
 
 net.Receive("SLP_PDA_AdminGuideEdit",function(_,ply)
@@ -156,7 +172,7 @@ net.Receive("SLP_PDA_AdminGuideEdit",function(_,ply)
     local body=Clean(net.ReadString(),500)
     if id<=0 or #title<2 or #body<5 then return end
     sql.Query("UPDATE slp_pda_guide SET title="..sql.SQLStr(title)..", body="..sql.SQLStr(body).." WHERE id="..id)
-    SendData(ply)
+    BroadcastData()
 end)
 
 net.Receive("SLP_PDA_AdminGuideDelete",function(_,ply)
@@ -165,6 +181,28 @@ net.Receive("SLP_PDA_AdminGuideDelete",function(_,ply)
     local id=net.ReadUInt(32)
     if id<=0 then return end
     sql.Query("DELETE FROM slp_pda_guide WHERE id="..id)
+    BroadcastData()
+end)
+
+net.Receive("SLP_PDA_NoteAdd",function(_,ply)
+    if not IsValid(ply) or not ply:GetCharacter() or not Allowed(ply,"note",2) then return end
+    local title=Clean(net.ReadString(),64); local body=Clean(net.ReadString(),500)
+    if #title<2 or #body<2 then return end
+    sql.Query("INSERT INTO slp_pda_notes (steamid,title,body,created) VALUES ("..sql.SQLStr(ply:SteamID64() or ply:SteamID())..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..os.time()..")")
+    SendData(ply)
+end)
+net.Receive("SLP_PDA_NoteEdit",function(_,ply)
+    if not IsValid(ply) or not ply:GetCharacter() or not Allowed(ply,"noteedit",2) then return end
+    local id=net.ReadUInt(32); local title=Clean(net.ReadString(),64); local body=Clean(net.ReadString(),500)
+    if id<=0 or #title<2 or #body<2 then return end
+    sql.Query("UPDATE slp_pda_notes SET title="..sql.SQLStr(title)..",body="..sql.SQLStr(body).." WHERE id="..id.." AND steamid="..sql.SQLStr(ply:SteamID64() or ply:SteamID()))
+    SendData(ply)
+end)
+net.Receive("SLP_PDA_NoteDelete",function(_,ply)
+    if not IsValid(ply) or not ply:GetCharacter() or not Allowed(ply,"notedelete",1) then return end
+    local id=net.ReadUInt(32)
+    if id<=0 then return end
+    sql.Query("DELETE FROM slp_pda_notes WHERE id="..id.." AND steamid="..sql.SQLStr(ply:SteamID64() or ply:SteamID()))
     SendData(ply)
 end)
 
