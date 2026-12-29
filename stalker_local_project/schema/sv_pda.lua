@@ -95,6 +95,14 @@ local function Clean(value,maxLen)
     value=string.sub(value,1,maxLen or 500)
     return value
 end
+
+local function CleanUTF8(value,maxChars)
+    value=tostring(value or "")
+    value=string.Trim(string.gsub(value,"[%c]"," "))
+    local length=utf8.len(value)
+    if length and length>maxChars then value=utf8.sub(value,1,maxChars) end
+    return value
+end
 local function CharacterInfo(ply)
     local ch=ply:GetCharacter()
     local faction=ch and ix.faction.indices[ch:GetFaction()]
@@ -129,10 +137,12 @@ net.Receive("SLP_PDA_Submit",function(_,ply)
     if not IsValid(ply) or not ply:IsPlayer() or not ply:GetCharacter() then return end
     if not Allowed(ply,"post",12) then return end
     local kind=net.ReadString()
-    local title=Clean(net.ReadString(),64)
-    local body=Clean(net.ReadString(),500)
+    local title=CleanUTF8(net.ReadString(),64)
+    local body=CleanUTF8(net.ReadString(),255)
     if kind~="board" and kind~="message" then return end
-    if (kind=="board" and #title<3) or (kind=="message" and #title>0) or #body<5 then return end
+    local titleLength=utf8.len(title) or #title
+    local bodyLength=utf8.len(body) or #body
+    if (kind=="board" and titleLength<3) or (kind=="message" and titleLength>0) or bodyLength<5 then return end
     local author,faction=CharacterInfo(ply)
     local model=Clean(ply:GetModel() or "",128)
     sql.Query("INSERT INTO slp_pda_posts (kind,author,steamid,faction,title,body,created,model) VALUES ("..
