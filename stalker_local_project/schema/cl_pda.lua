@@ -8,7 +8,7 @@ local C = {
     muted=Color(145,158,127), accent=Color(166,190,105), green=Color(119,190,87),
     warn=Color(190,151,83), red=Color(174,89,71), blue=Color(116,157,166)
 }
-local MAT_CASE=Material("stalker_local_project/pda_rubber_grain","smooth")
+local MAT_CASE=Material("stalker_local_project/pda_case_overlay","smooth")
 local MAT_METAL=Material("stalker_local_project/pda_brushed_olive_metal","smooth")
 surface.CreateFont("SLP_PDA_TITLE",{font="Roboto Condensed",size=27,weight=900,extended=true})
 surface.CreateFont("SLP_PDA_TAB",{font="Roboto Condensed",size=16,weight=800,extended=true})
