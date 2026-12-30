@@ -195,6 +195,7 @@ local function PatchScoreboard()
         faction.SLP_StalkerPatched = true
         local oldInit = faction.Init
         local oldSetFaction = faction.SetFaction
+        local oldPerformLayout = faction.PerformLayout
 
         function faction:Init()
             oldInit(self)
@@ -209,6 +210,7 @@ local function PatchScoreboard()
         end
 
         function faction:PerformLayout(w, h)
+            if oldPerformLayout then oldPerformLayout(self, w, h) end
             -- Keep the category caption in its own full-width header row.
             for _, child in ipairs(self:GetChildren()) do
                 if IsValid(child) and child.GetText and child.SetTextColor then
