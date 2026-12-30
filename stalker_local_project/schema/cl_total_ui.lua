@@ -374,13 +374,8 @@ local function SLP_StyleTree(root)
             child:SetTextColor(Color(248, 248, 242))
             child:SetExpensiveShadow(1, Color(0, 0, 0, 245))
             if child.SetFont then
-                if child:GetTall() >= 44 then
-                    child:SetFont("SLP_R1_HERO")
-                elseif child:GetTall() >= 28 then
-                    child:SetFont("SLP_R1_SUB")
-                else
-                    child:SetFont("SLP_R1_BODY")
-                end
+                local targetFont = child:GetTall() >= 44 and "SLP_R1_HERO" or (child:GetTall() >= 28 and "SLP_R1_SUB" or "SLP_R1_BODY")
+                if child:GetFont() ~= targetFont then child:SetFont(targetFont) end
             end
         elseif (class == "ixTextEntry" or class == "DTextEntry") and not child.SLPStyled then
             child.SLPStyled = true
@@ -533,7 +528,7 @@ local function StyleCreationScreen(menu)
             end
         end
         if not selected then return end
-        currentFactionIndex = selected.index
+        currentFactionIndex = button.faction or selected.index
         local color = SLP_FactionColor(selected)
         if IsValid(factionTitle) then
             factionTitle:SetText(string.upper(tostring(L(selected.name) or selected.name or "ГРУППИРОВКА")))
