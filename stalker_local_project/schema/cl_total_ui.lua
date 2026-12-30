@@ -649,6 +649,7 @@ local function StyleCreationScreen(menu)
 
         if IsValid(panel.description) then AlignFooter(panel.description, panel.description:GetTall() - 58) end
         if IsValid(panel.attributes) then AlignFooter(panel.attributes, panel.attributes:GetTall() - 58) end
+        SLP_SetLabelTree(panel)
         UpdateFactionInfo()
     end
 
