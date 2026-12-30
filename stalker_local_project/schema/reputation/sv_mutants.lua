@@ -34,6 +34,7 @@ function M.AssignEntity(ent, mutantClass)
     if (!IsValid(ent) or !ent:IsNPC()) then return false, "invalid_npc" end
     if (mutantClass != nil and !M.IsClassID(mutantClass)) then return false, "invalid_mutant_class" end
     ent.SLPMutantClass = mutantClass
+    ent.SLPMutantClassIndividual = mutantClass != nil
     return true
 end
 
@@ -54,7 +55,9 @@ function M.AssignClass(class, mutantClass)
     end
 
     for _, ent in ipairs(ents.FindByClass(class)) do
-        if (IsValid(ent) and ent:IsNPC()) then ent.SLPMutantClass = mutantClass end
+        if (IsValid(ent) and ent:IsNPC() and !ent.SLPMutantClassIndividual) then
+            ent.SLPMutantClass = mutantClass
+        end
     end
     return true
 end
@@ -62,8 +65,8 @@ end
 hook.Add("OnEntityCreated", "SLP_Mutants_ApplyClassOnSpawn", function(ent)
     timer.Simple(0, function()
         if (!IsValid(ent) or !ent:IsNPC()) then return end
-        local assigned = M.ClassAssignments[ent:GetClass()]
-        if (assigned) then ent.SLPMutantClass = assigned end
+        if (ent.SLPMutantClassIndividual) then return end
+        ent.SLPMutantClass = M.ClassAssignments[ent:GetClass()]
     end)
 end)
 
