@@ -75,32 +75,100 @@ local function IsValidTarget(ent)
     return IsValid(ent) and (ent:IsNPC() or ent:IsNextBot())
 end
 
-local function SendAction(tool, action, trace)
-    if (!IsValidTarget(trace.Entity)) then return false end
+local function IsAdminOwner(tool)
+    local owner = tool:GetOwner()
+    return IsValid(owner) and owner:IsPlayer() and owner:IsAdmin(), owner
+end
 
-    net.Start("SLP_NPCFaction_ToolAction")
-        net.WriteString(action)
-        net.WriteString(tool:GetClientInfo("mode"))
-        net.WriteString(tool:GetClientInfo("faction"))
-        net.WriteEntity(trace.Entity)
-    net.SendToServer()
+local function Notify(owner, message)
+    if (IsValid(owner)) then
+        owner:ChatPrint("[SLP NPC] " .. message)
+    end
+end
 
-    return true
+local function PerformAction(tool, action, trace)
+    if (CLIENT) then
+        -- Sandbox predicts the click on the client and executes it on the server.
+        return IsValidTarget(trace.Entity)
+    end
+
+    local allowed, owner = IsAdminOwner(tool)
+    if (!allowed) then return false end
+
+    local ent = trace.Entity
+    if (!IsValidTarget(ent)) then
+        Notify(owner, "Наведи прицел на NPC или NextBot.")
+        return false
+    end
+
+    if (owner:GetPos():DistToSqr(ent:GetPos()) > (300 * 300)) then
+        Notify(owner, "NPC находится слишком далеко.")
+        return false
+    end
+
+    local mode = tool:GetClientInfo("mode")
+    local factionID = tool:GetClientInfo("faction")
+    local NF = SLP and SLP.NPCFactions
+
+    if (!NF) then
+        Notify(owner, "Система фракций NPC не загружена.")
+        return false
+    end
+
+    if (action == "inspect") then
+        local faction = NF.GetEffectiveFaction(ent) or NF.NO_FACTION
+        local source = "нет"
+        if (NF.IsFactionID(ent.SLPFactionID)) then
+            source = "сущность"
+        elseif (NF.ClassAssignments[ent:GetClass()]) then
+            source = "класс"
+        end
+        Notify(owner, "Класс: " .. ent:GetClass() .. " | Фракция: " .. faction .. " | Источник: " .. source)
+        return true
+    end
+
+    if (mode != "entity" and mode != "class") then
+        Notify(owner, "Некорректный режим назначения.")
+        return false
+    end
+
+    if (action == "clear") then
+        local ok, err
+        if (mode == "class") then
+            ok, err = NF.AssignClass(ent:GetClass(), nil)
+        else
+            ok, err = NF.AssignEntity(ent, nil)
+        end
+        Notify(owner, ok and "Назначение очищено." or ("Ошибка очистки: " .. tostring(err)))
+        return ok
+    end
+
+    if (!NF.IsFactionID(factionID)) then
+        Notify(owner, "Выбери группировку в панели инструмента.")
+        return false
+    end
+
+    local ok, err
+    if (mode == "class") then
+        ok, err = NF.AssignClass(ent:GetClass(), factionID)
+    else
+        ok, err = NF.AssignEntity(ent, factionID)
+    end
+
+    Notify(owner, ok and ("Назначена группировка: " .. factionID .. ".") or ("Ошибка назначения: " .. tostring(err)))
+    return ok
 end
 
 function TOOL:LeftClick(trace)
-    if (CLIENT) then return SendAction(self, "assign", trace) end
-    return IsValidTarget(trace.Entity)
+    return PerformAction(self, "assign", trace)
 end
 
 function TOOL:RightClick(trace)
-    if (CLIENT) then return SendAction(self, "clear", trace) end
-    return IsValidTarget(trace.Entity)
+    return PerformAction(self, "clear", trace)
 end
 
 function TOOL:Reload(trace)
-    if (CLIENT) then return SendAction(self, "inspect", trace) end
-    return IsValidTarget(trace.Entity)
+    return PerformAction(self, "inspect", trace)
 end
 
 if (CLIENT) then
