@@ -44,6 +44,33 @@ function TOOL:Think()
     self:ReleaseGhostEntity()
 end
 
+-- Helix's lightweight tool meta does not include all methods expected by
+-- Sandbox's gmod_tool SWEP. Supply the harmless defaults this tool needs.
+function TOOL:UpdateData()
+    -- This tool has no staged object data.
+end
+
+function TOOL:DrawHUD()
+    -- Help is provided by the standard Toolgun header.
+end
+
+function TOOL:FreezeMovement()
+    return false
+end
+
+function TOOL:GetHelpText()
+    return "ЛКМ — назначить фракцию; ПКМ — снять; R — информация."
+end
+
+function TOOL:GetStage()
+    return self.Stage or 0
+end
+
+function TOOL:ClearObjects()
+    self.Objects = {}
+    self.Stage = 0
+end
+
 local function IsValidTarget(ent)
     return IsValid(ent) and (ent:IsNPC() or ent:IsNextBot())
 end
