@@ -223,37 +223,22 @@ local function OpenPDA()
     end
     local frame=vgui.Create("DFrame")
     ix.gui.slpPDA=frame
-    local fw,fh=math.min(ScrW()-36,1240),math.min(ScrH()-36,780)
+    -- Physical PDA shell: preserve the device aspect ratio and fit the whole unit on screen.
+    local deviceScale=math.min((ScrW()-32)/1672,(ScrH()-32)/941,0.86)
+    local fw,fh=math.floor(1672*deviceScale),math.floor(941*deviceScale)
     frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
     frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); surface.PlaySound("buttons/button17.wav")
+    local screenX,screenY=math.floor(fw*0.205),math.floor(fh*0.171)
+    local screenW,screenH=math.floor(fw*0.565),math.floor(fh*0.655)
     frame.Paint=function(_,w,h)
+        surface.SetDrawColor(8,11,9,255); surface.DrawRect(screenX,screenY,screenW,screenH)
+    end
+    frame.PaintOver=function(_,w,h)
         if not MAT_CASE:IsError() then
-            surface.SetMaterial(MAT_CASE); surface.SetDrawColor(255,255,255,255); surface.DrawTexturedRect(0,0,w,h)
-        else
-            surface.SetDrawColor(17,21,17,255); surface.DrawRect(0,0,w,h)
+            surface.SetMaterial(MAT_CASE)
+            surface.SetDrawColor(255,255,255,255)
+            surface.DrawTexturedRect(0,0,w,h)
         end
-        if not MAT_METAL:IsError() then
-            surface.SetMaterial(MAT_METAL); surface.SetDrawColor(160,170,145,45); surface.DrawTexturedRect(8,8,w-16,h-16)
-        end
-        local scanY=math.floor((RealTime()*95)%math.max(h,1))
-        surface.SetDrawColor(132,166,100,18); surface.DrawRect(10,scanY,w-20,2)
-        surface.SetDrawColor(180,205,150,7); surface.DrawRect(10,scanY+3,w-20,1)
-        surface.SetDrawColor(42,51,39,255); surface.DrawOutlinedRect(0,0,w,h,3)
-        surface.SetDrawColor(8,11,9,255); surface.DrawOutlinedRect(4,4,w-8,h-8,2)
-        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(9,9,w-18,h-18,1)
-        for _,corner in ipairs({{14,14},{w-14,14},{14,h-14},{w-14,h-14}}) do
-            surface.SetDrawColor(7,9,7,230); surface.DrawCircle(corner[1],corner[2],4,8,10,7)
-            surface.SetDrawColor(126,139,109,170); surface.DrawCircle(corner[1],corner[2],2,95,105,82)
-        end
-        surface.SetDrawColor(0,0,0,220); surface.DrawOutlinedRect(4,4,w-8,h-8,1)
-        surface.SetDrawColor(17,25,19,255); surface.DrawRect(10,10,w-20,54)
-        draw.SimpleText("S.T.A.L.K.E.R.  //  FIELD PDA","SLP_PDA_TITLE",25,37,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-        draw.SimpleText("ZONE NETWORK  •  LOCAL SESSION","SLP_PDA_SMALL",w-64,26,C.green,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-        draw.SimpleText(os.date("%d.%m.%Y  //  %H:%M:%S"),"SLP_PDA_SMALL",w-64,46,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-        surface.SetDrawColor(C.line); surface.DrawRect(18,72,w-36,1)
-        local pulse=math.abs(math.sin(RealTime()*2.5))
-        surface.SetDrawColor(100,220,110,80+pulse*150); surface.DrawRect(w-35,31,6,6)
-        surface.SetDrawColor(100,220,110,25+pulse*40); surface.DrawOutlinedRect(w-39,27,14,14,1)
     end
     local function ClosePDA()
         if not IsValid(frame) or frame.slpClosing then return end
@@ -265,21 +250,26 @@ local function OpenPDA()
 
     local close=frame:Add("DButton")
     close:SetText("×"); close:SetFont("SLP_PDA_TITLE"); close:SetTextColor(C.text)
-    close:SetSize(34,32); close:SetPos(fw-49,20)
+    close:SetSize(28,26); close:SetPos(screenX+screenW-38,screenY+9)
     close.Paint=function(self,w,h)
         surface.SetDrawColor(self:IsHovered() and Color(80,45,36) or C.panel2); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
     end
     close.DoClick=SLP_Click(ClosePDA)
 
-    local nav=frame:Add("DPanel"); nav:SetPos(18,84); nav:SetSize(188,fh-102)
+    local nav=frame:Add("DPanel")
+    local navX,navY=screenX+12,screenY+12
+    local navW=math.floor(screenW*0.235)
+    nav:SetPos(navX,navY); nav:SetSize(navW,screenH-24)
     nav.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
         draw.SimpleText("МОДУЛИ","SLP_PDA_SMALL",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         draw.SimpleText("SLP // FIELD UNIT","SLP_PDA_SMALL",12,h-17,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
     end
-    local page=frame:Add("DPanel"); page:SetPos(218,84); page:SetSize(fw-236,fh-102)
+    local page=frame:Add("DPanel")
+    local pageX=navX+navW+10
+    page:SetPos(pageX,navY); page:SetSize((screenX+screenW-12)-pageX,screenH-24)
     page.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
