@@ -4,7 +4,8 @@
 
 TOOL.Category = "S.T.A.L.K.E.R."
 TOOL.Name = "Фракция NPC"
-TOOL.Tab = "Utilities"
+TOOL.Tab = "Main"
+TOOL.AddToMenu = true
 TOOL.Command = nil
 TOOL.ConfigName = ""
 
@@ -184,26 +185,39 @@ if (CLIENT) then
     language.Add("tool.slp_npc_faction.desc", "Назначение фракций NPC и NextBot.")
     language.Add("tool.slp_npc_faction.0", "ЛКМ — назначить | ПКМ — снять | R — информация")
 
-    function TOOL.BuildCPanel(panel)
-        panel:ClearControls()
+    TOOL.BuildCPanel = function(panel)
         panel:Help("УПРАВЛЕНИЕ ФРАКЦИЯМИ NPC")
-        panel:Help("Назначай группировку конкретному NPC или всем сущностям его класса.")
+        panel:Help("Выбери режим назначения и группировку. Выбор применяется при следующем ЛКМ.")
 
-        local mode = panel:ComboBox("Область назначения", "slp_npc_faction_mode")
-        mode:AddChoice("Только этот NPC", "entity")
-        mode:AddChoice("Весь класс NPC", "class")
-
-        local faction = panel:ComboBox("Группировка", "slp_npc_faction_faction")
-        for _, entry in ipairs(FACTIONS) do
-            faction:AddChoice(entry[1], entry[2])
+        panel:Help("ОБЛАСТЬ НАЗНАЧЕНИЯ")
+        local modeBox = vgui.Create("DComboBox", panel)
+        modeBox:SetTall(26)
+        modeBox:SetValue("Только этот NPC")
+        modeBox:AddChoice("Только этот NPC", "entity")
+        modeBox:AddChoice("Весь класс NPC", "class")
+        modeBox.OnSelect = function(_, _, _, data)
+            RunConsoleCommand("slp_npc_faction_mode", data or "entity")
         end
+        panel:AddItem(modeBox)
 
-        panel:Help("ЛКМ — применить выбранную группировку.")
+        panel:Help("ГРУППИРОВКА")
+        local factionBox = vgui.Create("DComboBox", panel)
+        factionBox:SetTall(26)
+        factionBox:SetValue("Одиночки")
+        for _, entry in ipairs(FACTIONS) do
+            factionBox:AddChoice(entry[1], entry[2])
+        end
+        factionBox.OnSelect = function(_, _, _, data)
+            RunConsoleCommand("slp_npc_faction_faction", data or "singles")
+        end
+        panel:AddItem(factionBox)
+
+        panel:Help("ЛКМ — назначить выбранную группировку.")
         panel:Help("ПКМ — удалить назначение в выбранной области.")
         panel:Help("R — показать класс, эффективную фракцию и источник назначения.")
         panel:Help("Назначение класса сохраняется между перезапусками карты.")
         panel:Help("Назначение конкретной сущности действует до её удаления.")
-        panel:Help("Важно: для NextBot реакция ИИ зависит от поддержки адаптера его аддона.")
+        panel:Help("Для NextBot реакция ИИ зависит от поддержки адаптера его аддона.")
     end
 end
 
