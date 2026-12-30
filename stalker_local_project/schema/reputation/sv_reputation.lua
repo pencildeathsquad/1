@@ -69,7 +69,7 @@ function REP.SetReputation(character, factionID, value, reason)
     local ownFaction = ix.faction.indices[ownFactionIndex]
     local ownFactionID = ownFaction and REP.NormalizeFactionID(ownFaction.uniqueID)
     if (ownFactionID == factionID) then
-        newValue = math.max(oldValue, 600, newValue)
+        newValue = math.max(oldValue, newValue)
     end
 
     if (oldValue == newValue) then return true, oldValue, newValue end
