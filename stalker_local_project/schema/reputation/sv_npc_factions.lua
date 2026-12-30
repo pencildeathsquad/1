@@ -48,7 +48,21 @@ function NF.ApplyRelationship(ent, client)
             ALLY = D_LI, FRIENDLY = D_LI, NEUTRAL = D_NU,
             HOSTILE = D_HT, ENEMY = D_HT
         }
-        ent:AddEntityRelationship(client, dispositions[attitude] or D_NU, 99)
+        local engineDisposition = dispositions[attitude] or D_NU
+        ent:AddEntityRelationship(client, engineDisposition, 99)
+
+        -- Changing disposition does not always make an NPC abandon an
+        -- already selected enemy. Explicitly drop this player as target
+        -- whenever the resolved attitude is non-hostile.
+        if (engineDisposition == D_LI or engineDisposition == D_NU) then
+            if (isfunction(ent.GetEnemy) and isfunction(ent.SetEnemy)) then
+                local enemy = ent:GetEnemy()
+                if (enemy == client) then
+                    ent:SetEnemy(NULL)
+                end
+            end
+        end
+
         return true
     end
 
