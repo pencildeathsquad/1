@@ -5,6 +5,8 @@ if not CLIENT then return end
 local MAT_METAL = Material("stalker_local_project/pda_brushed_olive_metal", "smooth")
 local MAT_RUBBER = Material("stalker_local_project/pda_rubber_grain", "smooth")
 local MAT_LOGO = Material("stalker_local_project/logo.png", "smooth")
+local MAT_MENU_BACKGROUND = Material("stalker_local_project/menu_phon.png", "smooth")
+local MAT_MENU_TITLE = Material("stalker_local_project/menu_title.png", "smooth")
 
 local C = {
     black = Color(5, 8, 7, 250),
@@ -99,23 +101,25 @@ local function BuildEntryScreen(menu)
     left:SetPos(0, 0)
     left:SetSize(math.floor(ScrW() * 0.43), ScrH())
     left.Paint = function(_, w, h)
-        surface.SetDrawColor(5, 8, 7, 252); surface.DrawRect(0, 0, w, h)
-        DrawTexture(MAT_METAL, 0, 0, w, h, Color(170, 185, 155, 22))
+        surface.SetDrawColor(5, 8, 7, 168); surface.DrawRect(0, 0, w, h)
+        DrawTexture(MAT_METAL, 0, 0, w, h, Color(170, 185, 155, 14))
         surface.SetDrawColor(C.edgeDim); surface.DrawRect(w - 2, 0, 2, h)
         surface.SetDrawColor(25, 36, 27, 230); surface.DrawRect(42, 42, 4, h - 84)
         surface.SetDrawColor(C.olive); surface.DrawRect(42, 42, 4, 132)
-        draw.SimpleText("ZONE NETWORK", "SLP_R1_META", 72, 72, C.lime, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("S.T.A.L.K.E.R.", "SLP_R1_HERO", 68, 128, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("THE LOCAL PROJECT", "SLP_R1_SUB", 72, 169, C.olive, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        surface.SetDrawColor(C.edgeDim); surface.DrawRect(72, 202, math.min(w - 120, 420), 1)
-        draw.SimpleText("ЛОКАЛЬНАЯ ЗОНА  /  ЛИЧНОЕ ДЕЛО", "SLP_R1_META", 72, 225, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        local titleW = math.min(w - 96, 720)
+        local titleH = titleW * 0.41
+        DrawTexture(MAT_MENU_TITLE, 48, 48, titleW, titleH, Color(255, 255, 255, 248))
+        local infoY = 48 + titleH + 18
+        surface.SetDrawColor(C.edgeDim); surface.DrawRect(52, infoY, math.min(w - 104, 650), 1)
+        draw.SimpleText("ЛОКАЛЬНАЯ ЗОНА  /  ЛИЧНОЕ ДЕЛО", "SLP_R1_META", 52, infoY + 23, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         local pulse = 0.5 + 0.5 * math.sin(RealTime() * 2.4)
-        local waveW = math.min(w - 150, 380)
+        local waveW = math.min(w - 112, 610)
+        local waveY = infoY + 78
         for i = 0, 46 do
-            local x = 72 + i * (waveW / 46)
+            local x = 52 + i * (waveW / 46)
             local a = math.sin(RealTime() * 2.1 - i * 0.45) * (8 + 14 * math.abs(math.sin(i * 0.21)))
             surface.SetDrawColor(115, 190, 100, 100 + pulse * 90)
-            surface.DrawRect(x, 270 + a, 2, 2)
+            surface.DrawRect(x, waveY + a, 2, 2)
         end
         surface.SetDrawColor(85, 110, 75, 90); surface.DrawRect(72, h - 105, w - 125, 1)
         surface.SetDrawColor(100, 220, 110, 180); surface.DrawRect(72, h - 78, 7, 7)
@@ -181,8 +185,9 @@ local function BuildEntryScreen(menu)
     end, false)
 
     screen.Paint = function(_, w, h)
-        surface.SetDrawColor(3, 5, 4, 255); surface.DrawRect(0, 0, w, h)
-        -- restrained CRT grain / telemetry lines, no illustrated background.
+        DrawTexture(MAT_MENU_BACKGROUND, 0, 0, w, h, color_white)
+        surface.SetDrawColor(2, 4, 4, 118); surface.DrawRect(0, 0, w, h)
+        -- restrained CRT grain / telemetry lines over the Zone artwork.
         for i = 0, math.floor(h / 5) do
             surface.SetDrawColor(120, 145, 105, 5)
             surface.DrawRect(0, i * 5, w, 1)
