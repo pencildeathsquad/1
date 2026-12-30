@@ -63,7 +63,7 @@ local function SLP_StyleEntry(entry)
     entry:SetFont("SLP_PDA_BODY"); entry:SetTextColor(C.text); entry:SetCursorColor(C.accent)
     entry:SetHighlightColor(Color(118,118,112,180))
     entry.Paint=function(self,w,h)
-        surface.SetDrawColor(self:HasFocus() and Color(31,43,29,255) or Color(10,15,12,255)); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(self:HasFocus() and Color(34,34,32,255) or Color(9,9,9,255)); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(self:HasFocus() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1)
         self:DrawTextEntryText(C.text,C.accent,C.accent)
     end
