@@ -16,10 +16,19 @@ util.AddNetworkString("SLP_PDA_NoteDelete")
 util.AddNetworkString("SLP_PDA_PersonalArchive")
 util.AddNetworkString("SLP_PDA_Event")
 
--- Ensure custom PDA MP3 assets are sent to connecting clients.
-resource.AddFile("sound/slp/pda_message.mp3")
-resource.AddFile("sound/slp/pda_event.mp3")
-resource.AddFile("sound/slp/pda_button.mp3")
+-- Distribute PDA audio and main-menu artwork from the installed gamemode folder.
+local SLP_RESOURCE_FILES = {
+    "gamemodes/stalker_local_project/sound/PDA/pda_draw.ogg",
+    "gamemodes/stalker_local_project/sound/PDA/pda_holster.ogg",
+    "gamemodes/stalker_local_project/sound/PDA/pda_btn_press.ogg",
+    "gamemodes/stalker_local_project/sound/PDA/pda_quest.mp3",
+    "gamemodes/stalker_local_project/sound/PDA/pda_message.mp3",
+    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_phon.png",
+    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_phon.vmt",
+    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_title.png",
+    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_title.vmt"
+}
+for _, path in ipairs(SLP_RESOURCE_FILES) do resource.AddFile(path) end
 
 -- Personal archive is intentionally memory-only: it resets on server restart.
 local PERSONAL_ARCHIVE_LIMIT = 50
