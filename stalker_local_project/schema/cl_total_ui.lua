@@ -339,7 +339,8 @@ local function SLP_StyleTree(root)
     for _, child in ipairs(root:GetChildren()) do
         if not IsValid(child) then continue end
 
-        if child:GetClassName() == "ixMenuButton" or child:GetClassName() == "ixMenuSelectionButton" then
+        if (child:GetClassName() == "ixMenuButton" or child:GetClassName() == "ixMenuSelectionButton") and not child.SLPStyled then
+            child.SLPStyled = true
             child:SetTall(math.max(child:GetTall(), 42))
             child.Paint = function(self, w, h)
                 local hover = self:IsHovered() and self:IsEnabled()
@@ -353,10 +354,12 @@ local function SLP_StyleTree(root)
                     surface.DrawRect(12, h - 3, math.max(28, w * 0.42), 2)
                 end
             end
-        elseif child:GetClassName() == "DLabel" then
+        elseif child:GetClassName() == "DLabel" and not child.SLPStyled then
+            child.SLPStyled = true
             child:SetTextColor(Color(245, 245, 238))
             child:SetExpensiveShadow(1, Color(0, 0, 0, 235))
-        elseif child:GetClassName() == "ixTextEntry" or child:GetClassName() == "DTextEntry" then
+        elseif (child:GetClassName() == "ixTextEntry" or child:GetClassName() == "DTextEntry") and not child.SLPStyled then
+            child.SLPStyled = true
             child:SetTextColor(Color(250, 250, 245))
             child:SetCursorColor(Color(150, 255, 125))
         end
@@ -388,13 +391,13 @@ local function StyleSelectionScreen(menu)
             carousel:SetPos(math.floor(ScrW() * 0.34), 112)
             carousel:SetSize(math.floor(ScrW() * 0.60), ScrH() - 190)
         end
-        SLP_StyleTree(panel)
     end
 
     panel.Think = function()
         Layout()
     end
     Layout()
+    SLP_StyleTree(panel)
 end
 
 local function StyleCreationScreen(menu)
@@ -409,11 +412,15 @@ local function StyleCreationScreen(menu)
     local lastFaction = nil
 
     local function EnsureFactionDetails()
-        if IsValid(factionDetails) then return end
         local factionPanel = panel.factionPanel
         if not IsValid(factionPanel) then return end
+        if IsValid(factionPanel.SLPDetailsPanel) then
+            factionDetails = factionPanel.SLPDetailsPanel
+            return
+        end
 
         factionDetails = factionPanel:Add("DPanel")
+        factionPanel.SLPDetailsPanel = factionDetails
         factionDetails:SetMouseInputEnabled(false)
         factionDetails.Paint = function(self, w, h)
             local selected
@@ -492,13 +499,13 @@ local function StyleCreationScreen(menu)
             end
         end
 
-        SLP_StyleTree(panel)
     end
 
     panel.Think = function()
         Layout()
     end
     Layout()
+    SLP_StyleTree(panel)
 end
 
 hook.Add("OnCharacterMenuCreated", "SLP_TotalRevamp_Phase01", function(menu)
