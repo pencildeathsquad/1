@@ -23,6 +23,10 @@ ix.util.Include("voices/sh_voices.lua")
 ix.util.Include("voices/sv_voices.lua")
 ix.util.Include("voices/cl_voices.lua")
 
+-- Spatial player damage reactions (initial audio pack: Monolith).
+ix.util.Include("sv_player_hurt_sounds.lua")
+ix.util.Include("cl_player_hurt_sounds.lua")
+
 -- Reputation core (stage 09.1).
 ix.util.Include("reputation/sh_reputation.lua")
 ix.util.Include("reputation/sh_faction_relations.lua")
