@@ -2,19 +2,41 @@
 -- Spatial, faction-specific player pain reactions.
 if (!SERVER) then return end
 
-local SOUND_COUNT = 5
 local COOLDOWN = 2
 local NETWORK_RADIUS = 1100
 local cooldowns = setmetatable({}, {__mode = "k"})
 
+-- One sound pack may serve more than one faction. Sin and Unknown deliberately
+-- have no registered pack and therefore produce no custom pain reaction.
+local FACTION_PACKS = {
+    singles = {folder = "singles", count = 6, extension = "ogg"},
+    freedom = {folder = "freedom", count = 10, extension = "ogg"},
+    dolg = {folder = "dolg", count = 10, extension = "ogg"},
+    clear_sky = {folder = "clear_sky_dark_sky", count = 6, extension = "ogg"},
+    dark_sky = {folder = "clear_sky_dark_sky", count = 6, extension = "ogg"},
+    bandits = {folder = "bandits_renegades", count = 12, extension = "ogg"},
+    renegades = {folder = "bandits_renegades", count = 12, extension = "ogg"},
+    oksoop = {folder = "oksoop", count = 6, extension = "ogg"},
+    mercenaries = {folder = "mercenaries", count = 8, extension = "ogg"},
+    monolith = {folder = "monolith", count = 5, extension = "mp3"}
+}
+
 util.AddNetworkString("SLP_PlayerHurtSound")
 
-for i = 1, SOUND_COUNT do
-    resource.AddFile(string.format("sound/hurt/monolith/%03d.mp3", i))
+-- Register every file with the resource system so multiplayer clients download it.
+for _, pack in pairs(FACTION_PACKS) do
+    for i = 1, pack.count do
+        resource.AddFile(string.format(
+            "sound/hurt/%s/%03d.%s",
+            pack.folder,
+            i,
+            pack.extension
+        ))
+    end
 end
 
--- Suppress the stock HL2 player pain grunts. The custom faction reactions
--- are played through sound.PlayFile and do not pass through this hook.
+-- Suppress the stock HL2 player pain grunts. Custom faction reactions use
+-- sound.PlayFile and do not pass through this hook.
 local function IsDefaultPlayerPainSound(data)
     if (!istable(data) or !IsValid(data.Entity) or !data.Entity:IsPlayer()) then
         return false
@@ -50,16 +72,26 @@ local function GetCanonicalFactionID(client)
     return string.gsub(faction.uniqueID or "", "^%d+_", "")
 end
 
-local function SendPainSound(victim)
-    local soundIndex = math.random(1, SOUND_COUNT)
-    local soundPath = string.format("hurt/monolith/%03d.mp3", soundIndex)
+local function GetPainPack(client)
+    local factionID = GetCanonicalFactionID(client)
+    return factionID and FACTION_PACKS[factionID] or nil
+end
+
+local function SendPainSound(victim, pack)
+    local soundIndex = math.random(1, pack.count)
+    local soundPath = string.format(
+        "hurt/%s/%03d.%s",
+        pack.folder,
+        soundIndex,
+        pack.extension
+    )
     local origin = victim:GetPos()
     local radiusSqr = NETWORK_RADIUS * NETWORK_RADIUS
     local recipients = {}
     local includedVictim = false
 
-    -- Only send the file event to nearby clients. The client-side 3D channel
-    -- supplies the actual distance attenuation and positional audio.
+    -- The victim always hears their own reaction; nearby players receive it
+    -- and the client-side 3D channel provides positional attenuation.
     for _, client in ipairs(player.GetAll()) do
         if (client == victim) then
             includedVictim = true
@@ -81,23 +113,22 @@ local function SendPainSound(victim)
     net.Send(recipients)
 end
 
-hook.Add("PlayerHurt", "SLP_MonolithPainReactions", function(victim, attacker, healthRemaining, damageTaken)
+hook.Add("PlayerHurt", "SLP_FactionPainReactions", function(victim, attacker, healthRemaining, damageTaken)
     if (!IsValid(victim) or !victim:IsPlayer()) then return end
 
-    -- This first pack belongs to Monolith. Other factions receive no sound
-    -- until their own pain packs are registered.
-    if (GetCanonicalFactionID(victim) != "monolith") then return end
+    local pack = GetPainPack(victim)
+    if (!pack) then return end
 
     local now = CurTime()
     if (now < (cooldowns[victim] or 0)) then return end
 
-    -- Start the cooldown immediately. Hits during it are discarded, not queued.
+    -- Start cooldown immediately; hits during it are discarded, not queued.
     cooldowns[victim] = now + COOLDOWN
-    SendPainSound(victim)
+    SendPainSound(victim, pack)
 end)
 
 hook.Add("PlayerDisconnected", "SLP_ClearPainSoundCooldown", function(client)
     cooldowns[client] = nil
 end)
 
-print("[SLP Pain] Monolith spatial damage reactions loaded.");
+print("[SLP Pain] Faction-specific spatial damage reactions loaded.");
