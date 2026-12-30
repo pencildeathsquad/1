@@ -401,16 +401,31 @@ local function SLP_StyleTree(root)
     end
 end
 
+local function SLP_StyleSubpanelTitles(root)
+    if not IsValid(root) then return end
+    if istable(root.subpanels) then
+        for _, subpanel in ipairs(root.subpanels) do
+            if IsValid(subpanel) and IsValid(subpanel.title) then
+                subpanel.title:SetFont("SLP_R1_SUB")
+                subpanel.title:SetTextColor(Color(242, 242, 235))
+                subpanel.title:SetExpensiveShadow(1, Color(0, 0, 0, 235))
+            end
+        end
+    end
+end
+
 local function SLP_SetLabelTree(root)
     if not IsValid(root) then return end
+    SLP_StyleSubpanelTitles(root)
     for _, child in ipairs(root:GetChildren()) do
         if not IsValid(child) then continue end
         local class = child:GetClassName()
         if class == "DLabel" then
             child:SetTextColor(Color(242, 242, 235))
             child:SetExpensiveShadow(1, Color(0, 0, 0, 235))
-            local current = child:GetText() or ""
-            if current == "Загрузить персонажа" or current == "LOAD CHARACTER" then
+            local current = string.lower(tostring(child:GetText() or ""))
+            if current == "загрузить персонажа" or current == "load character" or current == "выберите фракцию"
+                or current == "опиши свою личность" or current == "навыки" then
                 child:SetFont("SLP_R1_SUB")
             end
         elseif (class == "ixTextEntry" or class == "DTextEntry") and not child.SLPNeutralEntry then
@@ -426,7 +441,7 @@ local function SLP_SetLabelTree(root)
             end
         elseif (class == "ixModelPanel" or class == "DModelPanel") and not child.SLPNeutralModel then
             child.SLPNeutralModel = true
-            child:SetFOV(62)
+            child:SetFOV(58)
         end
         SLP_SetLabelTree(child)
     end
@@ -457,6 +472,15 @@ local function StyleCreationScreen(menu)
 
     local factionDetails, factionTitle, factionTag, factionDesc, factionScroll
     local currentFactionIndex
+    SLP_StyleSubpanelTitles(panel)
+    for _, subpanelName in ipairs({"faction", "description", "attributes"}) do
+        local subpanel = panel[subpanelName]
+        if IsValid(subpanel) and IsValid(subpanel.title) then
+            subpanel.title:SetFont("SLP_R1_SUB")
+            subpanel.title:SetTextColor(Color(242, 242, 235))
+            subpanel.title:SetExpensiveShadow(1, Color(0, 0, 0, 235))
+        end
+    end
 
     local function EnsureFactionDetails()
         local factionPanel = panel.factionPanel
@@ -583,9 +607,9 @@ local function StyleCreationScreen(menu)
             if not IsValid(child) then continue end
             if child.GetText and child.DoClick then
                 local label = string.lower(tostring(child:GetText() or ""))
-                if string.find(label, "вернуться", 1, true) or string.find(label, "назад", 1, true) or string.find(label, "back", 1, true) then
+                if string.find(label, "вернуться", 1, true) or string.find(label, "назад", 1, true) or string.find(label, "back", 1, true) or label == "return" then
                     AlignAction(child, targetY, "left")
-                elseif string.find(label, "продолжить", 1, true) or string.find(label, "continue", 1, true) or string.find(label, "proceed", 1, true) then
+                elseif string.find(label, "продолжить", 1, true) or string.find(label, "continue", 1, true) or string.find(label, "proceed", 1, true) or label == "proceed" then
                     AlignAction(child, targetY, "right")
                 end
             end
@@ -608,8 +632,6 @@ local function StyleCreationScreen(menu)
                         surface.SetDrawColor(210, 215, 205, alpha)
                         surface.DrawRect(0, h - 2, w * 0.72, 2)
                     end
-                    draw.SimpleText(self:GetText() or "", "SLP_R1_ACTION", 8, h * 0.5,
-                        Color(245, 245, 238, selected and 255 or 220), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                 end
             end
         end
@@ -642,7 +664,7 @@ local function StyleCreationScreen(menu)
                     panel.factionModel:Dock(NODOCK)
                     panel.factionModel:SetPos(0, 0)
                     panel.factionModel:SetSize(modelW, contentH - 52)
-                    panel.factionModel:SetFOV(62)
+                    panel.factionModel:SetFOV(58)
                 end
             end
 
