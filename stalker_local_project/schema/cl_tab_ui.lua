@@ -251,6 +251,16 @@ local function PatchScoreboard()
         row.SLP_TabSafePatch = true
         local originalInit = row.Init
         local originalUpdate = row.Update
+        local originalSetPlayer = row.SetPlayer
+
+        local function ApplyRankName(self)
+            if not IsValid(self.name) or not IsValid(self.player) then return end
+            local ranks = SLP and SLP.Ranks
+            local rank = ranks and ranks.GetRank(self.player:GetNW2Float("SLP_RankXP", 0))
+            self.name:SetText("[" .. string.upper(rank and rank.name or "НОВИЧОК") .. "] " .. self.player:Nick())
+            self.name:SizeToContents()
+        end
+
         function row:Init()
             originalInit(self)
             if IsValid(self.name) then
@@ -267,11 +277,12 @@ local function PatchScoreboard()
 
         function row:Update()
             originalUpdate(self)
-            if IsValid(self.name) and IsValid(self.player) then
-                local ranks = SLP and SLP.Ranks
-                local rank = ranks and ranks.GetRank(self.player:GetNW2Float("SLP_RankXP", 0))
-                self.name:SetText("[" .. string.upper(rank and rank.name or "НОВИЧОК") .. "] " .. self.player:Nick())
-            end
+            ApplyRankName(self)
+        end
+
+        function row:SetPlayer(client)
+            originalSetPlayer(self, client)
+            ApplyRankName(self)
         end
 
             -- Helix creates the context menu from the portrait's right-click
