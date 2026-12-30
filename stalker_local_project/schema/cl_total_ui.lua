@@ -5,8 +5,8 @@ if not CLIENT then return end
 local MAT_METAL = Material("stalker_local_project/pda_brushed_olive_metal", "smooth")
 local MAT_RUBBER = Material("stalker_local_project/pda_rubber_grain", "smooth")
 local MAT_LOGO = Material("stalker_local_project/logo.png", "smooth")
-local MAT_MENU_BACKGROUND = Material("stalker_local_project/menu_phon", "smooth")
-local MAT_MENU_TITLE = Material("stalker_local_project/menu_title", "smooth")
+local MAT_MENU_BACKGROUND = Material("stalker_local_project/menu_phon.png", "smooth")
+local MAT_MENU_TITLE = Material("stalker_local_project/menu_title.png", "smooth")
 
 local C = {
     black = Color(5, 8, 7, 250),
@@ -116,7 +116,9 @@ local function BuildEntryScreen(menu)
     screen:SetKeyboardInputEnabled(true)
     menu.slpEntryScreen = screen
     SLP_StartMenuMusic(menu)
-    menu:CallOnRemove("SLP_StopMenuMusic", SLP_StopMenuMusic)
+    screen.OnRemove = function()
+        SLP_StopMenuMusic()
+    end
 
     -- The stock panel remains alive as the Helix transition/controller, but its stock presentation is not shown.
     main:SetVisible(false)
