@@ -28,6 +28,13 @@ function NF.GetDispositionForPlayer(npcFactionID, client)
         return "NEUTRAL"
     end
 
+    -- A faction member is always allied with NPCs assigned to that same
+    -- faction. Check this before personal reputation so no stale or unusual
+    -- reputation value can make an NPC attack its own faction member.
+    if (npcFactionID == playerFactionID) then
+        return "ALLY"
+    end
+
     local base = REP.GetFactionRelation(npcFactionID, playerFactionID)
     if (REP.ABSOLUTE_FACTIONS[npcFactionID] or REP.ABSOLUTE_FACTIONS[playerFactionID]) then
         return (base == REP.RELATION.ALLY) and "ALLY" or "ENEMY"
