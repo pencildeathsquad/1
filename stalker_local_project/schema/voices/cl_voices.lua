@@ -78,17 +78,40 @@ end)
 
 local function GetLocalVoiceSet()
     local client = LocalPlayer()
-    if (!IsValid(client)) then return nil end
+    if (!IsValid(client) or !Schema.voices) then return nil end
 
     local character = client:GetCharacter()
-    if (!character or !Schema.voices) then return nil end
+    if (!character) then return nil end
 
-    return Schema.voices.GetSetForCharacter(character)
+    local factionValue = character:GetFaction()
+    local faction
+
+    if (ix.faction and ix.faction.indices) then
+        faction = ix.faction.indices[factionValue]
+    end
+
+    if (!faction and ix.faction and ix.faction.teams) then
+        faction = ix.faction.teams[factionValue]
+    end
+
+    if (!faction and ix.faction and ix.faction.indices) then
+        for _, info in pairs(ix.faction.indices) do
+            if (info.uniqueID == factionValue or info.index == factionValue) then
+                faction = info
+                break
+            end
+        end
+    end
+
+    local factionID = faction and faction.uniqueID or tostring(factionValue or "")
+    return Schema.voices.GetSet(factionID)
 end
 
 hook.Add("PopulateHelpMenu", "SLP_Voices_HelpMenu", function(tabs)
+    -- Always expose the section. This also makes missing faction registrations
+    -- visible instead of silently hiding the whole feature.
     local set = GetLocalVoiceSet()
-    if (!set or !set.lines or #set.lines == 0) then return end
+    local lines = set and set.lines or {}
 
     tabs["голосовые команды"] = function(container)
         local header = container:Add("DLabel")
@@ -104,13 +127,13 @@ hook.Add("PopulateHelpMenu", "SLP_Voices_HelpMenu", function(tabs)
         description:Dock(TOP)
         description:DockMargin(8, 0, 8, 12)
         description:SetFont("ixSmallFont")
-        description:SetText("Нажмите «КОПИРОВАТЬ», вставьте полную фразу в обычный IC-чат или /y и отправьте сообщение. Реплика прозвучит голосом вашего персонажа.")
+        description:SetText(#lines > 0 and "Нажмите «КОПИРОВАТЬ», вставьте полную фразу в обычный IC-чат или /y и отправьте сообщение. Реплика прозвучит голосом вашего персонажа." or "Для текущей группировки голосовой набор пока не подключён. Сейчас добавлен набор Монолита.")
         description:SetTextColor(Color(190, 188, 176))
         description:SetWrap(true)
         description:SetAutoStretchVertical(true)
         description:SizeToContents()
 
-        for _, entry in ipairs(set.lines) do
+        for _, entry in ipairs(lines) do
             local row = container:Add("Panel")
             row:Dock(TOP)
             row:DockMargin(4, 0, 4, 6)
