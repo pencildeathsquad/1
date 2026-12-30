@@ -22,7 +22,7 @@ local function PlaySequenceLine(speaker, paths, index, isYell, fadeDistance)
 
     sound.PlayFile("sound/" .. path, "3d", function(channel, errorCode, errorText)
         if (!IsValid(channel)) then
-            ErrorNoHalt("[SLP Voices] MP3 playback failed for " .. tostring(path) .. ": " .. tostring(errorText or errorCode) .. "\\n")
+            ErrorNoHalt("[SLP Voices] MP3 playback failed for " .. tostring(path) .. ": " .. tostring(errorText or errorCode) .. "\n")
             timer.Simple(0.05, function()
                 PlaySequenceLine(speaker, paths, index + 1, isYell, fadeDistance)
             end)
