@@ -34,7 +34,8 @@ function REP.GetAllReputation(character)
 end
 
 function REP.GetReputation(character, factionID)
-    if (!IsCharacter(character) or !REP.IsFactionID(factionID)) then return nil end
+    factionID = REP.NormalizeFactionID(factionID)
+    if (!IsCharacter(character) or !factionID) then return nil end
 
     local profile = REP.GetAllReputation(character)
     return profile[factionID] or 0
@@ -53,7 +54,8 @@ local function SyncCharacter(character)
 end
 
 function REP.SetReputation(character, factionID, value, reason)
-    if (!IsCharacter(character) or !REP.IsFactionID(factionID)) then return false end
+    factionID = REP.NormalizeFactionID(factionID)
+    if (!IsCharacter(character) or !factionID) then return false end
     if (!isnumber(value) or value != math.floor(value)) then return false end
 
     local profile = REP.GetAllReputation(character)
@@ -72,7 +74,8 @@ function REP.SetReputation(character, factionID, value, reason)
 end
 
 function REP.AddReputation(character, factionID, amount, reason)
-    if (!IsCharacter(character) or !REP.IsFactionID(factionID)) then return false end
+    factionID = REP.NormalizeFactionID(factionID)
+    if (!IsCharacter(character) or !factionID) then return false end
     if (!isnumber(amount) or amount != math.floor(amount)) then return false end
 
     local current = REP.GetReputation(character, factionID)
@@ -88,7 +91,7 @@ hook.Add("OnCharacterCreated", "SLP_Reputation_InitializeNewCharacter", function
 
     local factionIndex = character:GetFaction()
     local faction = ix.faction.indices[factionIndex]
-    local factionID = faction and faction.uniqueID
+    local factionID = faction and REP.NormalizeFactionID(faction.uniqueID)
     local profile = REP.CreateStartingProfile(factionID)
     if (!profile) then
         ErrorNoHalt("[SLP Reputation] Cannot initialize character: invalid faction '" .. tostring(factionID) .. "'.\n")
