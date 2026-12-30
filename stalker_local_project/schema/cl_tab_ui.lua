@@ -539,7 +539,7 @@ local function PatchHelixSkin()
     end)
 end
 
-local function TintTabAccentLabels(root)
+TintTabAccentLabels = function(root)
     if not IsValid(root) then return end
     local configured = ix.config and ix.config.Get and ix.config.Get("color")
     if not IsColor(configured) then return end
@@ -568,6 +568,8 @@ hook.Add("MenuSubpanelCreated", "SLP_TabTintAccentLabels", function(_, panel)
         TintTabAccentLabels(panel)
     end
 end)
+
+local TintTabAccentLabels
 
 local function PatchHelpMenu()
     local help = vgui.GetControlTable("ixHelpMenu")
