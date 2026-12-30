@@ -112,6 +112,78 @@ hook.Add("OnCharacterCreated", "SLP_Reputation_InitializeNewCharacter", function
     SyncCharacter(character)
 end)
 
+
+-- Administrative reset: rebuild the complete starting profile for the
+-- character's CURRENT faction. This deliberately bypasses the normal
+-- own-faction decrease protection because an explicit admin reset is intended
+-- to restore the baseline (+600 for the current faction).
+function REP.ResetReputation(character, reason)
+    if (!IsCharacter(character)) then return false, "invalid_character" end
+
+    local factionIndex = character:GetFaction()
+    local faction = ix.faction.indices[factionIndex]
+    local factionID = faction and REP.NormalizeFactionID(faction.uniqueID)
+    local profile = REP.CreateStartingProfile(factionID)
+    if (!profile) then return false, "invalid_faction" end
+
+    local oldProfile = REP.GetAllReputation(character) or {}
+    character:SetData(REP.DATA_KEY, profile)
+
+    SyncCharacter(character)
+
+    for _, id in ipairs(REP.FACTION_IDS) do
+        local oldValue = oldProfile[id] or 0
+        local newValue = profile[id] or 0
+        if (oldValue != newValue) then
+            hook.Run("SLP_ReputationChanged", character, id, oldValue, newValue,
+                tostring(reason or "admin_reset"))
+        end
+    end
+
+    return true, profile
+end
+
+local function IsReputationAdmin(client)
+    return IsValid(client) and client:IsPlayer() and client:IsAdmin()
+end
+
+ix.command.Add("SLP_Rep_ResetSelf", {
+    description = "Вернуть стартовые отношения своего персонажа.",
+    adminOnly = true,
+    OnRun = function(self, client)
+        if (!IsReputationAdmin(client)) then return "Недостаточно прав." end
+
+        local character = client:GetCharacter()
+        if (!character) then return "У тебя нет активного персонажа." end
+
+        local ok = REP.ResetReputation(character, "admin_reset_self")
+        if (!ok) then return "Не удалось восстановить стартовые отношения." end
+
+        client:ChatPrint("[SLP Reputation] Твои стартовые отношения восстановлены.")
+    end
+})
+
+ix.command.Add("SLP_Rep_ResetPlayer", {
+    description = "Вернуть стартовые отношения персонажа указанного игрока.",
+    adminOnly = true,
+    arguments = {ix.type.player},
+    OnRun = function(self, client, target)
+        if (!IsReputationAdmin(client)) then return "Недостаточно прав." end
+        if (!IsValid(target) or !target:IsPlayer()) then return "Игрок не найден." end
+
+        local character = target:GetCharacter()
+        if (!character) then return "У указанного игрока нет активного персонажа." end
+
+        local ok = REP.ResetReputation(character, "admin_reset_target")
+        if (!ok) then return "Не удалось восстановить стартовые отношения." end
+
+        client:ChatPrint("[SLP Reputation] Стартовые отношения игрока " .. target:Nick() .. " восстановлены.")
+        if (target != client) then
+            target:ChatPrint("[SLP Reputation] Администратор восстановил стартовые отношения твоего персонажа.")
+        end
+    end
+})
+
 hook.Add("CharacterLoaded", "SLP_Reputation_SyncOnCharacterLoad", function(character)
     if (!IsCharacter(character)) then return end
 
