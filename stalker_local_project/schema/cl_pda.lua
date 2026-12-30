@@ -381,35 +381,58 @@ local function OpenPDA()
             end
             if y==80 then MakeLabel(page,28,92,w-56,40,"В локальной сессии пока нет зарегистрированных контактов.","SLP_PDA_BODY",C.muted) end
         elseif id=="relations" then
-            local relation={
-                ["Одиночки"]={["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["ОКСОП"]="НАПРЯЖЁННО",["Долг"]="НЕЙТРАЛЬНО",["Свобода"]="ДРУЖЕСТВЕННО",["Чистое Небо"]="ДРУЖЕСТВЕННО",["Наёмники"]="НЕЙТРАЛЬНО",["Тёмное Небо"]="НЕИЗВЕСТНО",["Грех"]="НЕИЗВЕСТНО",["Неизвестные"]="НЕИЗВЕСТНО"},
-                ["Долг"]={["Свобода"]="ВРАЖДА",["Бандиты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Одиночки"]="НЕЙТРАЛЬНО",["ОКСОП"]="СИТУАТИВНО",["Чистое Небо"]="НЕЙТРАЛЬНО",["Наёмники"]="СИТУАТИВНО"},
-                ["Свобода"]={["Долг"]="ВРАЖДА",["Бандиты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Одиночки"]="ДРУЖЕСТВЕННО",["Чистое Небо"]="ДРУЖЕСТВЕННО",["ОКСОП"]="НАПРЯЖЁННО",["Наёмники"]="СИТУАТИВНО"},
-                ["Чистое Небо"]={["Одиночки"]="ДРУЖЕСТВЕННО",["Свобода"]="ДРУЖЕСТВЕННО",["Долг"]="НЕЙТРАЛЬНО",["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Монолит"]="ВРАЖДА"},
-                ["Бандиты"]={["Одиночки"]="ВРАЖДА",["Долг"]="ВРАЖДА",["Свобода"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Ренегаты"]="СИТУАТИВНО"},
-                ["Монолит"]={["Одиночки"]="ВРАЖДА",["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Долг"]="ВРАЖДА",["Свобода"]="ВРАЖДА",["Чистое Небо"]="ВРАЖДА",["ОКСОП"]="ВРАЖДА",["Наёмники"]="ВРАЖДА"},
-                ["Ренегаты"]={["Одиночки"]="ВРАЖДА",["Бандиты"]="СИТУАТИВНО",["Долг"]="ВРАЖДА",["Свобода"]="ВРАЖДА",["Чистое Небо"]="ВРАЖДА"},
-                ["ОКСОП"]={["Одиночки"]="НАПРЯЖЁННО",["Бандиты"]="ВРАЖДА",["Ренегаты"]="ВРАЖДА",["Монолит"]="ВРАЖДА",["Долг"]="СИТУАТИВНО",["Свобода"]="НАПРЯЖЁННО"},
-                ["Наёмники"]={["Одиночки"]="СИТУАТИВНО",["Долг"]="СИТУАТИВНО",["Свобода"]="СИТУАТИВНО",["Монолит"]="ВРАЖДА"},
-            }
-            local own=fac and fac.name or ""
-            local y=82
-            for _,other in ipairs(player.GetAll()) do end
-            for _,faction in SortedPairsByMemberValue(ix.faction.teams,"name") do
-                if faction.name~=own then
-                    local status=(relation[own] and relation[own][faction.name]) or "НЕТ ДОСТОВЕРНЫХ ДАННЫХ"
-                    local col=status=="ВРАЖДА" and C.red or (status=="ДРУЖЕСТВЕННО" and C.green or (status=="НЕИЗВЕСТНО" and C.warn or C.muted))
-                    local row=page:Add("DPanel"); row:SetPos(22,y); row:SetSize(w-44,35)
-                    row.Paint=function(_,rw,rh)
-                        surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
-                        surface.SetDrawColor(faction.color or C.line); surface.DrawRect(0,0,4,rh)
-                        draw.SimpleText(faction.name,"SLP_PDA_BODY",13,18,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        draw.SimpleText(status,"SLP_PDA_SMALL",rw-12,18,col,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+            local REP=SLP.Reputation
+            local cache=REP and REP.Cache
+            local profile=ch and cache and cache[ch:GetID()] or nil
+            local list=page:Add("DScrollPanel")
+            list:SetPos(22,78); list:SetSize(w-44,h-94)
+            local ownID=fac and REP and REP.NormalizeFactionID(fac.uniqueID) or nil
+
+            local summary=list:Add("DPanel")
+            summary:Dock(TOP); summary:DockMargin(0,0,0,9); summary:SetTall(62)
+            summary.Paint=function(_,rw,rh)
+                surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
+                surface.SetDrawColor(C.accent); surface.DrawOutlinedRect(0,0,rw,rh,1)
+                draw.SimpleText("ЛИЧНЫЙ ПРОФИЛЬ РЕПУТАЦИИ","SLP_PDA_SMALL",12,15,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                draw.SimpleText(fac and fac.name or "ГРУППИРОВКА НЕ ОПРЕДЕЛЕНА","SLP_PDA_TAB",12,41,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                draw.SimpleText(profile and "СИНХРОНИЗИРОВАНО" or "ОЖИДАНИЕ ДАННЫХ С СЕРВЕРА","SLP_PDA_SMALL",rw-12,31,profile and C.green or C.warn,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+            end
+
+            if not profile then
+                local waiting=list:Add("DPanel")
+                waiting:Dock(TOP); waiting:SetTall(52)
+                waiting.Paint=function(_,rw,rh)
+                    draw.SimpleText("Данные репутации ещё не получены. Перезайдите персонажем или запросите синхронизацию.","SLP_PDA_BODY",8,22,C.warn,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                end
+            else
+                local factions={}
+                for _,faction in pairs(ix.faction.teams or {}) do factions[#factions+1]=faction end
+                table.sort(factions,function(a,b) return (a.name or "")<(b.name or "") end)
+                for _,faction in ipairs(factions) do
+                    local factionID=REP.NormalizeFactionID(faction.uniqueID)
+                    if factionID then
+                        local value=tonumber(profile[factionID]) or 0
+                        local status=REP.GetStatus(value)
+                        local row=list:Add("DPanel")
+                        row:Dock(TOP); row:DockMargin(0,0,0,5); row:SetTall(58)
+                        row.Paint=function(_,rw,rh)
+                            surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
+                            surface.SetDrawColor(faction.color or C.line); surface.DrawRect(0,0,4,rh)
+                            draw.SimpleText(faction.name or factionID,"SLP_PDA_BODY",12,15,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                            local valColor=value>=250 and C.green or (value<=-250 and C.red or C.muted)
+                            draw.SimpleText(string.format("%+d  //  %s",value,status),"SLP_PDA_SMALL",rw-12,15,valColor,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                            local bx,by,bw,bh=12,34,rw-24,9
+                            surface.SetDrawColor(5,9,7,230); surface.DrawRect(bx,by,bw,bh)
+                            local zero=bx+bw*0.5
+                            surface.SetDrawColor(C.line); surface.DrawRect(zero-1,by,2,bh)
+                            local extent=math.abs(value)/1000*bw*0.5
+                            surface.SetDrawColor(valColor)
+                            surface.DrawRect(value>=0 and zero or zero-extent,by,extent,bh)
+                        end
                     end
-                    y=y+40
                 end
             end
-            MakeLabel(page,24,h-36,w-48,20,"ОЦЕНКА ПО МОТИВАМ И СОБЫТИЯМ КАНОНА; НЕ ЯВЛЯЕТСЯ ДИНАМИЧЕСКОЙ РЕПУТАЦИЕЙ.","SLP_PDA_SMALL",C.muted)
+            MakeLabel(page,24,h-22,w-48,16,"ЛИЧНАЯ РЕПУТАЦИЯ ПЕРСОНАЖА // ДИАПАЗОН −1000 ... +1000","SLP_PDA_SMALL",C.muted)
         elseif id=="guide" then
             local categories={"ГРУППИРОВКИ","МУТАНТЫ","АРТЕФАКТЫ","ОРУЖИЕ","БОЕПРИПАСЫ","СНАРЯЖЕНИЕ","АНОМАЛИИ","ЗАМЕТКИ"}
             local selected="ГРУППИРОВКИ"
