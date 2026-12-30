@@ -259,12 +259,6 @@ local function BuildEntryScreen(menu)
             end
         end
 
-        -- A faint moving atmospheric glow passes across the image.
-        local sweepY = (now * 23) % (h + 180) - 90
-        surface.SetDrawColor(100, 255, 105, 6)
-        surface.DrawRect(0, sweepY - 28, w, 60)
-        surface.SetDrawColor(130, 255, 135, 22)
-        surface.DrawRect(0, sweepY, w, 3)
 
         if self.SLPTitleX then
             if not MAT_MENU_TITLE:IsError() then
@@ -322,11 +316,6 @@ local function SLP_PaintAtmosphere(panel, w, h, title, subtitle)
         end
     end
 
-    local sweepY = (now * 20) % (h + 140) - 70
-    surface.SetDrawColor(110, 255, 110, 15)
-    surface.DrawRect(0, sweepY, w, 3)
-    surface.SetDrawColor(110, 255, 110, 5)
-    surface.DrawRect(0, sweepY - 16, w, 18)
 
     -- Soft vignette strips keep text and character preview readable.
     surface.SetDrawColor(0, 0, 0, 70)
@@ -412,49 +401,46 @@ local function SLP_StyleTree(root)
     end
 end
 
+local function SLP_SetLabelTree(root)
+    if not IsValid(root) then return end
+    for _, child in ipairs(root:GetChildren()) do
+        if not IsValid(child) then continue end
+        if child:GetClassName() == "DLabel" then
+            child:SetTextColor(Color(242, 242, 235))
+            child:SetExpensiveShadow(1, Color(0, 0, 0, 235))
+            local current = child:GetText() or ""
+            if current == "Загрузить персонажа" or current == "LOAD CHARACTER" then
+                child:SetFont("SLP_R1_SUB")
+            end
+        end
+        SLP_SetLabelTree(child)
+    end
+end
+
+-- Selection is left to Helix. We only change the background and label colors:
+-- no Dock/SetPos/SetSize overrides on its list, carousel or action buttons.
 local function StyleSelectionScreen(menu)
     if not IsValid(menu) or not IsValid(menu.loadCharacterPanel) then return end
     local panel = menu.loadCharacterPanel
     menu.Paint = function() end
-    panel.Paint = function(_, w, h)
-        SLP_PaintAtmosphere(panel, w, h, "ИДЕНТИФИКАЦИЯ", "АРХИВ ПЕРСОНАЛА  //  ВЫБЕРИТЕ ЛИЧНОСТЬ")
+    panel.Paint = function(self, w, h)
+        SLP_PaintAtmosphere(self, w, h, "ИДЕНТИФИКАЦИЯ", "АРХИВ ПЕРСОНАЛА  //  ВЫБЕРИТЕ ЛИЧНОСТЬ")
     end
-
-    local function Layout()
-        if not IsValid(panel) then return end
-        local list = panel.characterList
-        local carousel = panel.carousel
-        if IsValid(list) then
-            list:Dock(NODOCK)
-            list:SetPos(46, 132)
-            list:SetSize(math.floor(ScrW() * 0.28), ScrH() - 230)
-        end
-        if IsValid(carousel) then
-            carousel:Dock(NODOCK)
-            carousel:SetPos(math.floor(ScrW() * 0.34), 126)
-            carousel:SetSize(math.floor(ScrW() * 0.60), ScrH() - 210)
-        end
-        SLP_StyleTree(panel)
+    panel.Think = function(self)
+        SLP_SetLabelTree(self)
     end
-
-    panel.Think = Layout
-    Layout()
+    SLP_SetLabelTree(panel)
 end
 
 local function StyleCreationScreen(menu)
     if not IsValid(menu) or not IsValid(menu.newCharacterPanel) then return end
     local panel = menu.newCharacterPanel
     menu.Paint = function() end
-
-    panel.Paint = function(_, w, h)
-        SLP_PaintAtmosphere(panel, w, h, "СОЗДАНИЕ ЛИЧНОСТИ", "РЕГИСТРАЦИЯ НОВОГО СТАЛКЕРА  //  ВЫБОР ПУТИ В ЗОНЕ")
+    panel.Paint = function(self, w, h)
+        SLP_PaintAtmosphere(self, w, h, "СОЗДАНИЕ ЛИЧНОСТИ", "РЕГИСТРАЦИЯ НОВОГО СТАЛКЕРА  //  ВЫБОР ПУТИ В ЗОНЕ")
     end
 
-    local factionDetails
-    local factionTitle
-    local factionTag
-    local factionDesc
-    local factionScroll
+    local factionDetails, factionTitle, factionTag, factionDesc, factionScroll
     local currentFactionIndex
 
     local function EnsureFactionDetails()
@@ -472,22 +458,26 @@ local function StyleCreationScreen(menu)
         factionDetails = factionPanel:Add("DPanel")
         factionPanel.SLPDetailsPanel = factionDetails
         factionDetails:SetMouseInputEnabled(true)
+
         factionTitle = factionDetails:Add("DLabel")
+        factionDetails.SLPTitle = factionTitle
         factionTitle:SetFont("SLP_R1_SUB")
-        factionTitle:SetPos(28, 30)
-        factionTitle:SetSize(math.max(200, factionDetails:GetWide() - 56), 42)
+        factionTitle:SetPos(22, 24)
+        factionTitle:SetSize(400, 40)
         factionTitle:SetTextColor(color_white)
         factionTitle:SetExpensiveShadow(1, Color(0, 0, 0, 245))
 
         factionTag = factionDetails:Add("DLabel")
+        factionDetails.SLPTag = factionTag
         factionTag:SetFont("SLP_R1_META")
-        factionTag:SetPos(30, 72)
-        factionTag:SetSize(math.max(200, factionDetails:GetWide() - 60), 30)
-        factionTag:SetTextColor(Color(205, 215, 198))
+        factionTag:SetPos(24, 66)
+        factionTag:SetSize(400, 28)
+        factionTag:SetTextColor(Color(215, 220, 210))
 
         factionScroll = factionDetails:Add("DScrollPanel")
-        factionScroll:SetPos(28, 116)
-        factionScroll:SetSize(700, 300)
+        factionDetails.SLPScroll = factionScroll
+        factionScroll:SetPos(22, 106)
+        factionScroll:SetSize(400, 260)
         local bar = factionScroll:GetVBar()
         bar:SetWide(6)
         bar:SetHideButtons(true)
@@ -496,11 +486,12 @@ local function StyleCreationScreen(menu)
             surface.DrawRect(0, 0, w, h)
         end
         bar.btnGrip.Paint = function(_, w, h)
-            surface.SetDrawColor(165, 190, 145, 190)
+            surface.SetDrawColor(165, 175, 155, 190)
             surface.DrawRect(1, 0, w - 2, h)
         end
 
         factionDesc = factionScroll:Add("DLabel")
+        factionDetails.SLPDescription = factionDesc
         factionDesc:Dock(TOP)
         factionDesc:SetFont("SLP_R1_BODY")
         factionDesc:SetTextColor(Color(238, 240, 232))
@@ -511,43 +502,101 @@ local function StyleCreationScreen(menu)
 
         factionDetails.Paint = function(self, w, h)
             local faction = currentFactionIndex and ix.faction.indices[currentFactionIndex]
-            local color = SLP_FactionColor(faction)
+            local tint = SLP_FactionColor(faction)
             surface.SetDrawColor(5, 8, 8, 172)
             surface.DrawRect(0, 0, w, h)
-            surface.SetDrawColor(color.r, color.g, color.b, 170)
+            surface.SetDrawColor(tint.r, tint.g, tint.b, 170)
             surface.DrawRect(0, 0, 3, h)
-            surface.SetDrawColor(color.r, color.g, color.b, 32)
+            surface.SetDrawColor(tint.r, tint.g, tint.b, 32)
             surface.DrawRect(3, 0, w - 3, 2)
-            local pulse = 0.5 + 0.5 * math.sin(RealTime() * 1.8)
-            surface.SetDrawColor(color.r, color.g, color.b, 22 + pulse * 34)
-            surface.DrawRect(28, h - 24, w - 56, 1)
         end
     end
 
-    local function UpdateFactionInfo()
-        if not IsValid(panel.factionButtons) then return end
-        local selected
-        for _, button in ipairs(panel.factionButtons) do
+    local function FindSelectedFaction()
+        local selectedButton
+        for _, button in ipairs(panel.factionButtons or {}) do
             if IsValid(button) and button.GetSelected and button:GetSelected() then
-                selected = ix.faction.indices[button.faction]
+                selectedButton = button
                 break
             end
         end
+
+        local factionIndex = IsValid(selectedButton) and selectedButton.faction
+            or (istable(panel.payload) and panel.payload.faction)
+        if not factionIndex then return nil end
+        return factionIndex, ix.faction.indices[factionIndex]
+    end
+
+    local function UpdateFactionInfo()
+        if not IsValid(panel.factionPanel) then return end
+        local factionIndex, selected = FindSelectedFaction()
         if not selected then return end
-        currentFactionIndex = button.faction or selected.index
-        local color = SLP_FactionColor(selected)
+
+        currentFactionIndex = factionIndex
+        local tint = SLP_FactionColor(selected)
         if IsValid(factionTitle) then
-            factionTitle:SetText(string.upper(tostring(L(selected.name) or selected.name or "ГРУППИРОВКА")))
-            factionTitle:SetTextColor(color)
+            local factionName = selected.name or "ГРУППИРОВКА"
+            factionTitle:SetText(string.upper(tostring(L(factionName) or factionName)))
+            factionTitle:SetTextColor(tint)
         end
         if IsValid(factionTag) then
             factionTag:SetText(selected.stalkerTagline or "ДАННЫЕ ГРУППИРОВКИ")
-            factionTag:SetTextColor(color)
+            factionTag:SetTextColor(tint)
         end
         if IsValid(factionDesc) then
             factionDesc:SetText(selected.description or "Информация о группировке отсутствует.")
             factionDesc:InvalidateLayout(true)
-            factionScroll:InvalidateLayout(true)
+            if IsValid(factionScroll) then factionScroll:InvalidateLayout(true) end
+        end
+    end
+
+    local function AlignAction(button, targetY, side)
+        if not IsValid(button) then return end
+        local parent = button:GetParent()
+        if not IsValid(parent) then return end
+        local _, screenY = panel:LocalToScreen(0, targetY)
+        local _, localY = parent:ScreenToLocal(0, screenY)
+        button:Dock(NODOCK)
+        button:SetSize(220, 48)
+        local x = side == "right" and (parent:GetWide() - 234) or 18
+        button:SetPos(x, localY)
+    end
+
+    local function AlignFooter(root, targetY)
+        if not IsValid(root) then return end
+        for _, child in ipairs(root:GetChildren()) do
+            if not IsValid(child) then continue end
+            if child.GetText and child.DoClick then
+                local label = string.lower(tostring(child:GetText() or ""))
+                if string.find(label, "вернуться", 1, true) or string.find(label, "назад", 1, true) or string.find(label, "back", 1, true) then
+                    AlignAction(child, targetY, "left")
+                elseif string.find(label, "продолжить", 1, true) or string.find(label, "continue", 1, true) or string.find(label, "proceed", 1, true) then
+                    AlignAction(child, targetY, "right")
+                end
+            end
+            AlignFooter(child, targetY)
+        end
+    end
+
+    local function StyleFactionButtons()
+        for _, button in ipairs(panel.factionButtons or {}) do
+            if IsValid(button) and not button.SLPFactionStyled then
+                button.SLPFactionStyled = true
+                button:SetTall(50)
+                button:SetFont("SLP_R1_ACTION")
+                button:SetTextColor(Color(245, 245, 238))
+                button.Paint = function(self, w, h)
+                    local selected = self.GetSelected and self:GetSelected()
+                    local hovered = self:IsHovered()
+                    local alpha = selected and 230 or (hovered and 150 or 85)
+                    if selected or hovered then
+                        surface.SetDrawColor(210, 215, 205, alpha)
+                        surface.DrawRect(0, h - 2, w * 0.72, 2)
+                    end
+                    draw.SimpleText(self:GetText() or "", "SLP_R1_ACTION", 8, h * 0.5,
+                        Color(245, 245, 238, selected and 255 or 220), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                end
+            end
         end
     end
 
@@ -557,99 +606,50 @@ local function StyleCreationScreen(menu)
         if IsValid(factionPanel) then
             EnsureFactionDetails()
             local w, h = factionPanel:GetWide(), factionPanel:GetTall()
-            local top = 124
-            local contentH = math.max(220, h - top - 88)
-            local buttonW = math.Clamp(w * 0.22, 240, 350)
-            local modelW = math.Clamp(w * 0.34, 370, 500)
-            local gap = 12
+            local top = 122
+            local contentH = math.max(210, h - top - 86)
+            local buttonW = math.Clamp(w * 0.22, 220, 310)
+            local modelW = math.Clamp(w * 0.32, 300, 440)
+            local gap = 14
 
             if IsValid(panel.factionButtonsPanel) then
                 panel.factionButtonsPanel:Dock(NODOCK)
-                panel.factionButtonsPanel:SetPos(34, top)
+                panel.factionButtonsPanel:SetPos(28, top)
                 panel.factionButtonsPanel:SetSize(buttonW, contentH)
             end
 
-            local modelList = panel.factionModel and panel.factionModel:GetParent()
+            local modelList = IsValid(panel.factionModel) and panel.factionModel:GetParent()
             if IsValid(modelList) then
                 modelList:Dock(NODOCK)
-                modelList:SetPos(34 + buttonW + gap, top)
+                modelList:SetPos(28 + buttonW + gap, top)
                 modelList:SetSize(modelW, contentH)
                 if IsValid(panel.factionModel) then
                     panel.factionModel:Dock(NODOCK)
-                    panel.factionModel:SetPos(-18, 0)
-                    panel.factionModel:SetSize(modelW + 36, contentH - 58)
-                    panel.factionModel:SetFOV(34)
-                    if panel.factionModel.Entity and IsValid(panel.factionModel.Entity) then
-                        panel.factionModel.Entity:SetColor(Color(255, 255, 255))
-                    end
+                    panel.factionModel:SetPos(0, 0)
+                    panel.factionModel:SetSize(modelW, contentH - 52)
+                    panel.factionModel:SetFOV(62)
                 end
             end
 
             if IsValid(factionDetails) then
-                local x = 34 + buttonW + gap + modelW + gap
+                local x = 28 + buttonW + gap + modelW + gap
                 factionDetails:SetPos(x, top)
-                factionDetails:SetSize(math.max(240, w - x - 34), contentH)
+                factionDetails:SetSize(math.max(220, w - x - 28), contentH)
+                if IsValid(factionTitle) then factionTitle:SetWide(factionDetails:GetWide() - 44) end
+                if IsValid(factionTag) then factionTag:SetWide(factionDetails:GetWide() - 48) end
                 if IsValid(factionScroll) then
-                    factionScroll:SetSize(factionDetails:GetWide() - 56, contentH - 148)
-                    if IsValid(factionDesc) then factionDesc:SetWide(factionScroll:GetWide() - 20) end
+                    factionScroll:SetSize(factionDetails:GetWide() - 44, contentH - 128)
+                    if IsValid(factionDesc) then factionDesc:SetWide(factionScroll:GetWide() - 12) end
                 end
             end
 
-            -- Make faction selectors larger without painting a white button background.
-            if panel.factionButtons then
-                for _, button in ipairs(panel.factionButtons) do
-                    if IsValid(button) then
-                        button:SetTall(54)
-                        button:SetFont("SLP_R1_ACTION")
-                        button:SetTextColor(Color(245, 245, 238))
-                    end
-                end
-            end
-
-            -- Appearance step: keep BACK left and CONTINUE right on the same baseline.
-            for _, child in ipairs(factionPanel:GetChildren()) do
-                if IsValid(child) and child.GetText then
-                    local label = string.lower(tostring(child:GetText() or ""))
-                    if string.find(label, "вернуться", 1, true) or string.find(label, "назад", 1, true) or string.find(label, "back", 1, true) then
-                        child:Dock(NODOCK)
-                        child:SetPos(34, h - 62)
-                        child:SetSize(220, 48)
-                    elseif string.find(label, "продолжить", 1, true) or string.find(label, "continue", 1, true) then
-                        child:Dock(NODOCK)
-                        child:SetPos(w - 254, h - 62)
-                        child:SetSize(220, 48)
-                    end
-                end
-            end
+            StyleFactionButtons()
+            AlignFooter(factionPanel, h - 58)
         end
 
-        -- Re-align the BACK and CONTINUE actions on the appearance step too.
-        local function AlignFooter(root)
-            if not IsValid(root) then return end
-            for _, child in ipairs(root:GetChildren()) do
-                if not IsValid(child) then continue end
-                if child.GetText and child.DoClick then
-                    local label = string.lower(tostring(child:GetText() or ""))
-                    local parent = child:GetParent()
-                    if IsValid(parent) then
-                        local pw, ph = parent:GetSize()
-                        if string.find(label, "вернуться", 1, true) or string.find(label, "назад", 1, true) or string.find(label, "back", 1, true) then
-                            child:Dock(NODOCK)
-                            child:SetPos(34, ph - 62)
-                            child:SetSize(220, 48)
-                        elseif string.find(label, "продолжить", 1, true) or string.find(label, "continue", 1, true) then
-                            child:Dock(NODOCK)
-                            child:SetPos(pw - 254, ph - 62)
-                            child:SetSize(220, 48)
-                        end
-                    end
-                end
-                AlignFooter(child)
-            end
-        end
-        AlignFooter(panel)
+        if IsValid(panel.description) then AlignFooter(panel.description, panel.description:GetTall() - 58) end
+        if IsValid(panel.attributes) then AlignFooter(panel.attributes, panel.attributes:GetTall() - 58) end
         UpdateFactionInfo()
-        SLP_StyleTree(panel)
     end
 
     panel.Think = Layout
