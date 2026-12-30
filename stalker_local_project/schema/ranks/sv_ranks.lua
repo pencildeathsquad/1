@@ -6,6 +6,9 @@ if not R then return end
 
 util.AddNetworkString("SLP_RankUp")
 
+-- Transfer the notification audio to clients in local sessions.
+resource.AddFile("sound/PDA/pda_quest.mp3")
+
 local function Sync(client, character)
     if not IsValid(client) or not character then return end
     local xp = R.GetXP(character)
@@ -13,10 +16,11 @@ local function Sync(client, character)
     client:SetNW2String("SLP_RankID", R.GetRank(xp).id)
 end
 
-local function NotifyRankUp(client, rank)
+local function NotifyRankChange(client, rank, promoted)
     if not IsValid(client) then return end
     net.Start("SLP_RankUp")
         net.WriteString(rank.name)
+        net.WriteBool(promoted == true)
     net.Send(client)
 end
 
@@ -33,8 +37,8 @@ function R.SetXP(client, value, reason, silent)
     character:SetData(R.DataKey, newXP)
     Sync(client, character)
 
-    if newIndex > oldIndex and not silent then
-        NotifyRankUp(client, R.Ranks[newIndex])
+    if newIndex ~= oldIndex and not silent then
+        NotifyRankChange(client, R.Ranks[newIndex], newIndex > oldIndex)
     end
 
     hook.Run("SLP_RankXPChanged", client, character, oldXP, newXP, reason or "Изменение опыта")
