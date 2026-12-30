@@ -287,7 +287,11 @@ local function PatchScoreboard()
                     self.name.SetText = function(label, value)
                         local parent = label:GetParent()
                         if IsValid(parent) and IsValid(parent.player) then
-                            value = GetRankPrefix(parent.player) .. tostring(value or "")
+                            local prefix = GetRankPrefix(parent.player)
+                            value = tostring(value or "")
+                            if not string.StartWith(value, prefix) then
+                                value = prefix .. value
+                            end
                         end
 
                         return originalSetText(label, value)
