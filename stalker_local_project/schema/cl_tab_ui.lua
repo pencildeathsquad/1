@@ -681,4 +681,14 @@ ApplyTabTheme()
 hook.Add("InitPostEntity", "SLP_TabSafeTheme_Apply", ApplyTabTheme)
 hook.Add("OnReloaded", "SLP_TabSafeTheme_Reload", ApplyTabTheme)
 
+-- Some Helix installations register the scoreboard VGUI class after the schema
+-- client files have loaded. Retry briefly so the rank prefix is never missed.
+timer.Create("SLP_TabScoreboardPatchRetry", 1, 15, function()
+    PatchScoreboard()
+    local row = vgui.GetControlTable("ixScoreboardRow")
+    if row and row.SLP_TabSafePatch then
+        timer.Remove("SLP_TabScoreboardPatchRetry")
+    end
+end)
+
 print("[SLP] Safe Tab-only theme loaded; character UI controls remain native.")
