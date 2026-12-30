@@ -18,6 +18,11 @@ ix.util.Include("ranks/sv_ranks.lua")
 ix.util.Include("ranks/cl_ranks.lua")
 ix.util.Include("sv_legacy_item_cleanup.lua")
 
+-- Faction voice phrase registry and spatial voice playback.
+ix.util.Include("voices/sh_voices.lua")
+ix.util.Include("voices/sv_voices.lua")
+ix.util.Include("voices/cl_voices.lua")
+
 -- Reputation core (stage 09.1).
 ix.util.Include("reputation/sh_reputation.lua")
 ix.util.Include("reputation/sh_faction_relations.lua")
