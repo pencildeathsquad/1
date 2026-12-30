@@ -112,7 +112,28 @@ local function GetFactionVoiceSet(client)
     local character = client:GetCharacter()
     if (!character) then return nil end
 
-    return V.GetSetForCharacter(character)
+    local factionValue = character:GetFaction()
+    local faction
+
+    if (ix.faction and ix.faction.indices) then
+        faction = ix.faction.indices[factionValue]
+    end
+
+    if (!faction and ix.faction and ix.faction.teams) then
+        faction = ix.faction.teams[factionValue]
+    end
+
+    if (!faction and ix.faction and ix.faction.indices) then
+        for _, info in pairs(ix.faction.indices) do
+            if (info.uniqueID == factionValue or info.index == factionValue) then
+                faction = info
+                break
+            end
+        end
+    end
+
+    local factionID = faction and faction.uniqueID or tostring(factionValue or "")
+    return V.GetSet(factionID)
 end
 
 local function Normalize(text)
@@ -152,7 +173,7 @@ local function ParseVoiceMessage(set, rawText)
 end
 
 hook.Add("PlayerMessageSend", "SLP_Voices_InterceptFactionPhrases", function(client, chatType, text, anonymous, receivers, rawText)
-    -- Only native in-character speech and native yell are supported.
+    -- Helix passes the original unformatted message as argument six.
     if (chatType != "ic" and chatType != "y") then return end
 
     local set = GetFactionVoiceSet(client)
@@ -161,7 +182,10 @@ hook.Add("PlayerMessageSend", "SLP_Voices_InterceptFactionPhrases", function(cli
     local entries, displayText = ParseVoiceMessage(set, rawText or text)
     if (!entries) then return end
 
-    if (!istable(receivers) or #receivers == 0) then return displayText end
+    if (!istable(receivers) or #receivers == 0) then
+        print("[SLP Voices] Phrase matched, but Helix supplied no recipients.")
+        return displayText
+    end
 
     net.Start("SLP_Voices_PlaySequence")
         net.WriteEntity(client)
@@ -173,6 +197,7 @@ hook.Add("PlayerMessageSend", "SLP_Voices_InterceptFactionPhrases", function(cli
         end
     net.Send(receivers)
 
+    print("[SLP Voices] Matched " .. #entries .. " phrase(s) for " .. client:Nick() .. " (" .. chatType .. "), recipients: " .. #receivers .. ".")
     return displayText
 end)
 
