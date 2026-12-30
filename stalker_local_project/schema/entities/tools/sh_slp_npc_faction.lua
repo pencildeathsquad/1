@@ -132,7 +132,18 @@ local function PerformAction(tool, action, trace)
         elseif (NF.ClassAssignments[ent:GetClass()]) then
             source = "класс"
         end
-        Notify(owner, "Класс: " .. ent:GetClass() .. " | Фракция: " .. faction .. " | Источник: " .. source)
+
+        local playerFaction = NF.GetPlayerFactionID(owner) or "NO_CHARACTER_FACTION"
+        local attitude = NF.GetDispositionForPlayer(faction, owner)
+        local engineDisposition = "n/a"
+        if (ent:IsNPC() and isfunction(ent.Disposition)) then
+            local value = ent:Disposition(owner)
+            local names = {[D_LI] = "D_LI", [D_NU] = "D_NU", [D_HT] = "D_HT", [D_FR] = "D_FR"}
+            engineDisposition = names[value] or tostring(value)
+        end
+
+        Notify(owner, "Класс: " .. ent:GetClass() .. " | NPC: " .. faction .. " (" .. source .. ")")
+        Notify(owner, "Твой персонаж: " .. playerFaction .. " | Расчётное отношение: " .. attitude .. " | ИИ: " .. engineDisposition)
         return true
     end
 
