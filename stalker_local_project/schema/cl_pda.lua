@@ -369,6 +369,8 @@ local function OpenPDA()
             DrawRow(page,48+cw,122,cw-20,"ПОЗЫВНОЙ",ch and ch:GetName() or "НЕ АВТОРИЗОВАН")
             DrawRow(page,48+cw,158,cw-20,"ГРУППИРОВКА",fac and fac.name or "НЕ ОПРЕДЕЛЕНА",fac and fac.color)
             DrawRow(page,48+cw,194,cw-20,"ID",ch and ch:GetID() or "—",C.accent)
+            local rank = SLP.Ranks and SLP.Ranks.GetRank(LocalPlayer():GetNW2Float("SLP_RankXP", 0))
+            DrawRow(page,48+cw,230,cw-20,"РАНГ",rank and string.upper(rank.name) or "НОВИЧОК",C.accentBright)
             DrawCard(page,22,286,w-44,104,"ТЕКУЩЕЕ МЕСТОПОЛОЖЕНИЕ")
             MakeLabel(page,38,330,w-76,30,string.format("%s   //   X %.0f   Y %.0f   Z %.0f",game.GetMap(),p.x,p.y,p.z),"SLP_PDA_BODY",C.text)
         elseif id=="contacts" then
