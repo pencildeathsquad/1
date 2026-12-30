@@ -278,7 +278,7 @@ local function OpenPDA()
         MakeLabel(page,23,44,w-46,20,"FIELD TERMINAL  //  "..string.upper(code),"SLP_PDA_SMALL",C.muted)
     end
     local function Populate(id)
-        active=id; ClearPage()
+        active=id; frame.SLPActiveTab=id; ClearPage()
         local w,h=page:GetWide(),page:GetTall()
         local ch=LocalPlayer():GetCharacter()
         local fac=FactionOf(LocalPlayer())
@@ -477,9 +477,10 @@ local function OpenPDA()
             tabScroller:SetPos(22,80); tabScroller:SetSize(w-44,38)
             tabScroller:SetOverlap(-4)
             for _,category in ipairs(categories) do
-                local btn=tabScroller:AddPanel(vgui.Create("DButton"))
+                local btn=vgui.Create("DButton")
+                tabScroller:AddPanel(btn)
                 btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
-                btn:SetSize(math.max(112, surface.GetTextSize and 112 or 112),34)
+                btn:SetSize(124,34)
                 btn.Paint=function(self,cw,ch)
                     surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
                     surface.SetDrawColor(selected==category and C.accent or C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
@@ -625,8 +626,7 @@ net.Receive("SLP_PDA_PersonalArchive",function()
     PDAData.personalArchive=PDAData.personalArchive or {}
     PDAData.personalArchive[#PDAData.personalArchive+1]=entry
     while #PDAData.personalArchive>50 do table.remove(PDAData.personalArchive,1) end
-    if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then
-        -- Refresh only when the personal archive is currently open.
+    if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPActiveTab=="personal_archive" and ix.gui.slpPDA.SLPRefresh then
         ix.gui.slpPDA.SLPRefresh()
     end
 end)
