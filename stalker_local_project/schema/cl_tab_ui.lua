@@ -139,6 +139,34 @@ local function PatchMenuShell()
 
     menu.SLP_StalkerPatched = true
     local oldPaint = menu.Paint
+    local oldInit = menu.Init
+
+    function menu:Init()
+        oldInit(self)
+
+        if IsValid(self.buttons) and not IsValid(self.slpHeader) then
+            local header = self.buttons:Add("Panel")
+            self.slpHeader = header
+            header:SetTall(92)
+            header:Dock(TOP)
+            header:SetZPos(-100)
+            header:DockMargin(0, 0, 0, 8)
+            header.Paint = function(_, w, h)
+                draw.SimpleText("S.T.A.L.K.E.R.", "SLP_TabHeading", 18, 19, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.SimpleText("THE LOCAL PROJECT", "SLP_TabSmall", 20, 43, C.accentBright, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.SimpleText("ZONE INTERFACE  //  FIELD TERMINAL", "SLP_TabSmall", 20, 64, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+                surface.SetDrawColor(C.line)
+                surface.DrawRect(18, h - 1, w - 36, 1)
+                surface.SetDrawColor(C.accent)
+                surface.DrawRect(18, h - 1, math.min(58, w * 0.22), 2)
+            end
+
+            if IsValid(self.tabs) then
+                self.tabs:DockMargin(0, 6, 0, 0)
+            end
+        end
+    end
 
     function menu:Paint(w, h)
         oldPaint(self, w, h)
