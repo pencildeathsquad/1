@@ -66,41 +66,53 @@ local function SLP_StartMenuMusic(menu)
     end)
 end
 
-local function DrawPlate(w, h, title)
-    surface.SetDrawColor(C.deep); surface.DrawRect(0, 0, w, h)
-    DrawTexture(MAT_METAL, 0, 0, w, h, Color(185, 195, 170, 24))
-    surface.SetDrawColor(C.edge); surface.DrawOutlinedRect(0, 0, w, h, 2)
-    surface.SetDrawColor(Color(0, 0, 0, 220)); surface.DrawOutlinedRect(5, 5, w - 10, h - 10, 1)
-    surface.SetDrawColor(20, 29, 22, 255); surface.DrawRect(9, 9, w - 18, 34)
-    DrawTexture(MAT_RUBBER, 9, 9, w - 18, 34, Color(160, 170, 145, 24))
-    draw.SimpleText(title, "SLP_R1_META", 19, 26, C.olive, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-    local p = 0.5 + math.sin(RealTime() * 2.7) * 0.5
-    surface.SetDrawColor(115, 210, 105, 75 + p * 150); surface.DrawRect(w - 26, 22, 6, 6)
-    surface.SetDrawColor(115, 210, 105, 20 + p * 40); surface.DrawOutlinedRect(w - 30, 18, 14, 14, 1)
+local function SLP_StopHelixMenuMusic(menu)
+    if not IsValid(menu) then return end
+
+    -- Helix starts its configured music before OnCharacterMenuCreated fires.
+    -- Stop the channel it owns and disable future calls to its PlayMusic method.
+    if IsValid(menu.channel) and menu.channel ~= SLP_MenuMusicChannel then
+        menu.channel:Stop()
+    end
+    menu.channel = nil
+    menu.PlayMusic = function() end
 end
 
-local function CreateAction(parent, y, title, code, accent, callback, disabled)
-    local b = parent:Add("DButton")
-    b:SetText("")
-    b:SetTall(58)
-    b:Dock(TOP)
-    b:DockMargin(0, 0, 0, 8)
-    b:SetEnabled(not disabled)
-    b.DoClick = callback
-    b.Paint = function(self, w, h)
-        local hover = self:IsHovered() and self:IsEnabled()
-        local down = self:IsDown() and self:IsEnabled()
-        local bg = disabled and Color(13, 18, 15, 235) or (down and Color(10, 17, 12, 255) or (hover and Color(43, 58, 39, 255) or C.plate2))
-        surface.SetDrawColor(0, 0, 0, 180); surface.DrawRect(2, 4, w - 4, h - 2)
-        surface.SetDrawColor(bg); surface.DrawRect(0, down and 2 or 0, w, h - 4)
-        surface.SetDrawColor(accent or C.edge); surface.DrawOutlinedRect(0, down and 2 or 0, w, h - 4, 1)
-        surface.SetDrawColor(accent or C.olive); surface.DrawRect(0, 0, 4, h - 4)
-        draw.SimpleText(title, "SLP_R1_ACTION", 19, 25, disabled and C.soft or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText(code, "SLP_R1_META", 19, 48, disabled and C.soft or accent or C.olive, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("›", "SLP_R1_HERO", w - 24, h * 0.5 - 2, disabled and C.soft or accent or C.olive, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-        if hover then surface.SetDrawColor(190, 210, 155, 45); surface.DrawOutlinedRect(4, 4, w - 8, h - 12, 1) end
+local function CreateAction(parent, title, callback, disabled)
+    local button = parent:Add("DButton")
+    button:SetText("")
+    button:SetTall(48)
+    button:Dock(TOP)
+    button:DockMargin(0, 0, 0, 5)
+    button:SetEnabled(not disabled)
+    button.DoClick = callback
+    button.Paint = function(self, w, h)
+        local hovered = self:IsHovered() and self:IsEnabled()
+        local pressed = self:IsDown() and self:IsEnabled()
+        local alpha = disabled and 90 or (pressed and 255 or (hovered and 255 or 220))
+        local y = h * 0.5
+        draw.SimpleText(title, "SLP_R1_ACTION", w * 0.5, y + 1, Color(0, 0, 0, disabled and 120 or 190), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText(title, "SLP_R1_ACTION", w * 0.5, y, Color(255, 255, 255, alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+
+        -- A restrained text-only hover cue; no button plate, border or frame.
+        if hovered then
+            local tw = math.min(w - 40, surface.GetTextSize(title))
+            surface.SetDrawColor(255, 255, 255, 105)
+            surface.DrawRect((w - tw) * 0.5, h - 5, tw, 1)
+        end
     end
-    return b
+    return button
+end
+
+local MENU_PARTICLES = {}
+for i = 1, 42 do
+    MENU_PARTICLES[i] = {
+        x = (i * 0.61803398875) % 1,
+        y = (i * 0.38196601125) % 1,
+        speed = 5 + (i % 7) * 2.2,
+        size = 1 + (i % 3),
+        phase = i * 1.71
+    }
 end
 
 local function BuildEntryScreen(menu)
@@ -115,12 +127,15 @@ local function BuildEntryScreen(menu)
     screen:SetMouseInputEnabled(true)
     screen:SetKeyboardInputEnabled(true)
     menu.slpEntryScreen = screen
+
+    SLP_StopHelixMenuMusic(menu)
     SLP_StartMenuMusic(menu)
+
     screen.OnRemove = function()
         SLP_StopMenuMusic()
     end
 
-    -- The stock panel remains alive as the Helix transition/controller, but its stock presentation is not shown.
+    -- Keep Helix's original panels as the character/network controller only.
     main:SetVisible(false)
     local oldUndim = main.OnUndim
     main.OnUndim = function(self, ...)
@@ -130,54 +145,6 @@ local function BuildEntryScreen(menu)
             screen:MoveToFront()
         end
     end
-
-    local left = screen:Add("DPanel")
-    left:SetPos(0, 0)
-    left:SetSize(math.floor(ScrW() * 0.43), ScrH())
-    left.Paint = function(_, w, h)
-        surface.SetDrawColor(5, 8, 7, 168); surface.DrawRect(0, 0, w, h)
-        DrawTexture(MAT_METAL, 0, 0, w, h, Color(170, 185, 155, 14))
-        surface.SetDrawColor(C.edgeDim); surface.DrawRect(w - 2, 0, 2, h)
-        surface.SetDrawColor(25, 36, 27, 230); surface.DrawRect(42, 42, 4, h - 84)
-        surface.SetDrawColor(C.olive); surface.DrawRect(42, 42, 4, 132)
-        local titleW = math.min(w - 96, 720)
-        local titleH = titleW * 0.41
-        DrawTexture(MAT_MENU_TITLE, 48, 48, titleW, titleH, Color(255, 255, 255, 248))
-        local infoY = 48 + titleH + 18
-        surface.SetDrawColor(C.edgeDim); surface.DrawRect(52, infoY, math.min(w - 104, 650), 1)
-        draw.SimpleText("ЛОКАЛЬНАЯ ЗОНА  /  ЛИЧНОЕ ДЕЛО", "SLP_R1_META", 52, infoY + 23, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        local pulse = 0.5 + 0.5 * math.sin(RealTime() * 2.4)
-        local waveW = math.min(w - 112, 610)
-        local waveY = infoY + 78
-        for i = 0, 46 do
-            local x = 52 + i * (waveW / 46)
-            local a = math.sin(RealTime() * 2.1 - i * 0.45) * (8 + 14 * math.abs(math.sin(i * 0.21)))
-            surface.SetDrawColor(115, 190, 100, 100 + pulse * 90)
-            surface.DrawRect(x, waveY + a, 2, 2)
-        end
-        surface.SetDrawColor(85, 110, 75, 90); surface.DrawRect(72, h - 105, w - 125, 1)
-        surface.SetDrawColor(100, 220, 110, 180); surface.DrawRect(72, h - 78, 7, 7)
-        draw.SimpleText("LOCAL SESSION // LINK STABLE", "SLP_R1_META", 91, h - 74, C.lime, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("BY DENTSONNES  •  FIELD INTERFACE", "SLP_R1_META", 72, h - 48, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-    end
-
-    local rightW = math.min(540, math.max(390, ScrW() - left:GetWide() - 90))
-    local module = screen:Add("DPanel")
-    module:SetSize(rightW, 500)
-    module:SetPos(ScrW() - rightW - 58, math.floor((ScrH() - 500) * 0.5))
-    module.Paint = function(_, w, h)
-        DrawPlate(w, h, "TERMINAL // IDENTITY MANAGEMENT")
-        draw.SimpleText("ДОСТУП К СИСТЕМЕ", "SLP_R1_SUB", 22, 70, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Выберите операцию для продолжения", "SLP_R1_BODY", 22, 98, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        surface.SetDrawColor(C.edgeDim); surface.DrawRect(20, 120, w - 40, 1)
-        draw.SimpleText("SESSION STATUS", "SLP_R1_META", 22, h - 18, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("AUTHENTICATED / LOCAL", "SLP_R1_META", w - 22, h - 18, C.lime, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-    end
-
-    local actions = module:Add("DPanel")
-    actions:SetPos(22, 139)
-    actions:SetSize(rightW - 44, 350)
-    actions.Paint = nil
 
     local function OpenCreation()
         local maxChars = hook.Run("GetMaxPlayerCharacter", LocalPlayer()) or ix.config.Get("maxCharacters", 5)
@@ -200,48 +167,115 @@ local function BuildEntryScreen(menu)
         menu.loadCharacterPanel:SlideUp()
     end
 
-    CreateAction(actions, 0, "НОВАЯ ЛИЧНОСТЬ", "CREATE DOSSIER  /  01", C.olive, OpenCreation, false)
-    CreateAction(actions, 0, "ИДЕНТИФИКАЦИЯ", "CHARACTER ARCHIVE  /  02", C.lime, OpenSelection, #ix.characters == 0)
-    CreateAction(actions, 0, "ПАРАМЕТРЫ СИСТЕМЫ", "CONFIGURATION  /  03", C.soft, function()
+    -- The logo sits directly above the centered text menu, like the supplied reference.
+    local actions = screen:Add("DPanel")
+    actions:SetSize(math.min(520, ScrW() - 40), 300)
+    actions.Paint = nil
+
+    CreateAction(actions, "НОВАЯ ЛИЧНОСТЬ", OpenCreation, false)
+    CreateAction(actions, "ИДЕНТИФИКАЦИЯ", OpenSelection, #ix.characters == 0)
+    CreateAction(actions, "ПАРАМЕТРЫ СИСТЕМЫ", function()
         RunConsoleCommand("gamemenucommand", "openoptionsdialog")
     end, false)
+
     if ix.config.Get("communityURL", "") ~= "" then
-        CreateAction(actions, 0, "РАДИОСВЯЗЬ", "EXTERNAL UPLINK  /  04", C.olive, function()
+        CreateAction(actions, "СООБЩЕСТВО", function()
             gui.OpenURL(ix.config.Get("communityURL", ""))
         end, false)
     end
-    CreateAction(actions, 0, LocalPlayer().GetCharacter and LocalPlayer():GetCharacter() and "ВЕРНУТЬСЯ В ЗОНУ" or "ЗАВЕРШИТЬ СЕАНС", "SESSION CONTROL  /  ESC", C.red, function()
-        if LocalPlayer().GetCharacter and LocalPlayer():GetCharacter() then
-            menu:Close()
-        else
-            RunConsoleCommand("disconnect")
-        end
-    end, false)
 
-    screen.Paint = function(_, w, h)
-        DrawTexture(MAT_MENU_BACKGROUND, 0, 0, w, h, color_white)
-        surface.SetDrawColor(2, 4, 4, 118); surface.DrawRect(0, 0, w, h)
-        -- restrained CRT grain / telemetry lines over the Zone artwork.
-        for i = 0, math.floor(h / 5) do
-            surface.SetDrawColor(120, 145, 105, 5)
-            surface.DrawRect(0, i * 5, w, 1)
+    CreateAction(actions,
+        LocalPlayer().GetCharacter and LocalPlayer():GetCharacter() and "ВЕРНУТЬСЯ В ЗОНУ" or "ЗАВЕРШИТЬ СЕАНС",
+        function()
+            if LocalPlayer().GetCharacter and LocalPlayer():GetCharacter() then
+                menu:Close()
+            else
+                RunConsoleCommand("disconnect")
+            end
+        end,
+        false
+    )
+
+    local function LayoutMenu()
+        local titleWidth = math.min(540, ScrW() * 0.38)
+        local titleHeight = titleWidth * 0.34
+        if not MAT_MENU_TITLE:IsError() and MAT_MENU_TITLE:Width() > 0 then
+            titleHeight = titleWidth * MAT_MENU_TITLE:Height() / MAT_MENU_TITLE:Width()
         end
-        surface.SetDrawColor(80, 105, 74, 28); surface.DrawOutlinedRect(16, 16, w - 32, h - 32, 1)
-        local sweep = (RealTime() * 35) % h
-        surface.SetDrawColor(125, 180, 95, 10); surface.DrawRect(18, sweep, w - 36, 2)
+
+        local titleY = math.max(38, ScrH() * 0.16)
+        local actionsY = titleY + titleHeight + math.max(18, ScrH() * 0.025)
+        local actionsHeight = actions:GetTall()
+        local maxActionsY = ScrH() - actionsHeight - 36
+        if actionsY > maxActionsY then
+            actionsY = math.max(24, maxActionsY)
+        end
+
+        actions:SetWide(math.min(520, ScrW() - 40))
+        actions:SetPos((ScrW() - actions:GetWide()) * 0.5, actionsY)
+        screen.SLPTitleX = (ScrW() - titleWidth) * 0.5
+        screen.SLPTitleY = titleY
+        screen.SLPTitleW = titleWidth
+        screen.SLPTitleH = titleHeight
+    end
+
+    screen.Paint = function(self, w, h)
+        local now = RealTime()
+        local zoom = 1.035
+        local span = 1 / zoom
+        local driftX = math.sin(now * 0.12) * 0.004
+        local driftY = math.cos(now * 0.10) * 0.004
+        local u1 = (1 - span) * 0.5 + driftX
+        local v1 = (1 - span) * 0.5 + driftY
+
+        if not MAT_MENU_BACKGROUND:IsError() then
+            surface.SetMaterial(MAT_MENU_BACKGROUND)
+            surface.SetDrawColor(255, 255, 255, 255)
+            surface.DrawTexturedRectUV(0, 0, w, h, u1, v1, u1 + span, v1 + span)
+        else
+            surface.SetDrawColor(8, 12, 12, 255)
+            surface.DrawRect(0, 0, w, h)
+        end
+
+        -- Keep the artwork readable while giving the static image a little life.
+        surface.SetDrawColor(0, 0, 0, 34)
+        surface.DrawRect(0, 0, w, h)
+
+        -- Slow drifting motes, like dust and radioactive particles in the air.
+        for i = 1, #MENU_PARTICLES do
+            local p = MENU_PARTICLES[i]
+            local x = (p.x * w) + math.sin(now * 0.22 + p.phase) * 13
+            local y = ((p.y * h - now * p.speed) % h)
+            local pulse = 0.35 + 0.65 * math.abs(math.sin(now * 0.8 + p.phase))
+            surface.SetDrawColor(116, 255, 82, 18 + pulse * 48)
+            surface.DrawRect(x, y, p.size, p.size)
+        end
+
+        -- A faint moving atmospheric glow passes across the image.
+        local sweepY = (now * 13) % (h + 100) - 50
+        surface.SetDrawColor(100, 255, 105, 10)
+        surface.DrawRect(0, sweepY, w, 2)
+
+        if self.SLPTitleX then
+            if not MAT_MENU_TITLE:IsError() then
+                DrawTexture(MAT_MENU_TITLE, self.SLPTitleX, self.SLPTitleY, self.SLPTitleW, self.SLPTitleH, color_white)
+            else
+                draw.SimpleText("S.T.A.L.K.E.R. THE LOCAL PROJECT", "SLP_R1_HERO",
+                    w * 0.5, self.SLPTitleY + self.SLPTitleH * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+        end
     end
 
     screen.Think = function(self)
         if not IsValid(menu) or menu:IsClosing() then return end
-        local lw = math.floor(ScrW() * 0.43)
-        left:SetSize(lw, ScrH())
-        module:SetSize(rightW, 470)
-        module:SetPos(ScrW() - rightW - 58, math.floor((ScrH() - 470) * 0.5))
-        if ScrW() < 1100 then
-            left:SetWide(math.floor(ScrW() * 0.34))
-            module:SetPos(ScrW() - rightW - 24, math.floor((ScrH() - 470) * 0.5))
-        end
+
+        -- Helix's original music callback is asynchronous; catch and stop its channel
+        -- even if it finishes loading after our menu hook has already run.
+        SLP_StopHelixMenuMusic(menu)
+        LayoutMenu()
     end
+
+    LayoutMenu()
 end
 
 local function StyleSelectionScreen(menu)
