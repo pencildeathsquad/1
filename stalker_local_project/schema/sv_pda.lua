@@ -13,6 +13,37 @@ util.AddNetworkString("SLP_PDA_Notify")
 util.AddNetworkString("SLP_PDA_NoteAdd")
 util.AddNetworkString("SLP_PDA_NoteEdit")
 util.AddNetworkString("SLP_PDA_NoteDelete")
+util.AddNetworkString("SLP_PDA_PersonalArchive")
+
+-- Personal archive is intentionally memory-only: it resets on server restart.
+local PERSONAL_ARCHIVE_LIMIT = 50
+local personalArchive = {}
+
+local function ArchiveTime()
+    return os.date("%H:%M:%S")
+end
+
+local function AddPersonalArchive(client, kind, author, body)
+    if not IsValid(client) or not client:IsPlayer() or not client:GetCharacter() then return false end
+    personalArchive[client] = personalArchive[client] or {}
+    local entries = personalArchive[client]
+    local entry = {
+        kind = string.sub(tostring(kind or "СОБЫТИЕ"), 1, 32),
+        author = tostring(author or "СИСТЕМА"),
+        body = tostring(body or ""),
+        time = ArchiveTime()
+    }
+    entries[#entries + 1] = entry
+    while #entries > PERSONAL_ARCHIVE_LIMIT do table.remove(entries, 1) end
+    net.Start("SLP_PDA_PersonalArchive")
+        net.WriteTable(entry)
+    net.Send(client)
+    return true
+end
+
+SLP = SLP or {}
+SLP.PDA = SLP.PDA or {}
+SLP.PDA.AddPersonalArchive = AddPersonalArchive
 
 local function InitTables()
     sql.Query([[CREATE TABLE IF NOT EXISTS slp_pda_posts (
@@ -112,13 +143,51 @@ local function SendData(ply)
     local posts=sql.Query("SELECT * FROM slp_pda_posts ORDER BY created DESC LIMIT 50") or {}
     local guide=sql.Query("SELECT * FROM slp_pda_guide ORDER BY category ASC, title ASC LIMIT 150") or {}
     local notes=sql.Query("SELECT id,title,body,created FROM slp_pda_notes WHERE steamid="..sql.SQLStr(ply:SteamID64() or ply:SteamID()).." ORDER BY created DESC LIMIT 80") or {}
+    local archive=personalArchive[ply] or {}
     net.Start("SLP_PDA_Data")
-        net.WriteTable({posts=posts,guide=guide,notes=notes,canModerate=ply:IsAdmin() or ply:IsSuperAdmin()})
+        net.WriteTable({posts=posts,guide=guide,notes=notes,personalArchive=archive,canModerate=ply:IsAdmin() or ply:IsSuperAdmin()})
     net.Send(ply)
 end
 local function BroadcastData()
     for _,target in ipairs(player.GetAll()) do SendData(target) end
 end
+
+hook.Add("PlayerMessageSend", "SLP_PDA_CaptureNearbyRoleplay", function(speaker, chatType, text, anonymous, receivers)
+    local allowed = {ic=true, me=true, it=true, w=true, y=true}
+    chatType = string.lower(tostring(chatType or ""))
+    if not allowed[chatType] or not istable(receivers) then return end
+    local character = IsValid(speaker) and speaker:GetCharacter()
+    local author = character and character:GetName() or (IsValid(speaker) and speaker:Nick() or "Неизвестный")
+    local labels = {ic="РЕЧЬ РЯДОМ", me="ДЕЙСТВИЕ РЯДОМ", it="ОПИСАНИЕ РЯДОМ", w="ШЁПОТ", y="КРИК"}
+    local body = tostring(text or "")
+    if anonymous then author = "НЕИЗВЕСТНЫЙ" end
+    for _, listener in ipairs(receivers) do
+        if IsValid(listener) and listener:GetCharacter() then
+            AddPersonalArchive(listener, labels[chatType] or "RP", author, body)
+        end
+    end
+end)
+
+-- Any character-specific reputation change becomes a private archive entry.
+hook.Add("SLP_ReputationChanged", "SLP_PDA_ArchiveReputation", function(character, factionID, oldValue, newValue, reason)
+    if not character or not character.GetPlayer then return end
+    local client = character:GetPlayer()
+    if not IsValid(client) then return end
+    local factionName = tostring(factionID or "неизвестно")
+    for _, faction in pairs(ix.faction.teams or {}) do
+        if SLP.Reputation and SLP.Reputation.NormalizeFactionID(faction.uniqueID) == factionID then
+            factionName = faction.name or factionName
+            break
+        end
+    end
+    AddPersonalArchive(client, "ИЗМЕНЕНИЕ РЕПУТАЦИИ", "СИСТЕМА", string.format(
+        "Репутация с группировкой «%s»: %d → %d (%+d).", factionName, oldValue, newValue, newValue - oldValue
+    ))
+end)
+
+hook.Add("PlayerDisconnected", "SLP_PDA_ClearPersonalArchive", function(ply)
+    personalArchive[ply] = nil
+end)
 
 hook.Add("PlayerSay","SLP_PDA_ChatOpen",function(ply,message)
     local command=string.lower(string.Trim(message or ""))
