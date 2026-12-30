@@ -91,8 +91,11 @@ local function PerformAction(tool, action, trace)
         return true
     end
 
-    local mutantClass = action == "clear" and nil or tool:GetClientInfo("mutant_class")
-    if (mutantClass != nil and !M.IsClassID(mutantClass)) then return false end
+    local mutantClass
+    if (action != "clear") then
+        mutantClass = tool:GetClientInfo("mutant_class")
+        if (!M.IsClassID(mutantClass)) then return false end
+    end
 
     local ok
     if (mode == "class") then
