@@ -85,13 +85,13 @@ function REP.ProcessFactionKill(victim, attacker, inflictor)
 
     local victimFactionID = NF.GetEffectiveFaction(victim)
     if (!victimFactionID) then
-        Notify(client, "Репутация не изменена: у NPC не назначена группировка (NO_FACTION).", false)
+        -- Unassigned NPCs are outside the reputation system: stay completely silent.
         return false, "no_faction"
     end
 
     local canPenalize, relationOrReason = CanApplyKillPenalty(character, victimFactionID)
     if (!canPenalize) then
-        Notify(client, "Репутация не изменена: " .. relationOrReason, false)
+        -- Canonical enemies do not cause reputation changes or player-facing notices.
         return false, relationOrReason
     end
 
@@ -101,7 +101,7 @@ function REP.ProcessFactionKill(victim, attacker, inflictor)
     local now = CurTime()
     local nextAllowed = recentClassKills[key] or 0
     if (now < nextAllowed) then
-        Notify(client, "Репутация не изменена: антифарм-интервал для этого класса ещё действует.", false)
+        -- Anti-farm remains server-side and intentionally invisible to players.
         return false, "class_kill_cooldown"
     end
 
