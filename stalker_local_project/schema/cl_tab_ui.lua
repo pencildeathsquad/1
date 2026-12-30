@@ -263,11 +263,11 @@ local function PatchScoreboard()
             end
 
             self.slpRank = self:Add("DLabel")
-            self.slpRank:Dock(TOP)
-            self.slpRank:DockMargin(5, 0, 0, 0)
+            self.slpRank:Dock(BOTTOM)
+            self.slpRank:DockMargin(5, 0, 0, 1)
             self.slpRank:SetFont("SLP_TabPlayerDescription")
             self.slpRank:SetTextColor(C.accentBright)
-            self.slpRank:SetTall(16)
+            self.slpRank:SetTall(14)
             self.slpRank:SetText("РАНГ: НОВИЧОК")
         end
 
