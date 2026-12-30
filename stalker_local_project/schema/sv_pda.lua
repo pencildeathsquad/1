@@ -14,6 +14,7 @@ util.AddNetworkString("SLP_PDA_NoteAdd")
 util.AddNetworkString("SLP_PDA_NoteEdit")
 util.AddNetworkString("SLP_PDA_NoteDelete")
 util.AddNetworkString("SLP_PDA_PersonalArchive")
+util.AddNetworkString("SLP_PDA_Event")
 
 -- Personal archive is intentionally memory-only: it resets on server restart.
 local PERSONAL_ARCHIVE_LIMIT = 50
@@ -44,6 +45,25 @@ end
 SLP = SLP or {}
 SLP.PDA = SLP.PDA or {}
 SLP.PDA.AddPersonalArchive = AddPersonalArchive
+-- Private system event channel for future quests, emissions and character events.
+-- Pass a player to notify one recipient; pass nil to notify the whole session.
+function SLP.PDA.NotifyEvent(client, kind, title, body)
+    kind = string.sub(tostring(kind or "СОБЫТИЕ"), 1, 32)
+    title = string.sub(tostring(title or "СИСТЕМНОЕ СОБЫТИЕ"), 1, 96)
+    body = string.sub(tostring(body or ""), 1, 500)
+    local function Send(target)
+        if not IsValid(target) or not target:IsPlayer() then return end
+        net.Start("SLP_PDA_Event")
+            net.WriteString(kind)
+            net.WriteString(title)
+            net.WriteString(body)
+        net.Send(target)
+        AddPersonalArchive(target, kind, "СИСТЕМА", title .. " — " .. body)
+    end
+    if IsValid(client) and client:IsPlayer() then Send(client)
+    else for _, target in ipairs(player.GetAll()) do Send(target) end end
+end
+
 
 local function InitTables()
     sql.Query([[CREATE TABLE IF NOT EXISTS slp_pda_posts (
