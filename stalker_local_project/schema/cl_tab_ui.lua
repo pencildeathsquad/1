@@ -14,8 +14,15 @@ local C = {
     black = Color(8, 9, 8, 220)
 }
 
--- The title material used by the main menu; no map name or extra caption.
-local MAT_TAB_LOGO = Material("stalker_local_project/menu_title.png", "smooth")
+-- Resolve the same title material as the character menu lazily. This avoids
+-- caching an error material before client content has finished mounting.
+local MAT_TAB_LOGO
+local function GetTabLogoMaterial()
+    if not MAT_TAB_LOGO or MAT_TAB_LOGO:IsError() then
+        MAT_TAB_LOGO = Material("stalker_local_project/menu_title.png", "smooth")
+    end
+    return MAT_TAB_LOGO
+end
 
 surface.CreateFont("SLP_TabMenuText", {
     font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
@@ -143,11 +150,12 @@ local function PatchMenuShell()
         header:SetZPos(-100)
         header:DockMargin(0, 0, 0, 8)
         header.Paint = function(_, w, h)
-            if not MAT_TAB_LOGO:IsError() then
-                surface.SetMaterial(MAT_TAB_LOGO)
+            local logoMaterial = GetTabLogoMaterial()
+            if logoMaterial and not logoMaterial:IsError() then
+                surface.SetMaterial(logoMaterial)
                 surface.SetDrawColor(255, 255, 255, 255)
                 -- Preserve the source aspect ratio and transparent pixels.
-                local mw, mh = MAT_TAB_LOGO:Width(), MAT_TAB_LOGO:Height()
+                local mw, mh = logoMaterial:Width(), logoMaterial:Height()
                 if mw > 0 and mh > 0 then
                     local drawW = math.min(w - 24, 228)
                     local drawH = drawW * mh / mw
@@ -181,7 +189,6 @@ local function PatchScoreboard()
     local faction = vgui.GetControlTable("ixScoreboardFaction")
     if faction and not faction.SLP_TabSafePatch then
         faction.SLP_TabSafePatch = true
-        local originalPaint = faction.Paint
         function faction:Paint(w, h)
             surface.SetDrawColor(C.panel)
             surface.DrawRect(0, 0, w, h)
@@ -193,8 +200,8 @@ local function PatchScoreboard()
             surface.SetDrawColor(fc.r, fc.g, fc.b, 210)
             surface.DrawRect(0, 0, 3, h)
 
-            -- Let ixCategoryPanel keep its own label positioning and sizing.
-            if originalPaint then originalPaint(self, w, h) end
+            -- Skip ixCategoryPanel's native faction-colored header paint.
+            -- Its child label and native layout remain untouched.
         end
     end
 
