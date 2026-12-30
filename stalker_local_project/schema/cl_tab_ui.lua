@@ -27,6 +27,9 @@ end
 surface.CreateFont("SLP_TabMenuText", {
     font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
 })
+surface.CreateFont("SLP_TabFactionTitle", {
+    font = "Roboto Condensed", size = 19, weight = 800, antialias = true, extended = true
+})
 surface.CreateFont("SLP_TabPlayerName", {
     font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
 })
@@ -204,8 +207,22 @@ local function PatchScoreboard()
             surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 210)
             surface.DrawRect(0, 0, 3, h)
 
-            -- Skip ixCategoryPanel's native faction-colored header paint.
-            -- Its child label and native layout remain untouched.
+            -- ixCategoryPanel normally paints its title in Paint(); because
+            -- we replace that paint to remove faction-blue accents, draw the
+            -- title ourselves. Keep it inside the header's left inset so it
+            -- cannot collide with the player icon in rows below.
+            local factionName = self:GetText() or ""
+            if factionName ~= "" then
+                draw.SimpleText(
+                    factionName,
+                    "SLP_TabFactionTitle",
+                    14,
+                    h * 0.5,
+                    C.text,
+                    TEXT_ALIGN_LEFT,
+                    TEXT_ALIGN_CENTER
+                )
+            end
         end
     end
 
