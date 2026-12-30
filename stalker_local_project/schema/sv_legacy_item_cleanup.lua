@@ -7,7 +7,9 @@ local LEGACY_ITEM_IDS = {
     "medkit",
     "bandage",
     "mre",
-    "food_mre"
+    "food_mre",
+    "ammo_pistol",
+    "junk_files"
 }
 
 timer.Simple(15, function()
