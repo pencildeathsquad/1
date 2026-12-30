@@ -1,60 +1,69 @@
 -- S.T.A.L.K.E.R. the Local Project
--- Field-terminal theme for the Helix Tab menu. Native navigation and callbacks are preserved.
+-- SAFE Tab-only styling. Character creation/selection UI is deliberately untouched.
 if not CLIENT then return end
 
 local C = {
-    bg = Color(13, 15, 13, 248),
-    panel = Color(23, 25, 22, 242),
-    panelHover = Color(45, 39, 30, 245),
-    line = Color(112, 103, 87, 115),
-    lineSoft = Color(112, 103, 87, 55),
+    panel = Color(22, 24, 21, 238),
+    hover = Color(48, 40, 31, 242),
+    line = Color(112, 103, 87, 100),
+    lineSoft = Color(112, 103, 87, 45),
     text = Color(224, 220, 207),
     muted = Color(151, 148, 135),
     accent = Color(184, 105, 54),
     accentBright = Color(218, 139, 77),
-    black = Color(8, 9, 8, 225),
-    factionFallback = Color(184, 105, 54)
+    black = Color(8, 9, 8, 220)
 }
 
-local MAT_TAB_LOGO = Material("stalker_local_project/menu_title.png", "smooth")
+-- The title material used by the main menu; no map name or extra caption.
+local MAT_TAB_LOGO = Material("stalker_local_project/menu_title")
 
-surface.CreateFont("SLP_TabHeading", {
-    font = "Roboto Condensed", size = 21, weight = 900, antialias = true, extended = true
-})
-surface.CreateFont("SLP_TabSmall", {
-    font = "Roboto Mono", size = 10, weight = 600, antialias = true, extended = true
-})
-surface.CreateFont("SLP_TabFaction", {
-    font = "Roboto Condensed", size = 19, weight = 800, antialias = true, extended = true
-})
-surface.CreateFont("SLP_TabPing", {
-    font = "Roboto Mono", size = 9, weight = 600, antialias = true, extended = true
+surface.CreateFont("SLP_TabMenuText", {
+    font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
 })
 
--- Business is intentionally absent from the in-game menu.
+-- Remove only the menu registration. The business plugin itself remains intact.
 hook.Remove("CreateMenuButtons", "ixBusiness")
+
+local function IsInsideTabMenu(panel)
+    local current = panel
+    while IsValid(current) do
+        if current:GetClassName() == "ixMenu" then return true end
+        current = current:GetParent()
+    end
+    return false
+end
 
 local function PatchMenuButton()
     local button = vgui.GetControlTable("ixMenuButton")
-    if not button or button.SLP_StalkerPatched then return end
-    button.SLP_StalkerPatched = true
+    if not button or button.SLP_TabSafePatch then return end
+    button.SLP_TabSafePatch = true
+
+    local originalPaint = button.Paint
+    local originalPaintBackground = button.PaintBackground
 
     function button:PaintBackground(w, h)
+        if not IsInsideTabMenu(self) then
+            return originalPaintBackground(self, w, h)
+        end
+
         local alpha = math.Clamp(self.currentBackgroundAlpha or 0, 0, 255)
         surface.SetDrawColor(C.panel)
         surface.DrawRect(0, 0, w, h)
         if alpha > 0 then
-            surface.SetDrawColor(C.panelHover.r, C.panelHover.g, C.panelHover.b, alpha)
+            surface.SetDrawColor(C.hover.r, C.hover.g, C.hover.b, alpha)
             surface.DrawRect(0, 0, w, h)
         end
         surface.SetDrawColor(C.lineSoft)
         surface.DrawRect(0, h - 1, w, 1)
-        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, alpha > 0 and 230 or 75)
+        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, alpha > 0 and 225 or 70)
         surface.DrawRect(0, 0, 2, h)
     end
 
-    -- Draw the caption ourselves: DButton's skin/FGColor path was reintroducing Helix blue.
     function button:Paint(w, h)
+        if not IsInsideTabMenu(self) then
+            return originalPaint(self, w, h)
+        end
+
         self:PaintBackground(w, h)
         local color = C.text
         if self:GetDisabled() then
@@ -62,54 +71,31 @@ local function PatchMenuButton()
         elseif self:IsHovered() or self:IsDown() then
             color = C.accentBright
         end
+
         draw.SimpleText(self:GetText() or "", self:GetFont() or "ixMenuButtonFont",
             18, h * 0.5, color, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-    end
-
-    function button:OnCursorEntered()
-        if self:GetDisabled() then return end
-        self:CreateAnimation(0.14, {
-            target = {currentBackgroundAlpha = 105}, easing = "outQuad"
-        })
-        if IsValid(LocalPlayer()) then LocalPlayer():EmitSound("Helix.Rollover") end
-    end
-
-    function button:OnCursorExited()
-        if self:GetDisabled() then return end
-        self:CreateAnimation(0.16, {
-            target = {currentBackgroundAlpha = 0}, easing = "outQuad"
-        })
-    end
-
-    function button:OnMousePressed(code)
-        if self:GetDisabled() then return end
-        if IsValid(LocalPlayer()) then LocalPlayer():EmitSound("Helix.Press") end
-        if code == MOUSE_LEFT and self.DoClick then
-            self:DoClick(self)
-        elseif code == MOUSE_RIGHT and self.DoRightClick then
-            self:DoRightClick(self)
-        end
-    end
-
-    function button:OnMouseReleased()
-        -- Intentionally no SetTextColor here; the custom Paint owns the text color.
     end
 end
 
 local function PatchSelectionButton()
     local button = vgui.GetControlTable("ixMenuSelectionButton")
-    if not button or button.SLP_StalkerPatched then return end
-    button.SLP_StalkerPatched = true
+    if not button or button.SLP_TabSafePatch then return end
+    button.SLP_TabSafePatch = true
 
+    local originalPaintBackground = button.PaintBackground
     function button:PaintBackground(w, h)
+        if not IsInsideTabMenu(self) then
+            return originalPaintBackground(self, w, h)
+        end
+
         local active = self.selected == true
         local hovered = self:IsHovered()
-        local alpha = active and 255 or (hovered and 130 or math.Clamp(self.currentBackgroundAlpha or 0, 0, 130))
+        local alpha = active and 255 or (hovered and 120 or math.Clamp(self.currentBackgroundAlpha or 0, 0, 120))
 
         surface.SetDrawColor(C.panel)
         surface.DrawRect(0, 0, w, h)
         if alpha > 0 then
-            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, active and 48 or 24)
+            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, active and 42 or 22)
             surface.DrawRect(0, 0, w, h)
         end
         surface.SetDrawColor(C.lineSoft)
@@ -118,10 +104,8 @@ local function PatchSelectionButton()
         if active then
             surface.SetDrawColor(C.accentBright)
             surface.DrawRect(0, 2, 3, h - 4)
-            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 28)
-            surface.DrawRect(3, 0, w - 3, h)
         elseif hovered then
-            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 165)
+            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 155)
             surface.DrawRect(0, 7, 2, h - 14)
         end
     end
@@ -129,166 +113,106 @@ end
 
 local function PatchMenuShell()
     local menu = vgui.GetControlTable("ixMenu")
-    if not menu or menu.SLP_StalkerPatched then return end
-    menu.SLP_StalkerPatched = true
+    if not menu or menu.SLP_TabSafePatch then return end
+    menu.SLP_TabSafePatch = true
 
-    local oldPaint = menu.Paint
-    local oldInit = menu.Init
+    local originalPaint = menu.Paint
+    local originalInit = menu.Init
 
     function menu:Init()
-        oldInit(self)
-        if not IsValid(self.buttons) or IsValid(self.slpHeader) then return end
+        originalInit(self)
+        if not IsValid(self.buttons) or IsValid(self.slpLogoHeader) then return end
 
         local header = self.buttons:Add("Panel")
-        self.slpHeader = header
-        header:SetTall(112)
+        self.slpLogoHeader = header
+        header:SetTall(86)
         header:Dock(TOP)
         header:SetZPos(-100)
-        header:DockMargin(0, 0, 0, 10)
+        header:DockMargin(0, 0, 0, 8)
         header.Paint = function(_, w, h)
-            surface.SetDrawColor(C.bg)
-            surface.DrawRect(0, 0, w, h)
-
-            -- Reuse the exact title artwork from the character entry menu.
             if not MAT_TAB_LOGO:IsError() then
                 surface.SetMaterial(MAT_TAB_LOGO)
-                surface.SetDrawColor(255, 255, 255, 245)
-                surface.DrawTexturedRect(15, 8, math.min(w - 30, 225), 56)
-            else
-                draw.SimpleText("S.T.A.L.K.E.R.", "SLP_TabHeading", 17, 29, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                draw.SimpleText("THE LOCAL PROJECT", "SLP_TabSmall", 19, 48, C.accentBright, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                surface.SetDrawColor(255, 255, 255, 255)
+                -- Preserve the source aspect ratio and transparent pixels.
+                local mw, mh = MAT_TAB_LOGO:Width(), MAT_TAB_LOGO:Height()
+                if mw > 0 and mh > 0 then
+                    local drawW = math.min(w - 24, 228)
+                    local drawH = drawW * mh / mw
+                    if drawH > h - 8 then
+                        drawH = h - 8
+                        drawW = drawH * mw / mh
+                    end
+                    surface.DrawTexturedRect(12, (h - drawH) * 0.5, drawW, drawH)
+                end
             end
-
-            draw.SimpleText("ZONE FIELD INTERFACE", "SLP_TabSmall", 18, 78, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-            draw.SimpleText(string.upper(game.GetMap() or "UNKNOWN"), "SLP_TabSmall",
-                w - 17, 78, C.accentBright, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-
             surface.SetDrawColor(C.line)
-            surface.DrawRect(16, h - 2, w - 32, 1)
+            surface.DrawRect(12, h - 1, w - 24, 1)
             surface.SetDrawColor(C.accent)
-            surface.DrawRect(16, h - 2, math.min(62, w * 0.24), 2)
-
-            -- A slow signal sweep gives the terminal a little life without distracting from play.
-            local sweep = (CurTime() * 34) % math.max(w - 32, 1)
-            surface.SetDrawColor(C.accentBright.r, C.accentBright.g, C.accentBright.b, 24)
-            surface.DrawRect(16 + sweep, h - 5, 18, 2)
+            surface.DrawRect(12, h - 1, math.min(48, w * 0.2), 2)
         end
     end
 
     function menu:Paint(w, h)
-        oldPaint(self, w, h)
+        originalPaint(self, w, h)
         if IsValid(self.buttons) then
             local x = self.buttons:GetWide() + self:GetPadding()
             surface.SetDrawColor(C.line)
             surface.DrawRect(x, self:GetPadding(), 1, h - self:GetPadding() * 2)
-            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 90)
-            surface.DrawRect(x, self:GetPadding() + 8, 2, math.min(54, h * 0.08))
+            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 75)
+            surface.DrawRect(x, self:GetPadding() + 8, 2, math.min(48, h * 0.07))
         end
-        surface.SetDrawColor(C.lineSoft)
-        surface.DrawRect(self:GetPadding(), h - self:GetPadding() - 1, w - self:GetPadding() * 2, 1)
     end
 end
 
 local function PatchScoreboard()
     local faction = vgui.GetControlTable("ixScoreboardFaction")
-    if faction and not faction.SLP_StalkerPatched then
-        faction.SLP_StalkerPatched = true
-        local oldInit = faction.Init
-        local oldSetFaction = faction.SetFaction
-        local oldPerformLayout = faction.PerformLayout
-
-        function faction:Init()
-            oldInit(self)
-            self:SetTall(40)
-        end
-
-        function faction:SetFaction(data)
-            oldSetFaction(self, data)
-            self.SLP_FactionColor = data and data.color or C.factionFallback
-            self:SetTall(40)
-            self:InvalidateLayout(true)
-        end
-
-        function faction:PerformLayout(w, h)
-            if oldPerformLayout then oldPerformLayout(self, w, h) end
-            -- Keep the category caption in its own full-width header row.
-            for _, child in ipairs(self:GetChildren()) do
-                if IsValid(child) and child.GetText and child.SetTextColor then
-                    child:SetPos(14, 0)
-                    child:SetSize(math.max(w - 24, 1), h)
-                    child:SetFont("SLP_TabFaction")
-                    child:SetTextColor(C.text)
-                    child:SetContentAlignment(4)
-                    child:SetZPos(20)
-                end
-            end
-        end
-
+    if faction and not faction.SLP_TabSafePatch then
+        faction.SLP_TabSafePatch = true
+        local originalPaint = faction.Paint
         function faction:Paint(w, h)
             surface.SetDrawColor(C.panel)
             surface.DrawRect(0, 0, w, h)
             surface.SetDrawColor(C.line)
             surface.DrawRect(0, h - 1, w, 1)
 
-            local fc = self.SLP_FactionColor or C.factionFallback
-            surface.SetDrawColor(fc.r, fc.g, fc.b, 220)
+            local factionData = self.faction
+            local fc = factionData and factionData.color or C.accent
+            surface.SetDrawColor(fc.r, fc.g, fc.b, 210)
             surface.DrawRect(0, 0, 3, h)
-            surface.SetDrawColor(fc.r, fc.g, fc.b, 24)
-            surface.DrawRect(3, 0, w - 3, h)
+
+            -- Let ixCategoryPanel keep its own label positioning and sizing.
+            if originalPaint then originalPaint(self, w, h) end
         end
     end
 
     local row = vgui.GetControlTable("ixScoreboardRow")
-    if row and not row.SLP_StalkerPatched then
-        row.SLP_StalkerPatched = true
-        local oldRowInit = row.Init
-
-        function row:Init()
-            oldRowInit(self)
-            if IsValid(self.icon) then
-                self.icon:DockMargin(5, 4, 9, 4)
-                self.icon:SetSize(56, 56)
-            end
-            if IsValid(self.name) then
-                self.name:SetFont("SLP_TabFaction")
-                self.name:SetTextColor(C.text)
-            end
-            if IsValid(self.description) then
-                self.description:SetFont("ixSmallFont")
-                self.description:SetTextColor(C.muted)
-            end
-        end
-
+    if row and not row.SLP_TabSafePatch then
+        row.SLP_TabSafePatch = true
+        local originalPaint = row.Paint
         function row:Paint(w, h)
-            local hovered = self:IsHovered()
-            surface.SetDrawColor(hovered and C.panelHover or C.black)
+            surface.SetDrawColor(self:IsHovered() and C.hover or C.black)
             surface.DrawRect(0, 0, w, h)
             surface.SetDrawColor(C.lineSoft)
             surface.DrawRect(0, h - 1, w, 1)
-            if hovered then
+            if self:IsHovered() then
                 surface.SetDrawColor(C.accent)
                 surface.DrawRect(0, 0, 2, h)
             end
-
-            if IsValid(self.player) then
-                local ping = math.max(self.player:Ping(), 0)
-                local pingColor = ping > 180 and C.accentBright or C.muted
-                draw.SimpleText("PING " .. ping .. " MS", "SLP_TabPing", w - 12, h - 10,
-                    pingColor, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-            end
+            -- Preserve Helix's row paint callback, which may be set per player.
+            if self.paintFunction then self.paintFunction(w, h) end
         end
     end
 end
 
-local function ApplyTheme()
+local function ApplyTabTheme()
     PatchMenuButton()
     PatchSelectionButton()
     PatchMenuShell()
     PatchScoreboard()
 end
 
-ApplyTheme()
-hook.Add("InitPostEntity", "SLP_StalkerTabMenu_Apply", ApplyTheme)
-hook.Add("OnReloaded", "SLP_StalkerTabMenu_Reload", ApplyTheme)
+ApplyTabTheme()
+hook.Add("InitPostEntity", "SLP_TabSafeTheme_Apply", ApplyTabTheme)
+hook.Add("OnReloaded", "SLP_TabSafeTheme_Reload", ApplyTabTheme)
 
-print("[SLP] STALKER Tab terminal theme loaded; Business tab disabled.")
+print("[SLP] Safe Tab-only theme loaded; character UI controls remain native.")
