@@ -27,6 +27,9 @@ surface.CreateFont("SLP_TabSmall", {
 surface.CreateFont("SLP_TabFaction", {
     font = "Roboto Condensed", size = 19, weight = 800, antialias = true, extended = true
 })
+surface.CreateFont("SLP_TabPing", {
+    font = "Roboto Mono", size = 9, weight = 600, antialias = true, extended = true
+})
 
 -- Business is intentionally absent from the in-game menu.
 hook.Remove("CreateMenuButtons", "ixBusiness")
@@ -236,6 +239,24 @@ local function PatchScoreboard()
     local row = vgui.GetControlTable("ixScoreboardRow")
     if row and not row.SLP_StalkerPatched then
         row.SLP_StalkerPatched = true
+        local oldRowInit = row.Init
+
+        function row:Init()
+            oldRowInit(self)
+            if IsValid(self.icon) then
+                self.icon:DockMargin(5, 4, 9, 4)
+                self.icon:SetSize(56, 56)
+            end
+            if IsValid(self.name) then
+                self.name:SetFont("SLP_TabFaction")
+                self.name:SetTextColor(C.text)
+            end
+            if IsValid(self.description) then
+                self.description:SetFont("ixSmallFont")
+                self.description:SetTextColor(C.muted)
+            end
+        end
+
         function row:Paint(w, h)
             local hovered = self:IsHovered()
             surface.SetDrawColor(hovered and C.panelHover or C.black)
@@ -245,6 +266,13 @@ local function PatchScoreboard()
             if hovered then
                 surface.SetDrawColor(C.accent)
                 surface.DrawRect(0, 0, 2, h)
+            end
+
+            if IsValid(self.player) then
+                local ping = math.max(self.player:Ping(), 0)
+                local pingColor = ping > 180 and C.accentBright or C.muted
+                draw.SimpleText("PING " .. ping .. " MS", "SLP_TabPing", w - 12, h - 10,
+                    pingColor, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
             end
         end
     end
