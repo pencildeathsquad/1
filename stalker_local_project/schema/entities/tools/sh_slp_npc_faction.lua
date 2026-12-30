@@ -13,6 +13,14 @@ TOOL.ClientConVar = {
     faction = "singles"
 }
 
+-- Helix registers tools before including their schema file, so its initial
+-- CreateConVars() call cannot see ClientConVar above. Register the userinfo
+-- convars explicitly on the client after this file has been included.
+if (CLIENT) then
+    CreateClientConVar("slp_npc_faction_mode", "entity", true, true, "NPC faction assignment scope")
+    CreateClientConVar("slp_npc_faction_faction", "singles", true, true, "NPC faction ID")
+end
+
 local FACTIONS = {
     {"Одиночки", "singles"},
     {"Бандиты", "bandits"},
