@@ -22,11 +22,11 @@ local C = {
     red = Color(173, 91, 73)
 }
 
-surface.CreateFont("SLP_R1_HERO", {font = "Roboto Condensed", size = 48, weight = 900, extended = true})
-surface.CreateFont("SLP_R1_SUB", {font = "Roboto Condensed", size = 22, weight = 700, extended = true})
-surface.CreateFont("SLP_R1_ACTION", {font = "Roboto Condensed", size = 23, weight = 800, extended = true})
-surface.CreateFont("SLP_R1_META", {font = "Roboto Mono", size = 12, weight = 600, extended = true})
-surface.CreateFont("SLP_R1_BODY", {font = "Roboto", size = 16, weight = 500, extended = true})
+surface.CreateFont("SLP_R1_HERO", {font = "Roboto Condensed", size = 62, weight = 900, extended = true})
+surface.CreateFont("SLP_R1_SUB", {font = "Roboto Condensed", size = 29, weight = 800, extended = true})
+surface.CreateFont("SLP_R1_ACTION", {font = "Roboto Condensed", size = 30, weight = 900, extended = true})
+surface.CreateFont("SLP_R1_META", {font = "Roboto Mono", size = 14, weight = 700, extended = true})
+surface.CreateFont("SLP_R1_BODY", {font = "Roboto", size = 18, weight = 600, extended = true})
 
 local function DrawTexture(mat, x, y, w, h, tint)
     if mat and not mat:IsError() then
@@ -84,9 +84,9 @@ end
 local function CreateAction(parent, title, callback, disabled)
     local button = parent:Add("DButton")
     button:SetText("")
-    button:SetTall(48)
+    button:SetTall(66)
     button:Dock(TOP)
-    button:DockMargin(0, 0, 0, 5)
+    button:DockMargin(0, 0, 0, 9)
     button:SetEnabled(not disabled)
     button.DoClick = callback
     button.Paint = function(self, w, h)
@@ -109,7 +109,7 @@ local function CreateAction(parent, title, callback, disabled)
 end
 
 local MENU_PARTICLES = {}
-for i = 1, 42 do
+for i = 1, 168 do
     MENU_PARTICLES[i] = {
         x = (i * 0.61803398875) % 1,
         y = (i * 0.38196601125) % 1,
@@ -173,7 +173,7 @@ local function BuildEntryScreen(menu)
 
     -- The logo sits directly above the centered text menu, like the supplied reference.
     local actions = screen:Add("DPanel")
-    actions:SetSize(math.min(520, ScrW() - 40), 300)
+    actions:SetSize(math.min(660, ScrW() - 40), 420)
     actions.Paint = nil
 
     CreateAction(actions, "НОВАЯ ЛИЧНОСТЬ", OpenCreation, false)
@@ -201,13 +201,13 @@ local function BuildEntryScreen(menu)
     )
 
     local function LayoutMenu()
-        local titleWidth = math.min(540, ScrW() * 0.38)
+        local titleWidth = math.min(760, ScrW() * 0.56)
         local titleHeight = titleWidth * 0.34
         if not MAT_MENU_TITLE:IsError() and MAT_MENU_TITLE:Width() > 0 then
             titleHeight = titleWidth * MAT_MENU_TITLE:Height() / MAT_MENU_TITLE:Width()
         end
 
-        local titleY = math.max(38, ScrH() * 0.16)
+        local titleY = math.max(28, ScrH() * 0.105)
         local actionsY = titleY + titleHeight + math.max(18, ScrH() * 0.025)
         local actionsHeight = actions:GetTall()
         local maxActionsY = ScrH() - actionsHeight - 36
@@ -215,7 +215,7 @@ local function BuildEntryScreen(menu)
             actionsY = math.max(24, maxActionsY)
         end
 
-        actions:SetWide(math.min(520, ScrW() - 40))
+        actions:SetWide(math.min(660, ScrW() - 40))
         actions:SetPos((ScrW() - actions:GetWide()) * 0.5, actionsY)
         screen.SLPTitleX = (ScrW() - titleWidth) * 0.5
         screen.SLPTitleY = titleY
@@ -250,15 +250,21 @@ local function BuildEntryScreen(menu)
             local p = MENU_PARTICLES[i]
             local x = (p.x * w) + math.sin(now * 0.22 + p.phase) * 13
             local y = ((p.y * h - now * p.speed) % h)
-            local pulse = 0.35 + 0.65 * math.abs(math.sin(now * 0.8 + p.phase))
-            surface.SetDrawColor(116, 255, 82, 18 + pulse * 48)
-            surface.DrawRect(x, y, p.size, p.size)
+            local pulse = 0.22 + 0.78 * math.abs(math.sin(now * 0.72 + p.phase))
+            surface.SetDrawColor(116, 255, 105, 28 + pulse * 92)
+            surface.DrawRect(x, y, p.size + (i % 6 == 0 and 2 or 0), p.size + (i % 6 == 0 and 2 or 0))
+            if i % 8 == 0 then
+                surface.SetDrawColor(155, 255, 145, 22 + pulse * 35)
+                surface.DrawLine(x - 10, y, x + 10, y)
+            end
         end
 
         -- A faint moving atmospheric glow passes across the image.
-        local sweepY = (now * 13) % (h + 100) - 50
-        surface.SetDrawColor(100, 255, 105, 10)
-        surface.DrawRect(0, sweepY, w, 2)
+        local sweepY = (now * 23) % (h + 180) - 90
+        surface.SetDrawColor(100, 255, 105, 6)
+        surface.DrawRect(0, sweepY - 28, w, 60)
+        surface.SetDrawColor(130, 255, 135, 22)
+        surface.DrawRect(0, sweepY, w, 3)
 
         if self.SLPTitleX then
             if not MAT_MENU_TITLE:IsError() then
