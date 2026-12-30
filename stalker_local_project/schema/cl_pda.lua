@@ -199,7 +199,6 @@ local function SLP_Notice(kind,author,title,body,model,faction)
     end
     close.DoClick=SLP_Click(function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(p) if IsValid(p) then p:Remove() end end) end end)
     activeBroadcasts[#activeBroadcasts+1]=panel
-    surface.PlaySound(SLP_PDA_SOUND_MESSAGE)
     timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(p) if IsValid(p) then p:Remove() end end) end end)
     for i=#activeBroadcasts,1,-1 do
         if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end
