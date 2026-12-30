@@ -135,6 +135,19 @@ local function PatchMenuShell()
     local originalPaint = menu.Paint
     local originalInit = menu.Init
     local originalSetupTab = menu.SetupTab
+    local originalSetCharacterOverview = menu.SetCharacterOverview
+
+    -- Keep Helix's overview lighting, but replace faction-colored blue light
+    -- with the warm, desaturated field-terminal tone used by this theme.
+    if originalSetCharacterOverview then
+        function menu:SetCharacterOverview(bValue, length)
+            originalSetCharacterOverview(self, bValue, length)
+
+            if IsValid(self.projectedTexture) then
+                self.projectedTexture:SetColor(C.accentBright)
+            end
+        end
+    end
 
     -- Helix assigns ix.config.color (blue by default) during SetupTab.
     -- Replace that source color after button creation; preserve native layout.
@@ -195,6 +208,28 @@ local function PatchMenuShell()
 end
 
 local function PatchScoreboard()
+    -- The scoreboard icon panel is unique to Helix's player list, so this
+    -- subtle frame cannot leak into character creation or inventory icons.
+    local icon = vgui.GetControlTable("ixScoreboardIcon")
+    if icon and not icon.SLP_TabSafePatch then
+        icon.SLP_TabSafePatch = true
+        local originalPaint = icon.Paint
+
+        function icon:Paint(w, h)
+            surface.SetDrawColor(C.black)
+            surface.DrawRect(0, 0, w, h)
+
+            if originalPaint then
+                originalPaint(self, w, h)
+            end
+
+            surface.SetDrawColor(C.line)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 115)
+            surface.DrawRect(0, h - 2, w, 2)
+        end
+    end
+
     local faction = vgui.GetControlTable("ixScoreboardFaction")
     if faction and not faction.SLP_TabSafePatch then
         faction.SLP_TabSafePatch = true
