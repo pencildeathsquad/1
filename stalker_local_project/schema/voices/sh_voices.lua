@@ -52,7 +52,16 @@ function V.Add(factionID, phrase, soundPath)
 end
 
 function V.GetSet(factionID)
-    return V.sets[factionID]
+    if (!isstring(factionID)) then return nil end
+
+    -- Helix derives faction uniqueIDs from filenames. Our faction files are
+    -- named sh_04_monolith.lua, so the real ID is "04_monolith", while the
+    -- voice pack is intentionally registered under the stable ID "monolith".
+    local set = V.sets[factionID]
+    if (set) then return set end
+
+    local normalizedID = string.gsub(factionID, "^%d+_", "")
+    return V.sets[normalizedID]
 end
 
 function V.GetSetForCharacter(character)
