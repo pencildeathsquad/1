@@ -292,7 +292,178 @@ local function PatchScoreboard()
     end
 end
 
+-- Patch Helix's own skin functions, but only when the painted panel belongs
+-- to ixMenu. This is safer than changing the active Derma skin globally.
+local function PatchHelixSkin()
+    local skin = derma.SkinList and derma.SkinList.helix
+    if not skin or skin.SLP_TabSafePatch then return end
+    skin.SLP_TabSafePatch = true
+
+    local function wrap(name, paint)
+        local original = skin[name]
+        if not isfunction(original) then return end
+
+        skin[name] = function(self, panel, ...)
+            if IsInsideTabMenu(panel) then
+                return paint(self, panel, ...)
+            end
+
+            return original(self, panel, ...)
+        end
+    end
+
+    wrap("PaintFrame", function(self, panel)
+        local w, h = panel:GetSize()
+        surface.SetDrawColor(C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(0, 0, w, 2)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+
+        if panel.GetTitle and panel:GetTitle() ~= "" then
+            draw.SimpleText(panel:GetTitle(), "SLP_TabMenuText", 12, 12,
+                C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        end
+    end)
+
+    wrap("PaintBaseFrame", function(self, panel, w, h)
+        surface.SetDrawColor(C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 125)
+        surface.DrawRect(0, 0, 2, h)
+    end)
+
+    wrap("PaintCategoryPanel", function(self, panel, text)
+        text = text or ""
+        local w, h = panel:GetSize()
+        surface.SetFont("SLP_TabFactionTitle")
+        local _, textHeight = surface.GetTextSize(text)
+        textHeight = textHeight + 10
+
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, textHeight, w, h - textHeight)
+
+        surface.SetDrawColor(C.hover)
+        surface.DrawRect(0, 0, w, textHeight)
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(0, 0, 3, textHeight)
+        surface.SetDrawColor(C.line)
+        surface.DrawRect(0, textHeight - 1, w, 1)
+
+        draw.SimpleText(text, "SLP_TabFactionTitle", 12, textHeight * 0.5,
+            C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+        return 1, textHeight, 1, 1
+    end)
+
+    wrap("PaintButton", function(self, panel)
+        if not panel.m_bBackground then return end
+        local w, h = panel:GetSize()
+        local hovered = panel:IsHovered()
+        local disabled = panel.GetDisabled and panel:GetDisabled()
+
+        surface.SetDrawColor(disabled and C.black or (hovered and C.hover or C.panel))
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.lineSoft)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+
+        if hovered then
+            surface.SetDrawColor(C.accent)
+            surface.DrawRect(0, 0, 2, h)
+        end
+    end)
+
+    wrap("PaintSettingsRowBackground", function(self, panel, w, h)
+        if panel.GetBackgroundIndex and panel:GetBackgroundIndex() == 0 then
+            surface.SetDrawColor(255, 255, 255, 5)
+            surface.DrawRect(0, 0, w, h)
+        end
+
+        if panel.GetShowReset and panel:GetShowReset() then
+            surface.SetDrawColor(C.accent)
+            surface.DrawRect(0, 0, 2, h)
+        end
+    end)
+
+    wrap("PaintScrollBarGrip", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 185)
+        surface.DrawRect(2, 2, math.max(w - 4, 1), math.max(h - 4, 1))
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(1, 1, w - 2, h - 2, 1)
+    end)
+
+    wrap("PaintComboDownArrow", function(self, panel, w, h)
+        surface.SetFont("ixIconsSmall")
+        local tw, th = surface.GetTextSize("r")
+        local active = panel.ComboBox and (panel.ComboBox:IsMenuOpen() or panel.ComboBox:IsHovered())
+        local color = active and C.accentBright or C.muted
+        draw.SimpleText("r", "ixIconsSmall", w * 0.5, h * 0.5, color,
+            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end)
+
+    wrap("PaintHelixSlider", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+
+        local fraction = panel.GetVisualFraction and panel:GetVisualFraction() or 0
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(1, 1, math.Clamp(fraction, 0, 1) * math.max(w - 2, 0), h - 2)
+    end)
+
+    wrap("PaintListRow", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.lineSoft)
+        surface.DrawRect(0, h - 1, w, 1)
+    end)
+
+    wrap("PaintInfoBar", function(self, panel, w, h)
+        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 210)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(255, 255, 255, 8)
+        surface.DrawRect(0, 0, w, 1)
+    end)
+end
+
+local function TintTabAccentLabels(root)
+    if not IsValid(root) then return end
+    local configured = ix.config and ix.config.Get and ix.config.Get("color")
+    if not IsColor(configured) then return end
+
+    local function visit(panel)
+        if not IsValid(panel) then return end
+
+        if panel.GetTextColor and panel.SetTextColor then
+            local color = panel:GetTextColor()
+            if IsColor(color) and color.r == configured.r and
+                color.g == configured.g and color.b == configured.b then
+                panel:SetTextColor(C.accentBright)
+            end
+        end
+
+        for _, child in ipairs(panel:GetChildren()) do
+            visit(child)
+        end
+    end
+
+    visit(root)
+end
+
+hook.Add("MenuSubpanelCreated", "SLP_TabTintAccentLabels", function(_, panel)
+    if IsValid(panel) then
+        TintTabAccentLabels(panel)
+    end
+end)
+
 local function ApplyTabTheme()
+    PatchHelixSkin()
     PatchMenuButton()
     PatchSelectionButton()
     PatchMenuShell()
