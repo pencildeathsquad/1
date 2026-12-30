@@ -102,7 +102,6 @@ function REP.ProcessFactionKill(victim, attacker, inflictor)
     -- unlimited stream of reputation events for the same character/faction.
     if (now < nextAllowed) then return false, "class_kill_cooldown" end
 
-    recentClassKills[key] = now + cooldown
     local penalty = math.abs(math.floor(tonumber(REP.KILL_PENALTY) or 25))
     if (penalty <= 0) then return false, "invalid_penalty" end
 
@@ -110,6 +109,7 @@ function REP.ProcessFactionKill(victim, attacker, inflictor)
         "npc_kill:" .. class)
 
     if (!ok) then return false, "reputation_update_failed" end
+    recentClassKills[key] = now + cooldown
 
     hook.Run("SLP_ReputationKillProcessed", client, character, victim,
         victimFactionID, -penalty, relationOrReason)
