@@ -30,19 +30,19 @@ end
 
 local function ResolvePlayerAttacker(attacker, inflictor)
     if (IsValid(attacker) and attacker:IsPlayer()) then return attacker end
-    for _, ent in ipairs({attacker, inflictor}) do
-        if (IsValid(ent)) then
-            if (isfunction(ent.GetDriver)) then
-                local driver = ent:GetDriver()
-                if (IsValid(driver) and driver:IsPlayer()) then return driver end
-            end
-            if (isfunction(ent.GetOwner)) then
-                local owner = ent:GetOwner()
-                if (IsValid(owner) and owner:IsPlayer()) then return owner end
-            end
+    local function ResolveOwnedPlayer(ent)
+        if (!IsValid(ent)) then return nil end
+        if (isfunction(ent.GetDriver)) then
+            local driver = ent:GetDriver()
+            if (IsValid(driver) and driver:IsPlayer()) then return driver end
         end
+        if (isfunction(ent.GetOwner)) then
+            local owner = ent:GetOwner()
+            if (IsValid(owner) and owner:IsPlayer()) then return owner end
+        end
+        return nil
     end
-    return nil
+    return ResolveOwnedPlayer(attacker) or ResolveOwnedPlayer(inflictor)
 end
 
 local function GetCharacterFactionID(character)
@@ -115,8 +115,13 @@ function REP.ProcessFactionKill(victim, attacker, inflictor)
 
     recentClassKills[key] = now + cooldown
     local newValue = REP.GetReputation(character, victimFactionID) or oldValue
-    local faction = ix.faction.indices[ ix.faction.GetIndex and ix.faction.GetIndex(victimFactionID) or -1 ]
-    local factionName = faction and faction.name or victimFactionID
+    local factionName = victimFactionID
+    for _, faction in pairs(ix.faction.teams or {}) do
+        if (REP.NormalizeFactionID(faction.uniqueID) == victimFactionID) then
+            factionName = faction.name or victimFactionID
+            break
+        end
+    end
     Notify(client, string.format("Репутация с %s: %d → %d (%+d).", factionName, oldValue, newValue, newValue-oldValue), true)
 
     hook.Run("SLP_ReputationKillProcessed", client, character, victim, victimFactionID, -penalty, relationOrReason)
