@@ -185,6 +185,14 @@ hook.Add("SLP_ReputationChanged", "SLP_PDA_ArchiveReputation", function(characte
     ))
 end)
 
+hook.Add("CharacterLoaded", "SLP_PDA_ResetArchiveForCharacter", function(character)
+    if not character or not character.GetPlayer then return end
+    local client = character:GetPlayer()
+    if IsValid(client) then
+        personalArchive[client] = {}
+    end
+end)
+
 hook.Add("PlayerDisconnected", "SLP_PDA_ClearPersonalArchive", function(ply)
     personalArchive[ply] = nil
 end)
