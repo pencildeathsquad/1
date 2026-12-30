@@ -262,22 +262,15 @@ local function PatchScoreboard()
                 self.description:SetTextColor(C.muted)
             end
 
-            self.slpRank = self:Add("DLabel")
-            self.slpRank:Dock(BOTTOM)
-            self.slpRank:DockMargin(5, 0, 0, 1)
-            self.slpRank:SetFont("SLP_TabPlayerDescription")
-            self.slpRank:SetTextColor(C.accentBright)
-            self.slpRank:SetTall(14)
-            self.slpRank:SetText("РАНГ: НОВИЧОК")
+            -- Rank is part of the player name line, avoiding extra row height.
         end
 
         function row:Update()
             originalUpdate(self)
-            if IsValid(self.slpRank) and IsValid(self.player) then
+            if IsValid(self.name) and IsValid(self.player) then
                 local ranks = SLP and SLP.Ranks
                 local rank = ranks and ranks.GetRank(self.player:GetNW2Float("SLP_RankXP", 0))
-                self.slpRank:SetText("РАНГ: " .. string.upper(rank and rank.name or "НОВИЧОК"))
-                self.slpRank:SizeToContents()
+                self.name:SetText("[" .. string.upper(rank and rank.name or "НОВИЧОК") .. "] " .. self.player:Nick())
             end
         end
 
