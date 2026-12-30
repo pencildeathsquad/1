@@ -15,8 +15,8 @@ TOOL.ClientConVar = {
 }
 
 if (CLIENT) then
-    CreateClientConVar("slp_mutant_mode", "class", true, true, "Mutant classification scope")
-    CreateClientConVar("slp_mutant_class", "slp_mutant_light", true, true, "Mutant class")
+    CreateClientConVar("slp_mutant_class_mode", "class", true, true, "Mutant classification scope")
+    CreateClientConVar("slp_mutant_class_mutant_class", "slp_mutant_light", true, true, "Mutant class")
 end
 
 local OPTIONS = {
@@ -138,7 +138,7 @@ if (CLIENT) then
         modeBox:AddChoice("Только этот NPC", "entity")
         modeBox:AddChoice("Весь класс NPC (сохраняется)", "class")
         modeBox.OnSelect = function(_, _, _, data)
-            RunConsoleCommand("slp_mutant_mode", data or "class")
+            RunConsoleCommand("slp_mutant_class_mode", data or "class")
         end
         panel:AddItem(modeBox)
 
@@ -150,7 +150,7 @@ if (CLIENT) then
             classBox:AddChoice(option[1], option[2])
         end
         classBox.OnSelect = function(_, _, _, data)
-            RunConsoleCommand("slp_mutant_class", data or "slp_mutant_light")
+            RunConsoleCommand("slp_mutant_class_mutant_class", data or "slp_mutant_light")
         end
         panel:AddItem(classBox)
 
