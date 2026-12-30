@@ -12,7 +12,7 @@ local LEGACY_ITEM_IDS = {
 
 timer.Simple(15, function()
     if not mysql or not mysql.Delete then
-        ErrorNoHalt("[SLP Cleanup] MySQL is not available; legacy item cleanup was skipped.\\n")
+        ErrorNoHalt("[SLP Cleanup] MySQL is not available; legacy item cleanup was skipped.\n")
         return
     end
 
