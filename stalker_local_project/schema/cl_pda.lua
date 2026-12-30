@@ -445,7 +445,7 @@ local function OpenPDA()
             end
             MakeLabel(page,24,h-22,w-48,16,"ЛИЧНАЯ РЕПУТАЦИЯ ПЕРСОНАЖА // ДИАПАЗОН −1000 ... +1000","SLP_PDA_SMALL",C.muted)
         elseif id=="guide" then
-            local categories={"ГРУППИРОВКИ","МУТАНТЫ","АРТЕФАКТЫ","АНОМАЛИИ","ОРУЖИЕ","БОЕПРИПАСЫ","СНАРЯЖЕНИЕ","ЛОКАЦИИ","ЯВЛЕНИЯ","ПРОЧЕЕ","ЗАМЕТКИ"}
+            local categories={"ГРУППИРОВКИ","РАНГИ","МУТАНТЫ","АРТЕФАКТЫ","АНОМАЛИИ","ОРУЖИЕ","БОЕПРИПАСЫ","СНАРЯЖЕНИЕ","ЛОКАЦИИ","ЯВЛЕНИЯ","ПРОЧЕЕ","ЗАМЕТКИ"}
             local selected="ГРУППИРОВКИ"
             local list=page:Add("DScrollPanel"); list:SetPos(22,126); list:SetSize(w-44,h-145)
             local function FillGuide()
