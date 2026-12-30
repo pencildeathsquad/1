@@ -8,6 +8,7 @@ ix.faction.LoadFromDir("schema/factions")
 
 ix.util.Include("cl_schema.lua")
 ix.util.Include("cl_total_ui.lua")
+ix.util.Include("cl_tab_ui.lua")
 ix.util.Include("cl_pda.lua")
 ix.util.Include("sv_schema.lua")
 
