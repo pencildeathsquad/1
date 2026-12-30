@@ -110,6 +110,7 @@ local function InitTables()
     for _,column in ipairs(columns) do if column.name=="model" then hasModel=true break end end
     if not hasModel then sql.Query("ALTER TABLE slp_pda_posts ADD COLUMN model TEXT NOT NULL DEFAULT ''") end
     local seed={
+        {"РАНГИ","Ранги сталкеров","РАНГИ СТАЛКЕРОВ // ПАМЯТКА ЕДИНОЙ СЕТИ\n\nРанг отражает личный опыт, навыки и достижения сталкера в Зоне. Он не является мерой богатства, не определяет отношение группировок и не говорит о моральных качествах человека. Репутация и ранг — разные вещи.\n\nНОВИЧОК — недавно пришедший в Зону. Ещё только учится ориентироваться, распознавать опасности и соблюдать негласные правила выживания.\n\nСТАЖЁР — освоил основы. Уже увереннее держится в рейдах, знает цену подготовке и начинает понимать повадки Зоны.\n\nОПЫТНЫЙ — не первый день за Периметром. Знаком с распространёнными угрозами, умеет действовать самостоятельно и сохранять голову холодной.\n\nПРОФЕССИОНАЛ — подготовленный и надёжный сталкер. Умеет планировать вылазки, оценивать риски и справляться со сложными задачами.\n\nВЕТЕРАН — прошёл через множество опасных передряг. Его опыт заслуживает уважения, а советы нередко оказываются ценнее хорошего снаряжения.\n\nЭКСПЕРТ — глубоко изучил многие стороны Зоны. Способен распознавать сложные угрозы и находить выход там, где другие теряются.\n\nМАСТЕР — один из наиболее умелых сталкеров. За плечами серьёзный опыт, а имя может быть известно далеко за пределами родного лагеря.\n\nЛЕГЕНДА — исключительная фигура Зоны. О таких людях рассказывают истории у костров, а их поступки становятся частью местных преданий.\n\nПомни: высокий ранг не делает человека бессмертным. В Зоне ошибку не прощают никому."},
         {"МУТАНТЫ","Плоть","Мутировавшее животное, обычно встречающееся небольшими группами. Не стоит недооценивать скорость и агрессию стаи."},
         {"МУТАНТЫ","Снорк","Опасный мутант, передвигающийся низко к земле и атакующий резкими прыжками."},
         {"МУТАНТЫ","Кровосос","Хищник, способный становиться малозаметным. В ближнем бою крайне опасен."},
@@ -345,8 +346,8 @@ net.Receive("SLP_PDA_AdminGuideAdd",function(_,ply)
     if not Allowed(ply,"guide",3) then return end
     local category=Clean(net.ReadString(),24)
     local title=Clean(net.ReadString(),64)
-    local body=Clean(net.ReadString(),500)
-    local valid={["ГРУППИРОВКИ"]=true,["МУТАНТЫ"]=true,["АРТЕФАКТЫ"]=true,["ОРУЖИЕ"]=true,["БОЕПРИПАСЫ"]=true,["СНАРЯЖЕНИЕ"]=true,["АНОМАЛИИ"]=true,["ЛОКАЦИИ"]=true,["ЯВЛЕНИЯ"]=true,["ПРОЧЕЕ"]=true}
+    local body=Clean(net.ReadString(),3000)
+    local valid={["РАНГИ"]=true,["ГРУППИРОВКИ"]=true,["МУТАНТЫ"]=true,["АРТЕФАКТЫ"]=true,["ОРУЖИЕ"]=true,["БОЕПРИПАСЫ"]=true,["СНАРЯЖЕНИЕ"]=true,["АНОМАЛИИ"]=true,["ЛОКАЦИИ"]=true,["ЯВЛЕНИЯ"]=true,["ПРОЧЕЕ"]=true}
     if not valid[category] or #title<2 or #body<5 then return end
     sql.Query("INSERT INTO slp_pda_guide (category,title,body,author,created) VALUES ("..
         sql.SQLStr(category)..","..sql.SQLStr(title)..","..sql.SQLStr(body)..","..sql.SQLStr(ply:Nick())..","..os.time()..")")
@@ -358,7 +359,7 @@ net.Receive("SLP_PDA_AdminGuideEdit",function(_,ply)
     if not Allowed(ply,"guideedit",2) then return end
     local id=net.ReadUInt(32)
     local title=Clean(net.ReadString(),64)
-    local body=Clean(net.ReadString(),500)
+    local body=Clean(net.ReadString(),3000)
     if id<=0 or #title<2 or #body<5 then return end
     sql.Query("UPDATE slp_pda_guide SET title="..sql.SQLStr(title)..", body="..sql.SQLStr(body).." WHERE id="..id)
     BroadcastData()
