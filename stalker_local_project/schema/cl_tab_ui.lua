@@ -255,53 +255,45 @@ local function PatchScoreboard()
 
         local function GetRankPrefix(client)
             if not IsValid(client) then return "[НОВИЧОК] " end
-
             local ranks = SLP and SLP.Ranks
-            local xp = client:GetNW2Float("SLP_RankXP", 0)
-            local rank = ranks and ranks.GetRank(xp)
-
+            local rank = ranks and ranks.GetPlayerRank and ranks.GetPlayerRank(client)
             return "[" .. string.upper(rank and rank.name or "НОВИЧОК") .. "] "
         end
 
         local function ApplyRankName(self)
             if not IsValid(self.name) or not IsValid(self.player) then return end
-            local nickname = self.player:Nick()
-            self.name:SetText(GetRankPrefix(self.player) .. nickname)
+            self.name:SetText(GetRankPrefix(self.player) .. self.player:Nick())
             self.name:SizeToContents()
         end
 
         function row:Init()
             originalInit(self)
-
             if IsValid(self.name) then
                 self.name:SetFont("SLP_TabPlayerName")
                 self.name:SetTextColor(C.text)
-
-                -- Helix rewrites the label text from Update() every half-second.
-                -- Intercept that exact label setter so the prefix is reapplied
-                -- even if another Helix/plugin hook refreshes the player name.
-                if not self.name.SLP_RankTextPatch then
-                    self.name.SLP_RankTextPatch = true
-                    local originalSetText = self.name.SetText
-
-                    self.name.SetText = function(label, value)
-                        local parent = label:GetParent()
-                        if IsValid(parent) and IsValid(parent.player) then
-                            local prefix = GetRankPrefix(parent.player)
-                            value = tostring(value or "")
-                            if not string.StartWith(value, prefix) then
-                                value = prefix .. value
-                            end
-                        end
-
-                        return originalSetText(label, value)
-                    end
-                end
             end
-
             if IsValid(self.description) then
                 self.description:SetFont("SLP_TabPlayerDescription")
                 self.description:SetTextColor(C.muted)
+            end
+            if IsValid(self.icon) then
+                self.icon.DoRightClick = function()
+                    local client = self.player
+                    if not IsValid(client) then return end
+                    local menu = DermaMenu()
+                    menu.SLP_TabContextMenu = true
+                    menu:SetMinimumWidth(190)
+                    menu:AddOption(L("viewProfile"), function()
+                        if IsValid(client) then client:ShowProfile() end
+                    end)
+                    menu:AddOption(L("copySteamID"), function()
+                        if IsValid(client) then
+                            SetClipboardText(client:IsBot() and client:EntIndex() or client:SteamID())
+                        end
+                    end)
+                    hook.Run("PopulateScoreboardPlayerMenu", client, menu)
+                    menu:Open()
+                end
             end
         end
 
@@ -315,41 +307,6 @@ local function PatchScoreboard()
             ApplyRankName(self)
         end
 
-            -- Helix creates the context menu from the portrait's right-click
-            -- callback. Rebuild that callback with a locally tagged DMenu so
-            -- the Helix skin wrappers can theme it without changing other menus.
-            if IsValid(self.icon) then
-                self.icon.DoRightClick = function()
-                    local client = self.player
-                    if not IsValid(client) then return end
-
-                    local menu = DermaMenu()
-                    menu.SLP_TabContextMenu = true
-                    menu:SetMinimumWidth(190)
-
-                    local profile = menu:AddOption(L("viewProfile"), function()
-                        if IsValid(client) then client:ShowProfile() end
-                    end)
-                    local copyID = menu:AddOption(L("copySteamID"), function()
-                        if IsValid(client) then
-                            SetClipboardText(client:IsBot() and client:EntIndex() or client:SteamID())
-                        end
-                    end)
-
-                    hook.Run("PopulateScoreboardPlayerMenu", client, menu)
-
-                    for _, option in ipairs(menu:GetChildren()) do
-                        if IsValid(option) and option.SetTextColor then
-                            option:SetTextColor(C.text)
-                            option:SetFont("SLP_TabPlayerDescription")
-                        end
-                    end
-
-                    menu:Open()
-                end
-            end
-        end
-
         function row:Paint(w, h)
             surface.SetDrawColor(self:IsHovered() and C.hover or C.black)
             surface.DrawRect(0, 0, w, h)
@@ -359,7 +316,6 @@ local function PatchScoreboard()
                 surface.SetDrawColor(C.accent)
                 surface.DrawRect(0, 0, 2, h)
             end
-            -- Preserve Helix's row paint callback, which may be set per player.
             if self.paintFunction then self.paintFunction(w, h) end
         end
     end
