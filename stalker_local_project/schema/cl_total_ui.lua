@@ -405,13 +405,28 @@ local function SLP_SetLabelTree(root)
     if not IsValid(root) then return end
     for _, child in ipairs(root:GetChildren()) do
         if not IsValid(child) then continue end
-        if child:GetClassName() == "DLabel" then
+        local class = child:GetClassName()
+        if class == "DLabel" then
             child:SetTextColor(Color(242, 242, 235))
             child:SetExpensiveShadow(1, Color(0, 0, 0, 235))
             local current = child:GetText() or ""
             if current == "Загрузить персонажа" or current == "LOAD CHARACTER" then
                 child:SetFont("SLP_R1_SUB")
             end
+        elseif (class == "ixTextEntry" or class == "DTextEntry") and not child.SLPNeutralEntry then
+            child.SLPNeutralEntry = true
+            child:SetTextColor(Color(245, 245, 238))
+            child:SetCursorColor(Color(220, 225, 215))
+            child.Paint = function(self, w, h)
+                surface.SetDrawColor(8, 10, 10, 220)
+                surface.DrawRect(0, 0, w, h)
+                surface.SetDrawColor(175, 180, 170, 170)
+                surface.DrawRect(0, h - 2, w, 2)
+                self:DrawTextEntryText(Color(245, 245, 238), Color(220, 225, 215), Color(245, 245, 238))
+            end
+        elseif (class == "ixModelPanel" or class == "DModelPanel") and not child.SLPNeutralModel then
+            child.SLPNeutralModel = true
+            child:SetFOV(62)
         end
         SLP_SetLabelTree(child)
     end
