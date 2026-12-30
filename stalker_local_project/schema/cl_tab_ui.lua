@@ -250,6 +250,7 @@ local function PatchScoreboard()
     if row and not row.SLP_TabSafePatch then
         row.SLP_TabSafePatch = true
         local originalInit = row.Init
+        local originalUpdate = row.Update
         function row:Init()
             originalInit(self)
             if IsValid(self.name) then
@@ -260,6 +261,25 @@ local function PatchScoreboard()
                 self.description:SetFont("SLP_TabPlayerDescription")
                 self.description:SetTextColor(C.muted)
             end
+
+            self.slpRank = self:Add("DLabel")
+            self.slpRank:Dock(TOP)
+            self.slpRank:DockMargin(5, 0, 0, 0)
+            self.slpRank:SetFont("SLP_TabPlayerDescription")
+            self.slpRank:SetTextColor(C.accentBright)
+            self.slpRank:SetTall(16)
+            self.slpRank:SetText("РАНГ: НОВИЧОК")
+        end
+
+        function row:Update()
+            originalUpdate(self)
+            if IsValid(self.slpRank) and IsValid(self.player) then
+                local ranks = SLP and SLP.Ranks
+                local rank = ranks and ranks.GetRank(self.player:GetNW2Float("SLP_RankXP", 0))
+                self.slpRank:SetText("РАНГ: " .. string.upper(rank and rank.name or "НОВИЧОК"))
+                self.slpRank:SizeToContents()
+            end
+        end
 
             -- Helix creates the context menu from the portrait's right-click
             -- callback. Rebuild that callback with a locally tagged DMenu so
