@@ -430,6 +430,113 @@ local function PatchHelixSkin()
         surface.SetDrawColor(255, 255, 255, 8)
         surface.DrawRect(0, 0, w, 1)
     end)
+
+    wrap("PaintInfoBarBackground", function(self, panel, w, h)
+        surface.SetDrawColor(C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        if IsValid(panel.bar) then panel.bar:PaintManual() end
+        DisableClipping(true)
+            if IsValid(panel.label) then panel.label:PaintManual() end
+        DisableClipping(false)
+    end)
+
+    wrap("PaintPanel", function(self, panel)
+        if not panel.m_bBackground then return end
+        local w, h = panel:GetSize()
+        surface.SetDrawColor(panel.m_bgColor or C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.lineSoft)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+    end)
+
+    wrap("PaintAreaEntry", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+    end)
+
+    wrap("PaintVScrollBar", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+    end)
+
+    wrap("PaintHScrollBar", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+    end)
+
+    for _, name in ipairs({"PaintButtonUp", "PaintButtonDown", "PaintButtonLeft", "PaintButtonRight"}) do
+        wrap(name, function(self, panel, w, h)
+            local active = panel:IsHovered() or panel.Depressed
+            surface.SetDrawColor(active and C.hover or C.panel)
+            surface.DrawRect(0, 0, w, h)
+            surface.SetDrawColor(C.lineSoft)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            draw.SimpleText(name == "PaintButtonUp" and "▲" or
+                name == "PaintButtonDown" and "▼" or
+                name == "PaintButtonLeft" and "◀" or "▶",
+                "SLP_TabMenuText", w * 0.5, h * 0.5,
+                active and C.accentBright or C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end)
+    end
+
+    wrap("PaintComboBox", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(panel:IsHovered() and C.accent or C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+    end)
+
+    wrap("PaintMenuOption", function(self, panel, w, h)
+        if panel.m_bBackground and (panel.Hovered or panel.Highlight) then
+            surface.SetDrawColor(C.hover)
+            surface.DrawRect(0, 0, w, h)
+            surface.SetDrawColor(C.accent)
+            surface.DrawRect(0, 0, 2, h)
+        end
+    end)
+
+    wrap("PaintTooltipBackground", function(self, panel, w, h)
+        surface.SetDrawColor(C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+    end)
+
+    wrap("PaintEntityInfoBackground", function(self, panel, w, h)
+        surface.SetDrawColor(C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+    end)
+
+    wrap("PaintSegmentedProgress", function(self, panel, w, h)
+        local fraction = math.Clamp(panel:GetFraction() or 0, 0, 1)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(0, 0, fraction * w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        local segments = panel:GetSegments() or {}
+        for i, label in ipairs(segments) do
+            draw.SimpleText(label, panel:GetFont() or "SLP_TabMenuText",
+                ((i - 0.5) / math.max(#segments, 1)) * w, h * 0.5,
+                C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
+    end)
+
+    wrap("PaintPlaceholderPanel", function(self, panel, w, h)
+        surface.SetDrawColor(C.black)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.lineSoft)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 35)
+        surface.DrawRect(0, 0, 3, h)
+    end)
 end
 
 local function TintTabAccentLabels(root)
@@ -462,8 +569,45 @@ hook.Add("MenuSubpanelCreated", "SLP_TabTintAccentLabels", function(_, panel)
     end
 end)
 
+local function PatchHelpMenu()
+    local help = vgui.GetControlTable("ixHelpMenu")
+    if not help or help.SLP_TabSafePatch then return end
+    help.SLP_TabSafePatch = true
+
+    local originalInit = help.Init
+    if originalInit then
+        function help:Init()
+            originalInit(self)
+            if IsValid(self.idlePanel) then
+                self.idlePanel.Paint = function(_, w, h)
+                    surface.SetDrawColor(C.black)
+                    surface.DrawRect(0, 0, w, h)
+                    surface.SetDrawColor(C.line)
+                    surface.DrawOutlinedRect(0, 0, w, h, 1)
+                    surface.SetDrawColor(C.accent)
+                    surface.DrawRect(0, 0, 3, h)
+                    draw.SimpleText("S.T.A.L.K.E.R. // FIELD MANUAL", "SLP_TabMenuText",
+                        w * 0.5, h * 0.5 - 16, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("ВЫБЕРИТЕ РАЗДЕЛ СПРАВКИ", "ixSmallFont",
+                        w * 0.5, h * 0.5 + 16, C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                end
+            end
+        end
+    end
+
+    local originalSelect = help.OnCategorySelected
+    if originalSelect then
+        function help:OnCategorySelected(name)
+            originalSelect(self, name)
+            local panel = self.categorySubpanels and self.categorySubpanels[name]
+            if IsValid(panel) then TintTabAccentLabels(panel) end
+        end
+    end
+end
+
 local function ApplyTabTheme()
     PatchHelixSkin()
+    PatchHelpMenu()
     PatchMenuButton()
     PatchSelectionButton()
     PatchMenuShell()
