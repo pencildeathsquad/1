@@ -36,6 +36,36 @@ local function DrawTexture(mat, x, y, w, h, tint)
     end
 end
 
+
+-- Menu soundtrack: starts with the character menu and stops when the menu is removed.
+local SLP_MenuMusicChannel
+local function SLP_StopMenuMusic()
+    if IsValid(SLP_MenuMusicChannel) then
+        SLP_MenuMusicChannel:Stop()
+    end
+    SLP_MenuMusicChannel = nil
+end
+
+local function SLP_StartMenuMusic(menu)
+    SLP_StopMenuMusic()
+    sound.PlayFile("sound/PDA/menu.mp3", "noplay", function(channel, errorID, errorName)
+        if not IsValid(channel) then
+            ErrorNoHalt("[SLP] Не удалось загрузить музыку главного меню: " .. tostring(errorName or errorID or "unknown") .. "\\n")
+            return
+        end
+
+        if not IsValid(menu) or menu:IsClosing() then
+            channel:Stop()
+            return
+        end
+
+        SLP_MenuMusicChannel = channel
+        channel:SetVolume(0.35)
+        channel:EnableLooping(true)
+        channel:Play()
+    end)
+end
+
 local function DrawPlate(w, h, title)
     surface.SetDrawColor(C.deep); surface.DrawRect(0, 0, w, h)
     DrawTexture(MAT_METAL, 0, 0, w, h, Color(185, 195, 170, 24))
@@ -85,6 +115,8 @@ local function BuildEntryScreen(menu)
     screen:SetMouseInputEnabled(true)
     screen:SetKeyboardInputEnabled(true)
     menu.slpEntryScreen = screen
+    SLP_StartMenuMusic(menu)
+    menu:CallOnRemove("SLP_StopMenuMusic", SLP_StopMenuMusic)
 
     -- The stock panel remains alive as the Helix transition/controller, but its stock presentation is not shown.
     main:SetVisible(false)

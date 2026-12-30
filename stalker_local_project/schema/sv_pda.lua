@@ -23,10 +23,15 @@ local SLP_RESOURCE_FILES = {
     "gamemodes/stalker_local_project/sound/PDA/pda_btn_press.ogg",
     "gamemodes/stalker_local_project/sound/PDA/pda_quest.mp3",
     "gamemodes/stalker_local_project/sound/PDA/pda_message.mp3",
-    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_phon.png",
-    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_phon.vmt",
-    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_title.png",
-    "gamemodes/stalker_local_project/materials/stalker_local_project/menu_title.vmt"
+
+
+
+
+    "gamemodes/stalker_local_project/content/materials/stalker_local_project/menu_phon.png",
+    "gamemodes/stalker_local_project/content/materials/stalker_local_project/menu_phon.vmt",
+    "gamemodes/stalker_local_project/content/materials/stalker_local_project/menu_title.png",
+    "gamemodes/stalker_local_project/content/materials/stalker_local_project/menu_title.vmt",
+    "gamemodes/stalker_local_project/content/sound/PDA/menu.mp3"
 }
 for _, path in ipairs(SLP_RESOURCE_FILES) do resource.AddFile(path) end
 
