@@ -3,7 +3,7 @@
 if (!SERVER) then return end
 
 local SOUND_COUNT = 5
-local COOLDOWN = 3
+local COOLDOWN = 2
 local NETWORK_RADIUS = 1100
 local cooldowns = setmetatable({}, {__mode = "k"})
 
@@ -12,6 +12,30 @@ util.AddNetworkString("SLP_PlayerHurtSound")
 for i = 1, SOUND_COUNT do
     resource.AddFile(string.format("sound/hurt/monolith/%03d.mp3", i))
 end
+
+-- Suppress the stock HL2 player pain grunts. The custom faction reactions
+-- are played through sound.PlayFile and do not pass through this hook.
+local function IsDefaultPlayerPainSound(data)
+    if (!istable(data) or !IsValid(data.Entity) or !data.Entity:IsPlayer()) then
+        return false
+    end
+
+    local soundName = string.lower(tostring(data.OriginalSoundName or data.SoundName or ""))
+    return string.find(soundName, "pain", 1, true) != nil
+        or string.find(soundName, "drown", 1, true) != nil
+        or string.find(soundName, "burn", 1, true) != nil
+end
+
+hook.Add("EntityEmitSound", "SLP_SuppressStockPlayerPainSounds", function(data)
+    if (IsDefaultPlayerPainSound(data)) then
+        return false
+    end
+end)
+
+-- The base gamemode has a separate default reaction for explosion damage.
+hook.Add("OnDamagedByExplosion", "SLP_SuppressStockExplosionPain", function(client, damageInfo)
+    return true
+end)
 
 local function GetCanonicalFactionID(client)
     if (!IsValid(client)) then return nil end
