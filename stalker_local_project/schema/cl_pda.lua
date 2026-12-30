@@ -3,10 +3,10 @@
 if not CLIENT then return end
 
 local C = {
-    bg=Color(5,8,7,252), panel=Color(13,19,15,250), panel2=Color(22,31,24,250),
-    panel3=Color(30,41,31,250), line=Color(91,112,73,225), text=Color(220,224,207),
-    muted=Color(145,158,127), accent=Color(166,190,105), green=Color(119,190,87),
-    warn=Color(190,151,83), red=Color(174,89,71), blue=Color(116,157,166)
+    bg=Color(9,10,10,252), panel=Color(15,15,15,250), panel2=Color(24,24,24,250),
+    panel3=Color(35,35,34,250), line=Color(76,76,73,225), text=Color(190,188,181),
+    muted=Color(126,124,118), accent=Color(194,192,184), green=Color(132,151,102),
+    warn=Color(177,145,94), red=Color(165,83,70), blue=Color(112,143,153)
 }
 local MAT_CASE=Material("stalker_local_project/pda_case_overlay","smooth")
 local MAT_METAL=Material("stalker_local_project/pda_brushed_olive_metal","smooth")
@@ -61,7 +61,7 @@ end
 local function SLP_StyleEntry(entry)
     if not IsValid(entry) then return end
     entry:SetFont("SLP_PDA_BODY"); entry:SetTextColor(C.text); entry:SetCursorColor(C.accent)
-    entry:SetHighlightColor(Color(92,116,67,180))
+    entry:SetHighlightColor(Color(118,118,112,180))
     entry.Paint=function(self,w,h)
         surface.SetDrawColor(self:HasFocus() and Color(31,43,29,255) or Color(10,15,12,255)); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(self:HasFocus() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1)
@@ -225,7 +225,7 @@ end
 local function DrawRow(parent,x,y,w,key,value,col)
     local row=parent:Add("DPanel"); row:SetPos(x,y); row:SetSize(w,32)
     row.Paint=function(_,rw,rh)
-        surface.SetDrawColor(50,63,48,100); surface.DrawRect(0,rh-1,rw,1)
+        surface.SetDrawColor(55,55,52,100); surface.DrawRect(0,rh-1,rw,1)
         draw.SimpleText(key,"SLP_PDA_SMALL",8,15,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         draw.SimpleText(tostring(value or "НЕТ ДАННЫХ"),"SLP_PDA_BODY",rw-8,15,col or C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
     end
@@ -254,12 +254,33 @@ local function OpenPDA()
     frame.Paint=function(_,w,h)
         surface.SetDrawColor(8,11,9,255); surface.DrawRect(screenX,screenY,screenW,screenH)
     end
+    local powerX,powerY=math.floor(fw*0.818),math.floor(fh*0.315)
+    local powerW,powerH=math.floor(fw*0.047),math.floor(fh*0.052)
     frame.PaintOver=function(_,w,h)
         if not MAT_CASE:IsError() then
             surface.SetMaterial(MAT_CASE)
             surface.SetDrawColor(255,255,255,255)
             surface.DrawTexturedRect(0,0,w,h)
         end
+
+        -- GAMMA-style monochrome status strip: local clock and permanently full battery.
+        surface.SetDrawColor(13,13,13,238)
+        surface.DrawRect(screenX+4,screenY+4,screenW-8,25)
+        draw.SimpleText("SLP // FIELD TERMINAL","SLP_PDA_SMALL",screenX+13,screenY+16,Color(145,143,136),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        local batteryX=screenX+screenW-91
+        local batteryY=screenY+9
+        surface.SetDrawColor(157,155,148,220)
+        surface.DrawOutlinedRect(batteryX,batteryY,23,12,1)
+        surface.DrawRect(batteryX+23,batteryY+3,3,6)
+        surface.SetDrawColor(190,188,181,245)
+        surface.DrawRect(batteryX+3,batteryY+3,17,6)
+        draw.SimpleText(os.date("%H:%M"),"SLP_PDA_SMALL",screenX+screenW-15,screenY+16,C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+
+        -- One physical hardware key on the shell; its arrow is the visible power/close control.
+        draw.RoundedBox(4,powerX,powerY,powerW,powerH,frame.SLPPowerHovered and Color(65,65,61,255) or Color(29,29,28,255))
+        surface.SetDrawColor(111,111,105,235)
+        surface.DrawOutlinedRect(powerX,powerY,powerW,powerH,1)
+        draw.SimpleText("➜","SLP_PDA_BIG",powerX+powerW/2,powerY+powerH/2,Color(226,224,216),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
     end
     local function ClosePDA()
         if not IsValid(frame) or frame.slpClosing then return end
@@ -270,20 +291,18 @@ local function OpenPDA()
     frame.OnRemove=function() if ix.gui.slpPDA==frame then ix.gui.slpPDA=nil end end
 
     local close=frame:Add("DButton")
-    close:SetText("↕↔"); close:SetFont("SLP_PDA_TAB"); close:SetTextColor(C.text)
-    close:SetTooltip("Закрыть ПДА")
-    close:SetSize(36,30); close:SetPos(screenX+screenW-46,screenY+7)
+    close:SetText("")
+    close:SetTooltip("Кнопка на корпусе: выключить ПДА")
+    close:SetSize(powerW,powerH); close:SetPos(powerX,powerY)
     close.Paint=function(self,w,h)
-        surface.SetDrawColor(self:IsHovered() and Color(80,65,38) or C.panel2); surface.DrawRect(0,0,w,h)
-        surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1)
-        surface.SetDrawColor(C.muted); surface.DrawOutlinedRect(3,3,w-6,h-6,1)
+        frame.SLPPowerHovered=self:IsHovered()
     end
     close.DoClick=SLP_Click(ClosePDA)
 
     local nav=frame:Add("DPanel")
-    local navX,navY=screenX+12,screenY+12
+    local navX,navY=screenX+12,screenY+34
     local navW=math.floor(screenW*0.235)
-    nav:SetPos(navX,navY); nav:SetSize(navW,screenH-24)
+    nav:SetPos(navX,navY); nav:SetSize(navW,screenH-46)
     nav.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
@@ -292,7 +311,7 @@ local function OpenPDA()
     end
     local page=frame:Add("DPanel")
     local pageX=navX+navW+10
-    page:SetPos(pageX,navY); page:SetSize((screenX+screenW-12)-pageX,screenH-24)
+    page:SetPos(pageX,navY); page:SetSize((screenX+screenW-12)-pageX,screenH-46)
     page.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
@@ -328,8 +347,8 @@ local function OpenPDA()
             end
             local radar=page:Add("DPanel"); radar:SetPos(rx,ry); radar:SetSize(rw,rh)
             radar.Paint=function(_,radarW,radarH)
-                surface.SetDrawColor(7,12,9,overview:IsError() and 255 or 165); surface.DrawRect(0,0,radarW,radarH)
-                surface.SetDrawColor(58,76,53,100)
+                surface.SetDrawColor(9,9,9,overview:IsError() and 255 or 165); surface.DrawRect(0,0,radarW,radarH)
+                surface.SetDrawColor(72,72,68,100)
                 for gx=0,10 do local xx=gx*radarW/10; surface.DrawLine(xx,0,xx,radarH) end
                 for gy=0,8 do local yy=gy*radarH/8; surface.DrawLine(0,yy,radarW,yy) end
                 local range=1800
@@ -552,7 +571,7 @@ local function OpenPDA()
             local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
             local feedBar=feed:GetVBar()
             feedBar:SetWide(10)
-            feedBar.Paint=function(_,bw,bh) surface.SetDrawColor(5,9,7,210); surface.DrawRect(0,0,bw,bh) end
+            feedBar.Paint=function(_,bw,bh) surface.SetDrawColor(8,8,8,210); surface.DrawRect(0,0,bw,bh) end
             feedBar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawRect(1,1,bw-2,bh-2) end
             feedBar.btnUp.Paint=function() end
             feedBar.btnDown.Paint=function() end
@@ -589,7 +608,7 @@ local function OpenPDA()
             DrawCard(page,22,80,w-44,h-102,"ЛИЧНЫЕ СОБЫТИЯ // ПОСЛЕДНИЕ 50 ЗАПИСЕЙ")
             local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
             local bar=feed:GetVBar(); bar:SetWide(10)
-            bar.Paint=function(_,bw,bh) surface.SetDrawColor(5,9,7,210); surface.DrawRect(0,0,bw,bh) end
+            bar.Paint=function(_,bw,bh) surface.SetDrawColor(8,8,8,210); surface.DrawRect(0,0,bw,bh) end
             bar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawRect(1,1,bw-2,bh-2) end
             bar.btnUp.Paint=function() end; bar.btnDown.Paint=function() end
             local entries=PDAData.personalArchive or {}
@@ -626,13 +645,13 @@ local function OpenPDA()
     local navScroll=nav:Add("DScrollPanel")
     navScroll:SetPos(6,34); navScroll:SetSize(nav:GetWide()-12,nav:GetTall()-64)
     local navBar=navScroll:GetVBar(); navBar:SetWide(5)
-    navBar.Paint=function(_,bw,bh) surface.SetDrawColor(5,9,7,150); surface.DrawRect(0,0,bw,bh) end
+    navBar.Paint=function(_,bw,bh) surface.SetDrawColor(8,8,8,150); surface.DrawRect(0,0,bw,bh) end
     navBar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(C.line); surface.DrawRect(1,1,bw-2,bh-2) end
     for i,t in ipairs(TABS) do
         local btn=navScroll:Add("DButton"); btn:SetText(""); btn:Dock(TOP); btn:DockMargin(2,2,7,4); btn:SetTall(37)
         btn.Paint=function(self,w,h)
             local on=active==t[2]
-            surface.SetDrawColor(on and Color(48,64,42) or (self:IsHovered() and Color(35,47,35) or C.panel2)); surface.DrawRect(0,0,w,h)
+            surface.SetDrawColor(on and Color(48,48,46) or (self:IsHovered() and Color(34,34,32) or C.panel2)); surface.DrawRect(0,0,w,h)
             surface.SetDrawColor(on and C.accent or C.line); surface.DrawRect(0,0,3,h)
             draw.SimpleText(string.format("%02d",i),"SLP_PDA_SMALL",10,h/2,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
             draw.SimpleText(t[1],"SLP_PDA_TAB",36,h/2,on and C.accent or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
