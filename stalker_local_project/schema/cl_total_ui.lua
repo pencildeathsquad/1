@@ -623,6 +623,31 @@ local function StyleCreationScreen(menu)
             end
         end
 
+        -- Re-align the BACK and CONTINUE actions on the appearance step too.
+        local function AlignFooter(root)
+            if not IsValid(root) then return end
+            for _, child in ipairs(root:GetChildren()) do
+                if not IsValid(child) then continue end
+                if child.GetText and child.DoClick then
+                    local label = string.lower(tostring(child:GetText() or ""))
+                    local parent = child:GetParent()
+                    if IsValid(parent) then
+                        local pw, ph = parent:GetSize()
+                        if string.find(label, "вернуться", 1, true) or string.find(label, "назад", 1, true) or string.find(label, "back", 1, true) then
+                            child:Dock(NODOCK)
+                            child:SetPos(34, ph - 62)
+                            child:SetSize(220, 48)
+                        elseif string.find(label, "продолжить", 1, true) or string.find(label, "continue", 1, true) then
+                            child:Dock(NODOCK)
+                            child:SetPos(pw - 254, ph - 62)
+                            child:SetSize(220, 48)
+                        end
+                    end
+                end
+                AlignFooter(child)
+            end
+        end
+        AlignFooter(panel)
         UpdateFactionInfo()
         SLP_StyleTree(panel)
     end
