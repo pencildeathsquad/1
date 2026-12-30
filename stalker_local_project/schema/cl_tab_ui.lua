@@ -15,7 +15,7 @@ local C = {
 }
 
 -- The title material used by the main menu; no map name or extra caption.
-local MAT_TAB_LOGO = Material("stalker_local_project/menu_title")
+local MAT_TAB_LOGO = Material("stalker_local_project/menu_title.png", "smooth")
 
 surface.CreateFont("SLP_TabMenuText", {
     font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
@@ -118,6 +118,19 @@ local function PatchMenuShell()
 
     local originalPaint = menu.Paint
     local originalInit = menu.Init
+    local originalSetupTab = menu.SetupTab
+
+    -- Helix assigns ix.config.color (blue by default) during SetupTab.
+    -- Replace that source color after button creation; preserve native layout.
+    if originalSetupTab then
+        function menu:SetupTab(name, info, sectionParent)
+            local isDefault, button, subpanel = originalSetupTab(self, name, info, sectionParent)
+            if IsValid(button) and button.SetBackgroundColor then
+                button:SetBackgroundColor(C.panel)
+            end
+            return isDefault, button, subpanel
+        end
+    end
 
     function menu:Init()
         originalInit(self)
