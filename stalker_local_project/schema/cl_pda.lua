@@ -18,11 +18,12 @@ surface.CreateFont("SLP_PDA_BIG",{font="Roboto Condensed",size=31,weight=900,ext
 
 local TABS={
     {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СТАТИСТИКА","stats"},{"ОТНОШЕНИЯ","relations"},
-    {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"}
+    {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"},
+    {"АРХИВ СООБЩЕНИЙ","personal_archive"}
 }
-local chatLog, voiceActive = {}, {}
+local voiceActive = {}
 local notices = {}
-local PDAData = {posts={},guide={},notes={},canModerate=false}
+local PDAData = {posts={},guide={},notes={},personalArchive={},canModerate=false}
 local function SLP_Click(fn)
     return function(...)
         surface.PlaySound("buttons/button14.wav")
@@ -176,13 +177,6 @@ local function SLP_Notice(kind,author,title,body,model,faction)
     end
 end
 local function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
-local function AddLog(kind, author, message)
-    chatLog[#chatLog+1]={kind=kind,author=tostring(author or "СИСТЕМА"),message=tostring(message or ""),time=os.date("%H:%M:%S")}
-    while #chatLog>45 do table.remove(chatLog,1) end
-end
-hook.Add("OnPlayerChat","SLP_PDA_LogPlayerChat",function(ply,msg,teamChat,dead)
-    AddLog(teamChat and "ГРУППА" or (dead and "МЁРТВЫЕ" or "ОБЩИЙ"),IsValid(ply) and ply:Nick() or "СТАЛКЕР",msg)
-end)
 hook.Add("PlayerStartVoice","SLP_PDA_VoiceStart",function(ply) voiceActive[ply]=true end)
 hook.Add("PlayerEndVoice","SLP_PDA_VoiceEnd",function(ply) voiceActive[ply]=nil end)
 
@@ -439,13 +433,15 @@ local function OpenPDA()
                 end
                 if selected~="ЗАМЕТКИ" then for _,entry in ipairs(PDAData.guide or {}) do if entry.category==selected then items[#items+1]=entry end end end
                 for _,entry in ipairs(items) do
-                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(58); card:SetText("")
+                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(78); card:SetText("")
                     card.Paint=function(self,cw,ch)
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
-                        local titleLimit=math.max(10,math.floor((cw-(PDAData.canModerate and 64 or 28))/8))
-                        draw.SimpleText(string.sub(entry.title or "",1,titleLimit),"SLP_PDA_TAB",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        if selected~="ГРУППИРОВКИ" then draw.SimpleText(string.sub(entry.body or "",1,math.max(10,math.floor((cw-28)/7))),"SLP_PDA_SMALL",12,40,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
+                        draw.SimpleText(entry.title or "БЕЗ НАЗВАНИЯ","SLP_PDA_TAB",12,17,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                        if selected~="ГРУППИРОВКИ" then
+                            local wrapped=string.Wrap("SLP_PDA_SMALL",entry.body or "",cw-28)
+                            draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_SMALL",12,34,C.muted,TEXT_ALIGN_LEFT)
+                        end
                     end
                     card.DoClick=SLP_Click(function()
                         if selected=="ЗАМЕТКИ" then
@@ -477,10 +473,13 @@ local function OpenPDA()
                 if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
             end
             local add
-            local tabX=22
+            local tabScroller=page:Add("DHorizontalScroller")
+            tabScroller:SetPos(22,80); tabScroller:SetSize(w-44,38)
+            tabScroller:SetOverlap(-4)
             for _,category in ipairs(categories) do
-                local btn=page:Add("DButton"); btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
-                btn:SetPos(tabX,82); btn:SetSize(92,34); tabX=tabX+96
+                local btn=tabScroller:AddPanel(vgui.Create("DButton"))
+                btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
+                btn:SetSize(math.max(112, surface.GetTextSize and 112 or 112),34)
                 btn.Paint=function(self,cw,ch)
                     surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
                     surface.SetDrawColor(selected==category and C.accent or C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
@@ -556,12 +555,37 @@ local function OpenPDA()
                 end
             end
             if count==0 then MakeLabel(feed,12,8,feed:GetWide()-24,36,isBoard and "Пока нет объявлений. Стань первым, кто оставит заметку на доске." or "Сеть молчит. Оставь сообщение для других сталкеров.","SLP_PDA_BODY",C.muted) end
+        elseif id=="personal_archive" then
+            DrawCard(page,22,80,w-44,h-102,"ЛИЧНЫЕ СОБЫТИЯ // ПОСЛЕДНИЕ 50 ЗАПИСЕЙ")
+            local feed=page:Add("DScrollPanel"); feed:SetPos(34,124); feed:SetSize(w-68,h-154)
+            local bar=feed:GetVBar(); bar:SetWide(10)
+            bar.Paint=function(_,bw,bh) surface.SetDrawColor(5,9,7,210); surface.DrawRect(0,0,bw,bh) end
+            bar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawRect(1,1,bw-2,bh-2) end
+            bar.btnUp.Paint=function() end; bar.btnDown.Paint=function() end
+            local entries=PDAData.personalArchive or {}
+            for i=#entries,1,-1 do
+                local entry=entries[i]
+                local card=feed:Add("DButton"); card:SetText(""); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(76)
+                card.DoClick=SLP_Click(function()
+                    SLP_ReadEntry((entry.kind or "СОБЫТИЕ").." // "..(entry.author or "СИСТЕМА"),entry.body or "")
+                end)
+                card.Paint=function(self,cw,ch)
+                    surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
+                    surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+                    draw.SimpleText(string.upper(entry.kind or "СОБЫТИЕ"),"SLP_PDA_SMALL",12,14,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(entry.author or "СИСТЕМА","SLP_PDA_TAB",cw-12,14,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                    local wrapped=string.Wrap("SLP_PDA_BODY",entry.body or "",cw-24)
+                    draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_BODY",12,29,C.text,TEXT_ALIGN_LEFT)
+                    draw.SimpleText(entry.time or "", "SLP_PDA_SMALL",cw-12,ch-10,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                end
+            end
+            if #entries==0 then MakeLabel(feed,12,8,feed:GetWide()-24,40,"Личный архив пока пуст. Здесь появятся услышанные рядом RP-реплики и события, адресованные вашему персонажу.","SLP_PDA_BODY",C.muted) end
         elseif id=="radio" then
             DrawCard(page,22,82,w-44,190,"МОНИТОР РАДИОЭФИРА")
             local activeCount=0
             for ply,isTalking in pairs(voiceActive) do if isTalking and IsValid(ply) then activeCount=activeCount+1 end end
-            MakeLabel(page,42,128,w-84,35,activeCount>0 and ("ОБНАРУЖЕНА АКТИВНОСТЬ: "..activeCount.." ПЕРЕДАЧ(И)") or "АКТИВНЫХ ГОЛОСОВЫХ ПЕРЕДАЧ НЕ ОБНАРУЖЕНО","SLP_PDA_BIG",activeCount>0 and C.green or C.muted)
-            MakeLabel(page,42,178,w-84,56,"Монитор отображает только активность встроенного голосового чата Garry's Mod. Отдельная система радиоканалов пока не подключена.","SLP_PDA_BODY",C.text)
+            MakeLabel(page,42,128,w-84,42,activeCount>0 and ("ОБНАРУЖЕНА АКТИВНОСТЬ: "..activeCount.." ПЕРЕДАЧ(И)") or "АКТИВНЫХ ГОЛОСОВЫХ ПЕРЕДАЧ НЕ ОБНАРУЖЕНО","SLP_PDA_TAB",activeCount>0 and C.green or C.muted)
+            MakeLabel(page,42,174,w-84,72,"Монитор отображает активность встроенного голосового чата Garry's Mod. Отдельная система радиоканалов пока не подключена.","SLP_PDA_BODY",C.text)
         elseif id=="board" then
             DrawCard(page,22,82,w-44,190,"ДОСКА ОПЕРАТИВНЫХ ОБЪЯВЛЕНИЙ")
             MakeLabel(page,42,130,w-84,38,"СЛУЖБА ОБЪЯВЛЕНИЙ НЕ ПОДКЛЮЧЕНА","SLP_PDA_BIG",C.warn)
@@ -569,8 +593,13 @@ local function OpenPDA()
         end
     end
 
+    local navScroll=nav:Add("DScrollPanel")
+    navScroll:SetPos(6,34); navScroll:SetSize(nav:GetWide()-12,nav:GetTall()-64)
+    local navBar=navScroll:GetVBar(); navBar:SetWide(5)
+    navBar.Paint=function(_,bw,bh) surface.SetDrawColor(5,9,7,150); surface.DrawRect(0,0,bw,bh) end
+    navBar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(C.line); surface.DrawRect(1,1,bw-2,bh-2) end
     for i,t in ipairs(TABS) do
-        local btn=nav:Add("DButton"); btn:SetText(""); btn:SetPos(8,38+(i-1)*43); btn:SetSize(nav:GetWide()-16,37)
+        local btn=navScroll:Add("DButton"); btn:SetText(""); btn:Dock(TOP); btn:DockMargin(2,2,7,4); btn:SetTall(37)
         btn.Paint=function(self,w,h)
             local on=active==t[2]
             surface.SetDrawColor(on and Color(48,64,42) or (self:IsHovered() and Color(35,47,35) or C.panel2)); surface.DrawRect(0,0,w,h)
@@ -588,8 +617,18 @@ end
 SLP_OpenPDA=OpenPDA
 net.Receive("SLP_PDA_Open",function() OpenPDA() end)
 net.Receive("SLP_PDA_Data",function()
-    PDAData=net.ReadTable() or {posts={},guide={},notes={},canModerate=false}
+    PDAData=net.ReadTable() or {posts={},guide={},notes={},personalArchive={},canModerate=false}
     if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then ix.gui.slpPDA.SLPRefresh() end
+end)
+net.Receive("SLP_PDA_PersonalArchive",function()
+    local entry=net.ReadTable() or {}
+    PDAData.personalArchive=PDAData.personalArchive or {}
+    PDAData.personalArchive[#PDAData.personalArchive+1]=entry
+    while #PDAData.personalArchive>50 do table.remove(PDAData.personalArchive,1) end
+    if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then
+        -- Refresh only when the personal archive is currently open.
+        ix.gui.slpPDA.SLPRefresh()
+    end
 end)
 net.Receive("SLP_PDA_Notify",function()
     local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString()
