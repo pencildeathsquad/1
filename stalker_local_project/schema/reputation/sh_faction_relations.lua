@@ -62,9 +62,9 @@ end
 -- All other ordinary faction pairs remain NEUTRAL as a conservative baseline.
 -- This avoids inventing permanent alliances from temporary story situations.
 function REP.GetFactionRelation(firstID, secondID)
-    if (!REP.IsFactionID(firstID) or !REP.IsFactionID(secondID)) then
-        return nil
-    end
+    firstID = REP.NormalizeFactionID(firstID)
+    secondID = REP.NormalizeFactionID(secondID)
+    if (!firstID or !secondID) then return nil end
 
     local row = REP.FACTION_RELATIONS[firstID]
     return (row and row[secondID]) or REP.RELATION.NEUTRAL
@@ -78,9 +78,9 @@ function REP.AreFactionsHostile(firstID, secondID)
 end
 
 function REP.CanPersonalReputationOverride(firstID, secondID)
-    if (!REP.IsFactionID(firstID) or !REP.IsFactionID(secondID)) then
-        return false
-    end
+    firstID = REP.NormalizeFactionID(firstID)
+    secondID = REP.NormalizeFactionID(secondID)
+    if (!firstID or !secondID) then return false end
 
     -- Absolute factions never become friendly through personal reputation.
     if (REP.ABSOLUTE_FACTIONS[firstID] or REP.ABSOLUTE_FACTIONS[secondID]) then
