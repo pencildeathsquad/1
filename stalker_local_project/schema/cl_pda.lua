@@ -17,14 +17,16 @@ surface.CreateFont("SLP_PDA_SMALL",{font="Roboto Mono",size=11,weight=600,extend
 surface.CreateFont("SLP_PDA_BIG",{font="Roboto Condensed",size=31,weight=900,extended=true})
 
 local TABS={
-    {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СТАТИСТИКА","stats"},{"ОТНОШЕНИЯ","relations"},
-    {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"},
+    {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СООБЩЕНИЯ","messages"},{"СТАТИСТИКА","stats"},
+    {"ОТНОШЕНИЯ","relations"},{"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},
     {"АРХИВ СООБЩЕНИЙ","personal_archive"}
 }
 local SLP_PDA_SOUND_FILES = {
-    message = "sound/slp/pda_message.mp3",
-    event = "sound/slp/pda_event.mp3",
-    button = "sound/slp/pda_button.mp3"
+    draw = "gamemodes/stalker_local_project/sound/PDA/pda_draw.ogg",
+    holster = "gamemodes/stalker_local_project/sound/PDA/pda_holster.ogg",
+    button = "gamemodes/stalker_local_project/sound/PDA/pda_btn_press.ogg",
+    quest = "gamemodes/stalker_local_project/sound/PDA/pda_quest.mp3",
+    message = "gamemodes/stalker_local_project/sound/PDA/pda_message.mp3"
 }
 local activePDASounds = {}
 local function SLP_PlayPDASound(kind)
@@ -34,7 +36,7 @@ local function SLP_PlayPDASound(kind)
     if IsValid(previous) then previous:Stop() end
     sound.PlayFile(path, "noplay", function(channel, errorCode, errorText)
         if not IsValid(channel) then
-            if kind == "button" then surface.PlaySound("buttons/button14.wav") end
+            ErrorNoHalt("[SLP PDA] Не удалось воспроизвести " .. tostring(path) .. ": " .. tostring(errorText or errorCode) .. "\\n")
             return
         end
         activePDASounds[kind] = channel
@@ -212,7 +214,8 @@ end
 
 local function OpenPDA()
     if IsValid(ix.gui.slpPDA) then
-        ix.gui.slpPDA:Close()
+        local current = ix.gui.slpPDA
+        if current.SLPClose then current:SLPClose() else current:Close() end
         return
     end
     local frame=vgui.Create("DFrame")
@@ -221,7 +224,7 @@ local function OpenPDA()
     local deviceScale=math.min((ScrW()-32)/1672,(ScrH()-32)/941,0.86)
     local fw,fh=math.floor(1672*deviceScale),math.floor(941*deviceScale)
     frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
-    frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); SLP_PlayPDASound("button")
+    frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); SLP_PlayPDASound("draw")
     local screenX,screenY=math.floor(fw*0.205),math.floor(fh*0.171)
     local screenW,screenH=math.floor(fw*0.565),math.floor(fh*0.655)
     frame.Paint=function(_,w,h)
@@ -254,9 +257,12 @@ local function OpenPDA()
     end
     local function ClosePDA()
         if not IsValid(frame) or frame.slpClosing then return end
-        frame.slpClosing=true; frame:SetKeyboardInputEnabled(false); frame:SetMouseInputEnabled(false)
+        frame.slpClosing=true
+        SLP_PlayPDASound("holster")
+        frame:SetKeyboardInputEnabled(false); frame:SetMouseInputEnabled(false)
         frame:AlphaTo(0,.14,0,function() if IsValid(frame) then frame:Remove() end end)
     end
+    frame.SLPClose=ClosePDA
     frame.OnKeyCodePressed=function(_,key) if key==KEY_ESCAPE then ClosePDA() end end
     frame.OnRemove=function() if ix.gui.slpPDA==frame then ix.gui.slpPDA=nil end end
 
@@ -265,7 +271,7 @@ local function OpenPDA()
     close:SetTooltip("Выключить ПДА")
     close:SetSize(powerW,powerH); close:SetPos(powerX,powerY)
     close.Paint=function() end -- invisible clickable area over the physical case button
-    close.DoClick=SLP_Click(ClosePDA)
+    close.DoClick=ClosePDA
 
     -- GAMMA-style top navigation: horizontal tabs with native horizontal scrolling.
     local navX,navY=screenX+12,screenY+34
@@ -598,12 +604,6 @@ local function OpenPDA()
                 end
             end
             if #entries==0 then MakeLabel(feed,12,8,feed:GetWide()-24,40,"Личный архив пока пуст. Здесь появятся услышанные рядом RP-реплики и события, адресованные вашему персонажу.","SLP_PDA_BODY",C.muted) end
-        elseif id=="radio" then
-            DrawCard(page,22,82,w-44,190,"МОНИТОР РАДИОЭФИРА")
-            local activeCount=0
-            for ply,isTalking in pairs(voiceActive) do if isTalking and IsValid(ply) then activeCount=activeCount+1 end end
-            MakeLabel(page,42,128,w-84,42,activeCount>0 and ("ОБНАРУЖЕНА АКТИВНОСТЬ: "..activeCount.." ПЕРЕДАЧ(И)") or "АКТИВНЫХ ГОЛОСОВЫХ ПЕРЕДАЧ НЕ ОБНАРУЖЕНО","SLP_PDA_TAB",activeCount>0 and C.green or C.muted)
-            MakeLabel(page,42,174,w-84,72,"Монитор отображает активность встроенного голосового чата Garry's Mod. Отдельная система радиоканалов пока не подключена.","SLP_PDA_BODY",C.text)
         elseif id=="board" then
             DrawCard(page,22,82,w-44,190,"ДОСКА ОПЕРАТИВНЫХ ОБЪЯВЛЕНИЙ")
             MakeLabel(page,42,130,w-84,38,"СЛУЖБА ОБЪЯВЛЕНИЙ НЕ ПОДКЛЮЧЕНА","SLP_PDA_BIG",C.warn)
@@ -641,7 +641,7 @@ net.Receive("SLP_PDA_Event",function()
     local kind=net.ReadString()
     local title=net.ReadString()
     local body=net.ReadString()
-    SLP_PlayPDASound("event")
+    SLP_PlayPDASound("quest")
     chat.AddText(Color(194,192,184),"[СОБЫТИЕ] ",Color(220,220,210),title," — ",body)
 end)
 net.Receive("SLP_PDA_Data",function()
@@ -661,10 +661,11 @@ net.Receive("SLP_PDA_Notify",function()
     local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString()
     local body=net.ReadString(); local model=net.ReadString(); local faction=net.ReadString()
     SLP_PlayPDASound("message")
+    local networkColor = Color(190, 112, 43)
     if kind=="ОБЪЯВЛЕНИЕ" then
-        chat.AddText(Color(166,190,105),"[ОБЪЯВЛЕНИЕ] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(166,190,105),title or "",Color(220,224,207)," — ",body or "")
+        chat.AddText(networkColor,"[Единая сталкерская сеть] ",Color(166,190,105),"[Объявление] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(166,190,105),title or "",Color(220,224,207)," — ",body or "")
     else
-        chat.AddText(Color(166,190,105),"[СООБЩЕНИЕ] ",Color(220,224,207),author,Color(145,158,127)," // ",body or "")
+        chat.AddText(networkColor,"[Единая сталкерская сеть] ",Color(166,190,105),"[Сообщение] ",Color(220,224,207),author,Color(145,158,127)," // ",body or "")
     end
 end)
 concommand.Add("slp_pda",OpenPDA)
