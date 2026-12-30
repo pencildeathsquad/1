@@ -75,7 +75,10 @@ local function SLP_StopHelixMenuMusic(menu)
         menu.channel:Stop()
     end
     menu.channel = nil
-    menu.PlayMusic = function() end
+    if not menu.SLP_HelixMusicDisabled then
+        menu.SLP_HelixMusicDisabled = true
+        menu.PlayMusic = function() end
+    end
 end
 
 local function CreateAction(parent, title, callback, disabled)
@@ -96,6 +99,7 @@ local function CreateAction(parent, title, callback, disabled)
 
         -- A restrained text-only hover cue; no button plate, border or frame.
         if hovered then
+            surface.SetFont("SLP_R1_ACTION")
             local tw = math.min(w - 40, surface.GetTextSize(title))
             surface.SetDrawColor(255, 255, 255, 105)
             surface.DrawRect((w - tw) * 0.5, h - 5, tw, 1)
