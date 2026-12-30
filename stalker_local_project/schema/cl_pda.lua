@@ -254,7 +254,8 @@ local function OpenPDA()
     frame.Paint=function(_,w,h)
         surface.SetDrawColor(8,11,9,255); surface.DrawRect(screenX,screenY,screenW,screenH)
     end
-    local powerX,powerY=math.floor(fw*0.818),math.floor(fh*0.315)
+    -- Invisible hitbox aligned with the lower physical side key on the PDA shell.
+    local powerX,powerY=math.floor(fw*0.818),math.floor(fh*0.365)
     local powerW,powerH=math.floor(fw*0.047),math.floor(fh*0.052)
     frame.PaintOver=function(_,w,h)
         if not MAT_CASE:IsError() then
@@ -276,11 +277,7 @@ local function OpenPDA()
         surface.DrawRect(batteryX+3,batteryY+3,17,6)
         draw.SimpleText(os.date("%H:%M"),"SLP_PDA_SMALL",screenX+screenW-15,screenY+16,C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
 
-        -- One physical hardware key on the shell; its arrow is the visible power/close control.
-        draw.RoundedBox(4,powerX,powerY,powerW,powerH,frame.SLPPowerHovered and Color(65,65,61,255) or Color(29,29,28,255))
-        surface.SetDrawColor(111,111,105,235)
-        surface.DrawOutlinedRect(powerX,powerY,powerW,powerH,1)
-        draw.SimpleText("➜","SLP_PDA_BIG",powerX+powerW/2,powerY+powerH/2,Color(226,224,216),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+        -- The physical shell artwork stays untouched; only an invisible hitbox is clickable.
     end
     local function ClosePDA()
         if not IsValid(frame) or frame.slpClosing then return end
@@ -292,26 +289,25 @@ local function OpenPDA()
 
     local close=frame:Add("DButton")
     close:SetText("")
-    close:SetTooltip("Кнопка на корпусе: выключить ПДА")
+    close:SetTooltip("Выключить ПДА")
     close:SetSize(powerW,powerH); close:SetPos(powerX,powerY)
-    close.Paint=function(self,w,h)
-        frame.SLPPowerHovered=self:IsHovered()
-    end
+    close.Paint=function() end -- invisible clickable area over the physical case button
     close.DoClick=SLP_Click(ClosePDA)
 
-    local nav=frame:Add("DPanel")
+    -- GAMMA-style top navigation: horizontal tabs with native horizontal scrolling.
     local navX,navY=screenX+12,screenY+34
-    local navW=math.floor(screenW*0.235)
-    nav:SetPos(navX,navY); nav:SetSize(navW,screenH-46)
+    local navW,navH=screenW-24,40
+    local nav=frame:Add("DHorizontalScroller")
+    nav:SetPos(navX,navY); nav:SetSize(navW,navH)
+    nav:SetOverlap(-5)
     nav.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
-        draw.SimpleText("МОДУЛИ","SLP_PDA_SMALL",12,16,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-        draw.SimpleText("SLP // FIELD UNIT","SLP_PDA_SMALL",12,h-17,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
     end
     local page=frame:Add("DPanel")
-    local pageX=navX+navW+10
-    page:SetPos(pageX,navY); page:SetSize((screenX+screenW-12)-pageX,screenH-46)
+    local pageY=navY+navH+7
+    local pageH=(screenY+screenH-12)-pageY
+    page:SetPos(screenX+12,pageY); page:SetSize(screenW-24,pageH)
     page.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
@@ -642,19 +638,22 @@ local function OpenPDA()
         end
     end
 
-    local navScroll=nav:Add("DScrollPanel")
-    navScroll:SetPos(6,34); navScroll:SetSize(nav:GetWide()-12,nav:GetTall()-64)
-    local navBar=navScroll:GetVBar(); navBar:SetWide(5)
-    navBar.Paint=function(_,bw,bh) surface.SetDrawColor(8,8,8,150); surface.DrawRect(0,0,bw,bh) end
-    navBar.btnGrip.Paint=function(self,bw,bh) surface.SetDrawColor(C.line); surface.DrawRect(1,1,bw-2,bh-2) end
     for i,t in ipairs(TABS) do
-        local btn=navScroll:Add("DButton"); btn:SetText(""); btn:Dock(TOP); btn:DockMargin(2,2,7,4); btn:SetTall(37)
+        surface.SetFont("SLP_PDA_TAB")
+        local labelW=surface.GetTextSize(t[1])
+        local tabW=math.Clamp(labelW+42,112,190)
+        local btn=vgui.Create("DButton")
+        btn:SetText("")
+        btn:SetSize(tabW,navH-6)
+        nav:AddPanel(btn)
         btn.Paint=function(self,w,h)
             local on=active==t[2]
-            surface.SetDrawColor(on and Color(48,48,46) or (self:IsHovered() and Color(34,34,32) or C.panel2)); surface.DrawRect(0,0,w,h)
-            surface.SetDrawColor(on and C.accent or C.line); surface.DrawRect(0,0,3,h)
-            draw.SimpleText(string.format("%02d",i),"SLP_PDA_SMALL",10,h/2,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-            draw.SimpleText(t[1],"SLP_PDA_TAB",36,h/2,on and C.accent or C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+            surface.SetDrawColor(on and Color(48,48,46) or (self:IsHovered() and Color(34,34,32) or C.panel2))
+            surface.DrawRect(0,0,w,h)
+            surface.SetDrawColor(on and C.accent or C.line)
+            surface.DrawOutlinedRect(0,0,w,h,1)
+            if on then surface.DrawRect(4,h-3,w-8,2) end
+            draw.SimpleText(t[1],"SLP_PDA_TAB",w/2,h/2,on and C.accent or C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
         end
         btn.DoClick=SLP_Click(function() Populate(t[2]) end)
     end
