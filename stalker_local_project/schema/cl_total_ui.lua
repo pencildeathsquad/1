@@ -109,7 +109,7 @@ local function CreateAction(parent, title, callback, disabled)
 end
 
 local MENU_PARTICLES = {}
-for i = 1, 168 do
+for i = 1, 200 do
     MENU_PARTICLES[i] = {
         x = (i * 0.61803398875) % 1,
         y = (i * 0.38196601125) % 1,
@@ -441,7 +441,7 @@ local function SLP_SetLabelTree(root)
             end
         elseif (class == "ixModelPanel" or class == "DModelPanel") and not child.SLPNeutralModel then
             child.SLPNeutralModel = true
-            child:SetFOV(58)
+            child:SetFOV(55)
         end
         SLP_SetLabelTree(child)
     end
@@ -593,12 +593,15 @@ local function StyleCreationScreen(menu)
         if not IsValid(button) then return end
         local parent = button:GetParent()
         if not IsValid(parent) then return end
-        local _, screenY = panel:LocalToScreen(0, targetY)
-        local _, localY = parent:ScreenToLocal(0, screenY)
+        -- Align by the buttons' bottom edge, not their top edge. Helix puts
+        -- "return" and "proceed" under different parents, so convert one shared
+        -- panel-space baseline into each button parent's local coordinates.
         button:Dock(NODOCK)
         button:SetSize(220, 48)
+        local _, screenBaseline = panel:LocalToScreen(0, targetY)
+        local _, localBaseline = parent:ScreenToLocal(0, screenBaseline)
         local x = side == "right" and (parent:GetWide() - 234) or 18
-        button:SetPos(x, localY)
+        button:SetPos(x, localBaseline - button:GetTall())
     end
 
     local function AlignFooter(root, targetY)
@@ -664,7 +667,7 @@ local function StyleCreationScreen(menu)
                     panel.factionModel:Dock(NODOCK)
                     panel.factionModel:SetPos(0, 0)
                     panel.factionModel:SetSize(modelW, contentH - 52)
-                    panel.factionModel:SetFOV(58)
+                    panel.factionModel:SetFOV(55)
                 end
             end
 
