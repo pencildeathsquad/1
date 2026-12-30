@@ -20,11 +20,12 @@ local function IsCharacter(character)
         and isfunction(character.SetData) and isfunction(character.GetFaction)
 end
 
-local function Notify(client, message, success)
+local function Notify(client, message, success, factionID)
     if (!IsValid(client) or !client:IsPlayer()) then return end
     net.Start("SLP_Reputation_EventNotice")
         net.WriteString(message)
         net.WriteBool(success == true)
+        net.WriteString(factionID or "")
     net.Send(client)
 end
 
@@ -122,7 +123,7 @@ function REP.ProcessFactionKill(victim, attacker, inflictor)
             break
         end
     end
-    Notify(client, string.format("Репутация с %s: %d → %d (%+d).", factionName, oldValue, newValue, newValue-oldValue), true)
+    Notify(client, string.format("Репутация с %s: %d → %d (%+d).", factionName, oldValue, newValue, newValue-oldValue), true, victimFactionID)
 
     hook.Run("SLP_ReputationKillProcessed", client, character, victim, victimFactionID, -penalty, relationOrReason)
     return true, -penalty
