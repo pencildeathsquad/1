@@ -238,32 +238,12 @@ local function PatchScoreboard()
     local faction = vgui.GetControlTable("ixScoreboardFaction")
     if faction and not faction.SLP_TabSafePatch then
         faction.SLP_TabSafePatch = true
-        function faction:Paint(w, h)
-            surface.SetDrawColor(C.panel)
-            surface.DrawRect(0, 0, w, h)
-            surface.SetDrawColor(C.line)
-            surface.DrawRect(0, h - 1, w, 1)
-
-            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 210)
-            surface.DrawRect(0, 0, 3, h)
-
-            -- ixCategoryPanel normally paints its title in Paint(); because
-            -- we replace that paint to remove faction-blue accents, draw the
-            -- title ourselves. Keep it inside the header's left inset so it
-            -- cannot collide with the player icon in rows below.
-            local factionName = self:GetText() or ""
-            if factionName ~= "" then
-                draw.SimpleText(
-                    factionName,
-                    "SLP_TabFactionTitle",
-                    14,
-                    h * 0.5,
-                    C.text,
-                    TEXT_ALIGN_LEFT,
-                    TEXT_ALIGN_CENTER
-                )
-            end
-        end
+        -- Do not override ixCategoryPanel:Paint here. Helix uses the return
+        -- values from PaintCategoryPanel to reserve the header area and lay
+        -- out child rows underneath it. Drawing at h * 0.5 places the title
+        -- in the middle of the entire faction group, directly over portraits.
+        -- The scoped PaintCategoryPanel skin patch below already provides
+        -- the dark S.T.A.L.K.E.R. header and faction title with correct layout.
     end
 
     local row = vgui.GetControlTable("ixScoreboardRow")
