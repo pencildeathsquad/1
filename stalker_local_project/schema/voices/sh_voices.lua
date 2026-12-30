@@ -11,7 +11,7 @@ local function Normalize(text)
     text = string.Trim(tostring(text or ""))
     text = string.gsub(text, "%s+", " ")
 
-    if text:utf8lower then
+    if (text.utf8lower) then
         return text:utf8lower()
     end
 
