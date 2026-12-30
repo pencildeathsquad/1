@@ -16,6 +16,11 @@ util.AddNetworkString("SLP_PDA_NoteDelete")
 util.AddNetworkString("SLP_PDA_PersonalArchive")
 util.AddNetworkString("SLP_PDA_Event")
 
+-- Ensure custom PDA MP3 assets are sent to connecting clients.
+resource.AddFile("sound/slp/pda_message.mp3")
+resource.AddFile("sound/slp/pda_event.mp3")
+resource.AddFile("sound/slp/pda_button.mp3")
+
 -- Personal archive is intentionally memory-only: it resets on server restart.
 local PERSONAL_ARCHIVE_LIMIT = 50
 local personalArchive = {}
