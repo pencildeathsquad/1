@@ -19,7 +19,7 @@ function NF.GetPlayerFactionID(client)
     local character = client:GetCharacter()
     if (!character) then return nil end
     local faction = ix.faction.indices[character:GetFaction()]
-    return faction and faction.uniqueID or nil
+    return faction and REP.NormalizeFactionID(faction.uniqueID) or nil
 end
 
 function NF.GetDispositionForPlayer(npcFactionID, client)
