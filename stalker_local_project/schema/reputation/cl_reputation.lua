@@ -74,8 +74,5 @@ net.Receive("SLP_Reputation_EventNotice", function()
     else
         chat.AddText(Color(166, 190, 105), prefix, messageColor, message)
     end
-    if (notification and notification.AddLegacy) then
-        notification.AddLegacy(message, success and NOTIFY_GENERIC or NOTIFY_HINT, 5)
-    end
     surface.PlaySound(success and "buttons/button15.wav" or "buttons/button10.wav")
 end)
