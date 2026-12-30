@@ -73,7 +73,8 @@ function REP.CreateStartingProfile(ownFactionID)
 
     for _, factionID in ipairs(REP.FACTION_IDS) do
         if (factionID == ownFactionID) then
-            profile[factionID] = 600
+            -- Monolith and Sin start at absolute maximum with their own faction.
+            profile[factionID] = REP.ABSOLUTE_FACTIONS[ownFactionID] and 1000 or 600
         elseif (REP.ABSOLUTE_FACTIONS[ownFactionID] or REP.ABSOLUTE_FACTIONS[factionID]) then
             profile[factionID] = -1000
         else
