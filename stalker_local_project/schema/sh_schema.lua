@@ -12,6 +12,11 @@ ix.util.Include("cl_tab_ui.lua")
 ix.util.Include("cl_pda.lua")
 ix.util.Include("sv_schema.lua")
 
+-- Persistent rank progression and private rank-up notifications.
+ix.util.Include("ranks/sh_ranks.lua")
+ix.util.Include("ranks/sv_ranks.lua")
+ix.util.Include("ranks/cl_ranks.lua")
+
 -- Reputation core (stage 09.1).
 ix.util.Include("reputation/sh_reputation.lua")
 ix.util.Include("reputation/sh_faction_relations.lua")
