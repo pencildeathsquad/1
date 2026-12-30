@@ -282,58 +282,223 @@ local function BuildEntryScreen(menu)
     LayoutMenu()
 end
 
+local function SLP_PaintAtmosphere(panel, w, h, title, subtitle)
+    local now = RealTime()
+    local zoom = 1.035
+    local span = 1 / zoom
+    local u1 = (1 - span) * 0.5 + math.sin(now * 0.12) * 0.004
+    local v1 = (1 - span) * 0.5 + math.cos(now * 0.10) * 0.004
+
+    if not MAT_MENU_BACKGROUND:IsError() then
+        surface.SetMaterial(MAT_MENU_BACKGROUND)
+        surface.SetDrawColor(255, 255, 255, 255)
+        surface.DrawTexturedRectUV(0, 0, w, h, u1, v1, u1 + span, v1 + span)
+    else
+        surface.SetDrawColor(8, 12, 12, 255)
+        surface.DrawRect(0, 0, w, h)
+    end
+
+    surface.SetDrawColor(0, 0, 0, 92)
+    surface.DrawRect(0, 0, w, h)
+
+    -- Larger, softer particles and occasional bright motes for a more cinematic atmosphere.
+    for i = 1, #MENU_PARTICLES do
+        local p = MENU_PARTICLES[i]
+        local x = p.x * w + math.sin(now * 0.22 + p.phase) * 22
+        local y = (p.y * h - now * (p.speed * 1.35)) % h
+        local pulse = 0.25 + 0.75 * math.abs(math.sin(now * 0.72 + p.phase))
+        local size = p.size + (i % 5 == 0 and 2 or 0)
+        surface.SetDrawColor(116, 255, 82, 25 + pulse * (i % 5 == 0 and 100 or 62))
+        surface.DrawRect(x, y, size, size)
+        if i % 7 == 0 then
+            surface.SetDrawColor(116, 255, 82, 18 + pulse * 26)
+            surface.DrawOutlinedRect(x - 3, y - 3, size + 6, size + 6, 1)
+        end
+    end
+
+    local sweepY = (now * 20) % (h + 140) - 70
+    surface.SetDrawColor(110, 255, 110, 15)
+    surface.DrawRect(0, sweepY, w, 3)
+    surface.SetDrawColor(110, 255, 110, 5)
+    surface.DrawRect(0, sweepY - 16, w, 18)
+
+    -- Soft vignette strips keep text and character preview readable.
+    surface.SetDrawColor(0, 0, 0, 70)
+    surface.DrawRect(0, 0, w, 82)
+    surface.DrawRect(0, h - 58, w, 58)
+
+    draw.SimpleText(title or "", "SLP_R1_HERO", 44, 42, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    if subtitle and subtitle ~= "" then
+        draw.SimpleText(subtitle, "SLP_R1_META", 48, 76, Color(220, 230, 215, 210), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    end
+end
+
+local function SLP_StyleTree(root)
+    if not IsValid(root) then return end
+
+    for _, child in ipairs(root:GetChildren()) do
+        if not IsValid(child) then continue end
+
+        if child:GetClassName() == "ixMenuButton" or child:GetClassName() == "ixMenuSelectionButton" then
+            child:SetTall(math.max(child:GetTall(), 42))
+            child.Paint = function(self, w, h)
+                local hover = self:IsHovered() and self:IsEnabled()
+                local selected = self.GetSelected and self:GetSelected()
+                local alpha = not self:IsEnabled() and 85 or (hover and 255 or (selected and 255 or 220))
+                local text = self:GetText() or ""
+                draw.SimpleText(text, "SLP_R1_ACTION", 14, h * 0.5 + 1, Color(0, 0, 0, 185), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(text, "SLP_R1_ACTION", 14, h * 0.5, Color(255, 255, 255, alpha), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                if hover or selected then
+                    surface.SetDrawColor(145, 255, 125, selected and 180 or 110)
+                    surface.DrawRect(12, h - 3, math.max(28, w * 0.42), 2)
+                end
+            end
+        elseif child:GetClassName() == "DLabel" then
+            child:SetTextColor(Color(245, 245, 238))
+            child:SetExpensiveShadow(1, Color(0, 0, 0, 235))
+        elseif child:GetClassName() == "ixTextEntry" or child:GetClassName() == "DTextEntry" then
+            child:SetTextColor(Color(250, 250, 245))
+            child:SetCursorColor(Color(150, 255, 125))
+        end
+
+        SLP_StyleTree(child)
+    end
+end
+
 local function StyleSelectionScreen(menu)
     if not IsValid(menu) or not IsValid(menu.loadCharacterPanel) then return end
     local panel = menu.loadCharacterPanel
     panel.Paint = function(_, w, h)
-        surface.SetDrawColor(5, 8, 7, 250); surface.DrawRect(0, 0, w, h)
-        DrawTexture(MAT_METAL, 0, 0, w, h, Color(170, 185, 155, 16))
-        surface.SetDrawColor(C.edge); surface.DrawOutlinedRect(14, 14, w - 28, h - 28, 1)
-        draw.SimpleText("ИДЕНТИФИКАЦИЯ // АРХИВ ПЕРСОНАЛА", "SLP_R1_SUB", 34, 40, C.lime, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Выберите зарегистрированную личность", "SLP_R1_META", 34, 66, C.soft, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        SLP_PaintAtmosphere(panel, w, h, "ИДЕНТИФИКАЦИЯ", "АРХИВ ПЕРСОНАЛА  //  ВЫБЕРИТЕ ЛИЧНОСТЬ")
     end
-    local function StyleTree(root)
-        if not IsValid(root) then return end
-        for _, child in ipairs(root:GetChildren()) do
-            if IsValid(child) then
-                if child.GetText and child.SetTextColor then
-                    local t = tostring(child:GetText() or "")
-                    if t ~= "" then
-                        if t == "loadTitle" then child:SetText("ИДЕНТИФИКАЦИЯ") end
-                        child:SetTextColor(C.olive)
-                        child:SetExpensiveShadow(1, Color(0, 0, 0, 230))
-                    end
-                end
-                if child.GetText and child.SetText then
-                    local t = tostring(child:GetText() or "")
-                    if t == "loadTitle" then child:SetText("ИДЕНТИФИКАЦИЯ") end
-                end
-                StyleTree(child)
-            end
+
+    local function Layout()
+        if not IsValid(panel) then return end
+        local sub = panel.subpanels and panel.subpanels.main
+        if not IsValid(sub) then return end
+        local list = panel.characterList
+        local carousel = panel.carousel
+        if IsValid(list) then
+            list:Dock(NODOCK)
+            list:SetPos(46, 118)
+            list:SetSize(math.floor(ScrW() * 0.28), ScrH() - 210)
         end
+        if IsValid(carousel) then
+            carousel:Dock(NODOCK)
+            carousel:SetPos(math.floor(ScrW() * 0.34), 112)
+            carousel:SetSize(math.floor(ScrW() * 0.60), ScrH() - 190)
+        end
+        SLP_StyleTree(panel)
     end
-    StyleTree(panel)
+
+    panel.Think = function()
+        Layout()
+    end
+    Layout()
 end
 
 local function StyleCreationScreen(menu)
     if not IsValid(menu) or not IsValid(menu.newCharacterPanel) then return end
     local panel = menu.newCharacterPanel
-    local function StyleTree(root)
-        if not IsValid(root) then return end
-        for _, child in ipairs(root:GetChildren()) do
-            if IsValid(child) then
-                if child.GetText and child.SetTextColor then
-                    local t = tostring(child:GetText() or "")
-                    if t ~= "" then
-                        child:SetTextColor(C.olive)
-                        child:SetExpensiveShadow(1, Color(0, 0, 0, 230))
-                    end
+
+    panel.Paint = function(_, w, h)
+        SLP_PaintAtmosphere(panel, w, h, "СОЗДАНИЕ ЛИЧНОСТИ", "РЕГИСТРАЦИЯ НОВОГО СТАЛКЕРА  //  ВЫБОР ПУТИ В ЗОНЕ")
+    end
+
+    local factionDetails
+    local lastFaction = nil
+
+    local function EnsureFactionDetails()
+        if IsValid(factionDetails) then return end
+        local factionPanel = panel.factionPanel
+        if not IsValid(factionPanel) then return end
+
+        factionDetails = factionPanel:Add("DPanel")
+        factionDetails:SetMouseInputEnabled(false)
+        factionDetails.Paint = function(self, w, h)
+            local selected
+            for _, button in ipairs(panel.factionButtons or {}) do
+                if IsValid(button) and button.GetSelected and button:GetSelected() then
+                    selected = ix.faction.indices[button.faction]
+                    break
                 end
-                StyleTree(child)
+            end
+
+            surface.SetDrawColor(0, 0, 0, 132)
+            surface.DrawRect(0, 0, w, h)
+            surface.SetDrawColor(170, 255, 135, 95)
+            surface.DrawRect(0, 0, 2, h)
+
+            if selected then
+                local title = tostring(L(selected.name) or selected.name or "ГРУППИРОВКА"):utf8upper()
+                draw.SimpleText(title, "SLP_R1_SUB", 24, 34, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(selected.stalkerTagline or "ФРАКЦИЯ ЗОНЫ", "SLP_R1_META", 25, 62, Color(160, 255, 130), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+                local description = selected.description or "Информация о группировке пока отсутствует."
+                draw.DrawText(description, "SLP_R1_BODY", 24, 92, Color(235, 238, 230), TEXT_ALIGN_LEFT)
+                local pulse = 0.5 + 0.5 * math.sin(RealTime() * 1.6)
+                surface.SetDrawColor(120, 255, 100, 25 + pulse * 45)
+                surface.DrawRect(24, h - 24, w - 48, 1)
+            else
+                draw.SimpleText("ВЫБЕРИТЕ ГРУППИРОВКУ", "SLP_R1_SUB", 24, 38, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.DrawText("Изучите доступные стороны Зоны. У каждой группировки — собственные взгляды, цели и отношение к остальным обитателям.", "SLP_R1_BODY", 24, 78, Color(220, 225, 215), TEXT_ALIGN_LEFT)
             end
         end
     end
-    StyleTree(panel)
+
+    local function Layout()
+        if not IsValid(panel) then return end
+        local factionPanel = panel.factionPanel
+        if IsValid(factionPanel) then
+            EnsureFactionDetails()
+            local w, h = factionPanel:GetWide(), factionPanel:GetTall()
+            local top = 108
+            local bottom = 78
+            local contentH = math.max(220, h - top - bottom)
+            local buttonW = math.Clamp(w * 0.22, 220, 330)
+            local modelW = math.Clamp(w * 0.31, 300, 470)
+            local gap = 22
+
+            if IsValid(panel.factionButtonsPanel) then
+                panel.factionButtonsPanel:Dock(NODOCK)
+                panel.factionButtonsPanel:SetPos(38, top)
+                panel.factionButtonsPanel:SetSize(buttonW, contentH)
+            end
+
+            local modelList = panel.factionModel and panel.factionModel:GetParent()
+            if IsValid(modelList) then
+                modelList:Dock(NODOCK)
+                modelList:SetPos(38 + buttonW + gap, top)
+                modelList:SetSize(modelW, contentH)
+                if IsValid(panel.factionModel) then
+                    panel.factionModel:Dock(NODOCK)
+                    panel.factionModel:SetPos(0, 0)
+                    panel.factionModel:SetSize(modelW, contentH - 54)
+                end
+            end
+
+            if IsValid(factionDetails) then
+                factionDetails:SetPos(38 + buttonW + gap + modelW + gap, top)
+                factionDetails:SetSize(math.max(220, w - (38 + buttonW + gap + modelW + gap) - 38), contentH)
+            end
+
+            if IsValid(modelList) then
+                for _, child in ipairs(modelList:GetChildren()) do
+                    if IsValid(child) and child ~= panel.factionModel then
+                        child:Dock(BOTTOM)
+                        child:SetTall(48)
+                    end
+                end
+            end
+        end
+
+        SLP_StyleTree(panel)
+    end
+
+    panel.Think = function()
+        Layout()
+    end
+    Layout()
 end
 
 hook.Add("OnCharacterMenuCreated", "SLP_TotalRevamp_Phase01", function(menu)
