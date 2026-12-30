@@ -16,6 +16,7 @@ ix.util.Include("sv_schema.lua")
 ix.util.Include("ranks/sh_ranks.lua")
 ix.util.Include("ranks/sv_ranks.lua")
 ix.util.Include("ranks/cl_ranks.lua")
+ix.util.Include("sv_legacy_item_cleanup.lua")
 
 -- Reputation core (stage 09.1).
 ix.util.Include("reputation/sh_reputation.lua")
