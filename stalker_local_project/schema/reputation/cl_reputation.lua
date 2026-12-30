@@ -41,7 +41,39 @@ end
 net.Receive("SLP_Reputation_EventNotice", function()
     local message = net.ReadString()
     local success = net.ReadBool()
-    chat.AddText(Color(166, 190, 105), "[РЕПУТАЦИЯ] ", success and Color(119, 190, 87) or Color(190, 151, 83), message)
+    local factionID = net.ReadString()
+
+    local prefix = "[РЕПУТАЦИЯ] "
+    local messageColor = success and Color(119, 190, 87) or Color(190, 151, 83)
+    if (factionID != "") then
+        local normalizedID = SLP.Reputation.NormalizeFactionID(factionID)
+        local factionName = normalizedID or factionID
+        local factionColor = Color(220, 220, 220)
+
+        for _, faction in pairs(ix.faction.teams or {}) do
+            if (SLP.Reputation.NormalizeFactionID(faction.uniqueID) == normalizedID) then
+                factionName = faction.name or factionName
+                if (normalizedID == "sin" or normalizedID == "dark_sky") then
+                    factionColor = Color(255, 255, 255)
+                elseif (IsColor(faction.color)) then
+                    factionColor = faction.color
+                end
+                break
+            end
+        end
+
+        local factionPrefix = "Репутация с " .. factionName
+        local startPos = string.find(message, factionPrefix, 1, true)
+        if (startPos) then
+            local before = string.sub(message, 1, startPos - 1)
+            local after = string.sub(message, startPos + #factionPrefix)
+            chat.AddText(Color(166, 190, 105), prefix, messageColor, before, factionColor, factionName, messageColor, after)
+        else
+            chat.AddText(Color(166, 190, 105), prefix, messageColor, message)
+        end
+    else
+        chat.AddText(Color(166, 190, 105), prefix, messageColor, message)
+    end
     if (notification and notification.AddLegacy) then
         notification.AddLegacy(message, success and NOTIFY_GENERIC or NOTIFY_HINT, 5)
     end
