@@ -1,5 +1,6 @@
 -- S.T.A.L.K.E.R. the Local Project
--- Helix schema tool: registered from schema/entities/tools/.
+-- Helix-native NPC faction management tool.
+-- Loaded by ix.plugin.LoadEntities from schema/entities/tools/.
 
 TOOL.Category = "S.T.A.L.K.E.R."
 TOOL.Name = "Фракция NPC"
@@ -7,32 +8,48 @@ TOOL.Tab = "Utilities"
 TOOL.Command = nil
 TOOL.ConfigName = ""
 
-MsgN("[SLP NPC Faction] Helix tool registered: " .. tostring(TOOL.Mode))
-
 TOOL.ClientConVar = {
     mode = "entity",
     faction = "singles"
 }
 
-local factions = {
-    { "Одиночки", "singles" },
-    { "Бандиты", "bandits" },
-    { "Ренегаты", "renegades" },
-    { "Монолит", "monolith" },
-    { "ОКСОП (армия)", "oksoop" },
-    { "Долг", "dolg" },
-    { "Свобода", "freedom" },
-    { "Чистое Небо", "clear_sky" },
-    { "Тёмное Небо", "dark_sky" },
-    { "Грех", "sin" },
-    { "Наёмники", "mercenaries" },
-    { "Неизвестные", "unknown" }
+local FACTIONS = {
+    {"Одиночки", "singles"},
+    {"Бандиты", "bandits"},
+    {"Ренегаты", "renegades"},
+    {"Монолит", "monolith"},
+    {"ОКСОП — армия", "oksoop"},
+    {"Долг", "dolg"},
+    {"Свобода", "freedom"},
+    {"Чистое Небо", "clear_sky"},
+    {"Тёмное Небо", "dark_sky"},
+    {"Грех", "sin"},
+    {"Наёмники", "mercenaries"},
+    {"Неизвестные", "unknown"}
 }
 
-local function SendToolAction(tool, action, trace)
-    if (!IsValid(trace.Entity) or (!trace.Entity:IsNPC() and !trace.Entity:IsNextBot())) then
-        return false
+-- Helix's tool meta calls this from Think/Deploy/Holster.
+-- This tool does not create ghost props, but the method must exist.
+function TOOL:ReleaseGhostEntity()
+    local ghost = self.GhostEntity
+
+    if (IsValid(ghost)) then
+        ghost:Remove()
     end
+
+    self.GhostEntity = nil
+end
+
+function TOOL:Think()
+    self:ReleaseGhostEntity()
+end
+
+local function IsValidTarget(ent)
+    return IsValid(ent) and (ent:IsNPC() or ent:IsNextBot())
+end
+
+local function SendAction(tool, action, trace)
+    if (!IsValidTarget(trace.Entity)) then return false end
 
     net.Start("SLP_NPCFaction_ToolAction")
         net.WriteString(action)
@@ -45,60 +62,46 @@ local function SendToolAction(tool, action, trace)
 end
 
 function TOOL:LeftClick(trace)
-    if (CLIENT) then return SendToolAction(self, "assign", trace) end
-    return true
+    if (CLIENT) then return SendAction(self, "assign", trace) end
+    return IsValidTarget(trace.Entity)
 end
 
 function TOOL:RightClick(trace)
-    if (CLIENT) then return SendToolAction(self, "clear", trace) end
-    return true
+    if (CLIENT) then return SendAction(self, "clear", trace) end
+    return IsValidTarget(trace.Entity)
 end
 
 function TOOL:Reload(trace)
-    if (CLIENT) then return SendToolAction(self, "inspect", trace) end
-    return true
+    if (CLIENT) then return SendAction(self, "inspect", trace) end
+    return IsValidTarget(trace.Entity)
 end
 
 if (CLIENT) then
     language.Add("tool.slp_npc_faction.name", "Фракция NPC")
     language.Add("tool.slp_npc_faction.desc", "Назначение фракций NPC и NextBot.")
-    language.Add("tool.slp_npc_faction.0", "ЛКМ: назначить | ПКМ: снять назначение в выбранном режиме | R: информация")
+    language.Add("tool.slp_npc_faction.0", "ЛКМ — назначить | ПКМ — снять | R — информация")
 
     function TOOL.BuildCPanel(panel)
-        panel:Help("НАЗНАЧЕНИЕ ФРАКЦИИ NPC / NEXTBOT")
-        panel:Help("Выбери режим и группировку ниже. После этого наведи Toolgun на NPC.")
+        panel:ClearControls()
+        panel:Help("УПРАВЛЕНИЕ ФРАКЦИЯМИ NPC")
+        panel:Help("Назначай группировку конкретному NPC или всем сущностям его класса.")
 
-        panel:AddControl("ComboBox", {
-            Label = "Режим назначения",
-            MenuButton = 0,
-            Options = {
-                ["Только выбранная сущность"] = {
-                    slp_npc_faction_mode = "entity"
-                },
-                ["Весь класс сущностей"] = {
-                    slp_npc_faction_mode = "class"
-                }
-            },
-            CVars = { "slp_npc_faction_mode" }
-        })
+        local mode = panel:ComboBox("Область назначения", "slp_npc_faction_mode")
+        mode:AddChoice("Только этот NPC", "entity")
+        mode:AddChoice("Весь класс NPC", "class")
 
-        local factionOptions = {}
-        for _, entry in ipairs(factions) do
-            factionOptions[entry[1]] = {
-                slp_npc_faction_faction = entry[2]
-            }
+        local faction = panel:ComboBox("Группировка", "slp_npc_faction_faction")
+        for _, entry in ipairs(FACTIONS) do
+            faction:AddChoice(entry[1], entry[2])
         end
 
-        panel:AddControl("ComboBox", {
-            Label = "Группировка",
-            MenuButton = 0,
-            Options = factionOptions,
-            CVars = { "slp_npc_faction_faction" }
-        })
-
-        panel:Help("ЛКМ — назначить выбранную группировку.")
-        panel:Help("ПКМ — снять назначение в выбранном режиме.")
-        panel:Help("R — вывести в чат класс NPC, эффективную фракцию и источник назначения.")
-        panel:Help("Режим «Весь класс» сохраняется между перезапусками. Режим «Только выбранная сущность» действует до удаления NPC.")
+        panel:Help("ЛКМ — применить выбранную группировку.")
+        panel:Help("ПКМ — удалить назначение в выбранной области.")
+        panel:Help("R — показать класс, эффективную фракцию и источник назначения.")
+        panel:Help("Назначение класса сохраняется между перезапусками карты.")
+        panel:Help("Назначение конкретной сущности действует до её удаления.")
+        panel:Help("Важно: для NextBot реакция ИИ зависит от поддержки адаптера его аддона.")
     end
 end
+
+MsgN("[SLP NPC Faction] Helix tool file included.")
