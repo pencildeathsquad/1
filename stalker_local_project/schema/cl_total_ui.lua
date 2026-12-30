@@ -370,11 +370,18 @@ local function SLP_StyleTree(root)
                     end
                 end
             end
-        elseif class == "DLabel" and not child.SLPStyled then
-            child.SLPStyled = true
-            child:SetTextColor(Color(245, 245, 238))
-            child:SetExpensiveShadow(1, Color(0, 0, 0, 235))
-            if child.SetFont and child:GetFont() == "ixMenuButtonFont" then child:SetFont("SLP_R1_ACTION") end
+        elseif class == "DLabel" then
+            child:SetTextColor(Color(248, 248, 242))
+            child:SetExpensiveShadow(1, Color(0, 0, 0, 245))
+            if child.SetFont then
+                if child:GetTall() >= 44 then
+                    child:SetFont("SLP_R1_HERO")
+                elseif child:GetTall() >= 28 then
+                    child:SetFont("SLP_R1_SUB")
+                else
+                    child:SetFont("SLP_R1_BODY")
+                end
+            end
         elseif (class == "ixTextEntry" or class == "DTextEntry") and not child.SLPStyled then
             child.SLPStyled = true
             child:SetTextColor(Color(250, 250, 245))
@@ -394,6 +401,9 @@ local function SLP_StyleTree(root)
                 child:SetDirectionalLight(BOX_TOP, Color(245, 240, 225))
                 child:SetDirectionalLight(BOX_FRONT, Color(225, 220, 205))
                 child:SetColor(Color(255, 255, 255))
+                child:SetFOV(48)
+                if child.Entity and IsValid(child.Entity) then child.Entity:SetColor(Color(255, 255, 255)) end
+                if child.brightness then child.brightness = 1.12 end
             end
         end
 
@@ -404,6 +414,7 @@ end
 local function StyleSelectionScreen(menu)
     if not IsValid(menu) or not IsValid(menu.loadCharacterPanel) then return end
     local panel = menu.loadCharacterPanel
+    menu.Paint = function() end
     panel.Paint = function(_, w, h)
         SLP_PaintAtmosphere(panel, w, h, "ИДЕНТИФИКАЦИЯ", "АРХИВ ПЕРСОНАЛА  //  ВЫБЕРИТЕ ЛИЧНОСТЬ")
     end
@@ -432,6 +443,7 @@ end
 local function StyleCreationScreen(menu)
     if not IsValid(menu) or not IsValid(menu.newCharacterPanel) then return end
     local panel = menu.newCharacterPanel
+    menu.Paint = function() end
 
     panel.Paint = function(_, w, h)
         SLP_PaintAtmosphere(panel, w, h, "СОЗДАНИЕ ЛИЧНОСТИ", "РЕГИСТРАЦИЯ НОВОГО СТАЛКЕРА  //  ВЫБОР ПУТИ В ЗОНЕ")
@@ -565,6 +577,10 @@ local function StyleCreationScreen(menu)
                     panel.factionModel:Dock(NODOCK)
                     panel.factionModel:SetPos(-18, 0)
                     panel.factionModel:SetSize(modelW + 36, contentH - 58)
+                    panel.factionModel:SetFOV(34)
+                    if panel.factionModel.Entity and IsValid(panel.factionModel.Entity) then
+                        panel.factionModel.Entity:SetColor(Color(255, 255, 255))
+                    end
                 end
             end
 
