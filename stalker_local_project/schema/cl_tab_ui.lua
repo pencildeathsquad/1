@@ -27,6 +27,12 @@ end
 surface.CreateFont("SLP_TabMenuText", {
     font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
 })
+surface.CreateFont("SLP_TabPlayerName", {
+    font = "Roboto Condensed", size = 21, weight = 800, antialias = true, extended = true
+})
+surface.CreateFont("SLP_TabPlayerDescription", {
+    font = "Roboto", size = 15, weight = 500, antialias = true, extended = true
+})
 
 -- Remove only the menu registration. The business plugin itself remains intact.
 hook.Remove("CreateMenuButtons", "ixBusiness")
@@ -195,9 +201,7 @@ local function PatchScoreboard()
             surface.SetDrawColor(C.line)
             surface.DrawRect(0, h - 1, w, 1)
 
-            local factionData = self.faction
-            local fc = factionData and factionData.color or C.accent
-            surface.SetDrawColor(fc.r, fc.g, fc.b, 210)
+            surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, 210)
             surface.DrawRect(0, 0, 3, h)
 
             -- Skip ixCategoryPanel's native faction-colored header paint.
@@ -208,7 +212,19 @@ local function PatchScoreboard()
     local row = vgui.GetControlTable("ixScoreboardRow")
     if row and not row.SLP_TabSafePatch then
         row.SLP_TabSafePatch = true
-        local originalPaint = row.Paint
+        local originalInit = row.Init
+        function row:Init()
+            originalInit(self)
+            if IsValid(self.name) then
+                self.name:SetFont("SLP_TabPlayerName")
+                self.name:SetTextColor(C.text)
+            end
+            if IsValid(self.description) then
+                self.description:SetFont("SLP_TabPlayerDescription")
+                self.description:SetTextColor(C.muted)
+            end
+        end
+
         function row:Paint(w, h)
             surface.SetDrawColor(self:IsHovered() and C.hover or C.black)
             surface.DrawRect(0, 0, w, h)
