@@ -253,26 +253,52 @@ local function PatchScoreboard()
         local originalUpdate = row.Update
         local originalSetPlayer = row.SetPlayer
 
+        local function GetRankPrefix(client)
+            if not IsValid(client) then return "[НОВИЧОК] " end
+
+            local ranks = SLP and SLP.Ranks
+            local xp = client:GetNW2Float("SLP_RankXP", 0)
+            local rank = ranks and ranks.GetRank(xp)
+
+            return "[" .. string.upper(rank and rank.name or "НОВИЧОК") .. "] "
+        end
+
         local function ApplyRankName(self)
             if not IsValid(self.name) or not IsValid(self.player) then return end
-            local ranks = SLP and SLP.Ranks
-            local rank = ranks and ranks.GetRank(self.player:GetNW2Float("SLP_RankXP", 0))
-            self.name:SetText("[" .. string.upper(rank and rank.name or "НОВИЧОК") .. "] " .. self.player:Nick())
+            local nickname = self.player:Nick()
+            self.name:SetText(GetRankPrefix(self.player) .. nickname)
             self.name:SizeToContents()
         end
 
         function row:Init()
             originalInit(self)
+
             if IsValid(self.name) then
                 self.name:SetFont("SLP_TabPlayerName")
                 self.name:SetTextColor(C.text)
+
+                -- Helix rewrites the label text from Update() every half-second.
+                -- Intercept that exact label setter so the prefix is reapplied
+                -- even if another Helix/plugin hook refreshes the player name.
+                if not self.name.SLP_RankTextPatch then
+                    self.name.SLP_RankTextPatch = true
+                    local originalSetText = self.name.SetText
+
+                    self.name.SetText = function(label, value)
+                        local parent = label:GetParent()
+                        if IsValid(parent) and IsValid(parent.player) then
+                            value = GetRankPrefix(parent.player) .. tostring(value or "")
+                        end
+
+                        return originalSetText(label, value)
+                    end
+                end
             end
+
             if IsValid(self.description) then
                 self.description:SetFont("SLP_TabPlayerDescription")
                 self.description:SetTextColor(C.muted)
             end
-
-            -- Rank is part of the player name line, avoiding extra row height.
         end
 
         function row:Update()
