@@ -24,6 +24,33 @@ local TABS={
 local voiceActive = {}
 local notices = {}
 local PDAData = {posts={},guide={},notes={},personalArchive={},canModerate=false}
+-- Portable word wrapping: string.Wrap is not part of stock GMod Lua.
+local function SLP_WrapText(font, text, maxWidth)
+    text = tostring(text or "")
+    maxWidth = math.max(40, tonumber(maxWidth) or 240)
+    local lines = {}
+    surface.SetFont(font)
+    for paragraph in string.gmatch(text .. "\n", "(.-)\n") do
+        if paragraph == "" then
+            lines[#lines + 1] = ""
+        else
+            local line = ""
+            for word in string.gmatch(paragraph, "%S+") do
+                local candidate = line == "" and word or (line .. " " .. word)
+                local width = surface.GetTextSize(candidate)
+                if width > maxWidth and line ~= "" then
+                    lines[#lines + 1] = line
+                    line = word
+                else
+                    line = candidate
+                end
+            end
+            if line ~= "" then lines[#lines + 1] = line end
+        end
+    end
+    return lines
+end
+
 local function SLP_Click(fn)
     return function(...)
         surface.PlaySound("buttons/button14.wav")
@@ -243,11 +270,13 @@ local function OpenPDA()
     frame.OnRemove=function() if ix.gui.slpPDA==frame then ix.gui.slpPDA=nil end end
 
     local close=frame:Add("DButton")
-    close:SetText("×"); close:SetFont("SLP_PDA_TITLE"); close:SetTextColor(C.text)
-    close:SetSize(28,26); close:SetPos(screenX+screenW-38,screenY+9)
+    close:SetText("↕↔"); close:SetFont("SLP_PDA_TAB"); close:SetTextColor(C.text)
+    close:SetTooltip("Закрыть ПДА")
+    close:SetSize(36,30); close:SetPos(screenX+screenW-46,screenY+7)
     close.Paint=function(self,w,h)
-        surface.SetDrawColor(self:IsHovered() and Color(80,45,36) or C.panel2); surface.DrawRect(0,0,w,h)
-        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+        surface.SetDrawColor(self:IsHovered() and Color(80,65,38) or C.panel2); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(self:IsHovered() and C.accent or C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+        surface.SetDrawColor(C.muted); surface.DrawOutlinedRect(3,3,w-6,h-6,1)
     end
     close.DoClick=SLP_Click(ClosePDA)
 
@@ -439,7 +468,7 @@ local function OpenPDA()
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                         draw.SimpleText(entry.title or "БЕЗ НАЗВАНИЯ","SLP_PDA_TAB",12,17,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         if selected~="ГРУППИРОВКИ" then
-                            local wrapped=string.Wrap("SLP_PDA_SMALL",entry.body or "",cw-28)
+                            local wrapped=SLP_WrapText("SLP_PDA_SMALL",entry.body or "",cw-28)
                             draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_SMALL",12,34,C.muted,TEXT_ALIGN_LEFT)
                         end
                     end
@@ -575,7 +604,7 @@ local function OpenPDA()
                     surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                     draw.SimpleText(string.upper(entry.kind or "СОБЫТИЕ"),"SLP_PDA_SMALL",12,14,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                     draw.SimpleText(entry.author or "СИСТЕМА","SLP_PDA_TAB",cw-12,14,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
-                    local wrapped=string.Wrap("SLP_PDA_BODY",entry.body or "",cw-24)
+                    local wrapped=SLP_WrapText("SLP_PDA_BODY",entry.body or "",cw-24)
                     draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_BODY",12,29,C.text,TEXT_ALIGN_LEFT)
                     draw.SimpleText(entry.time or "", "SLP_PDA_SMALL",cw-12,ch-10,C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                 end
