@@ -21,8 +21,27 @@ local TABS={
     {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"},
     {"АРХИВ СООБЩЕНИЙ","personal_archive"}
 }
-local SLP_PDA_SOUND_MESSAGE = "slp/pda_message.mp3"
-local SLP_PDA_SOUND_EVENT = "slp/pda_event.mp3"
+local SLP_PDA_SOUND_FILES = {
+    message = "sound/slp/pda_message.mp3",
+    event = "sound/slp/pda_event.mp3",
+    button = "sound/slp/pda_button.mp3"
+}
+local activePDASounds = {}
+local function SLP_PlayPDASound(kind)
+    local path = SLP_PDA_SOUND_FILES[kind]
+    if not path then return end
+    local previous = activePDASounds[kind]
+    if IsValid(previous) then previous:Stop() end
+    sound.PlayFile(path, "noplay", function(channel, errorCode, errorText)
+        if not IsValid(channel) then
+            if kind == "button" then surface.PlaySound("buttons/button14.wav") end
+            return
+        end
+        activePDASounds[kind] = channel
+        channel:SetVolume(kind == "button" and 0.55 or 0.8)
+        channel:Play()
+    end)
+end
 local voiceActive = {}
 local notices = {}
 local PDAData = {posts={},guide={},notes={},personalArchive={},canModerate=false}
@@ -55,7 +74,7 @@ end
 
 local function SLP_Click(fn)
     return function(...)
-        surface.PlaySound("buttons/button14.wav")
+        SLP_PlayPDASound("button")
         if fn then return fn(...) end
     end
 end
@@ -155,55 +174,8 @@ local function SLP_ReadEntry(title,body)
     local text=win:Add("DTextEntry"); text:SetPos(18,76); text:SetSize(524,286); text:SetMultiline(true); text:SetVerticalScrollbarEnabled(true); text:SetText(body or "Нет подробной записи."); SLP_StyleEntry(text); text:SetEditable(false)
     local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=SLP_Click(function() win:Close() end)
 end
-local activeBroadcasts={}
-local function SLP_Notice(kind,author,title,body,model,faction)
-    for i=#activeBroadcasts,1,-1 do if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end end
-    local panel=vgui.Create("DPanel",vgui.GetWorldPanel())
-    local panelWidth=math.min(440,ScrW()-32)
-    panel:SetSize(panelWidth,112)
-    local index=#activeBroadcasts+1
-    panel:SetPos(ScrW()-panel:GetWide()-18,90)
-    panel:SetAlpha(0)
-    panel:AlphaTo(245,.2,0)
-    panel:SetZPos(30000+index)
-    panel:SetMouseInputEnabled(true)
-    panel.Paint=function(self,w,h)
-        surface.SetDrawColor(7,12,9,220); surface.DrawRect(0,0,w,h)
-        surface.SetDrawColor(91,112,73,245); surface.DrawOutlinedRect(0,0,w,h,1)
-        surface.SetDrawColor(119,190,87,220); surface.DrawRect(0,0,3,h)
-        surface.SetDrawColor(255,255,255,12); surface.DrawRect(4,4,w-8,h-8)
-        draw.SimpleText(string.upper(kind or "СЕТЬ ЗОНЫ"),"SLP_PDA_SMALL",62,17,Color(166,190,105),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-        draw.SimpleText(string.sub(author or "НЕИЗВЕСТНЫЙ",1,34).."  //  "..string.sub(faction or "СТАЛКЕР",1,24),"SLP_PDA_TAB",62,39,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-        if title and title~="" then draw.SimpleText(string.sub(title,1,44),"SLP_PDA_SMALL",62,59,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER) end
-    end
-    local avatar=panel:Add("SpawnIcon")
-    avatar:SetPos(12,27); avatar:SetSize(42,52)
-    avatar:SetModel(model and model~="" and model or "models/player/kleiner.mdl")
-    local bodyLabel=panel:Add("DLabel")
-    local bodyY=kind=="ОБЪЯВЛЕНИЕ" and 76 or 62
-    bodyLabel:SetPos(62,bodyY)
-    bodyLabel:SetWide(panelWidth-112)
-    bodyLabel:SetFont("SLP_PDA_BODY"); bodyLabel:SetTextColor(C.text)
-    bodyLabel:SetWrap(true); bodyLabel:SetAutoStretchVertical(true)
-    bodyLabel:SetText(body or "")
-    bodyLabel:InvalidateLayout(true)
-    bodyLabel:SizeToContentsY()
-    local bodyHeight=math.Clamp(bodyLabel:GetTall(),34,112)
-    panel:SetTall(math.Clamp(bodyY+bodyHeight+12,112,230))
-    local close=panel:Add("DButton")
-    close:SetText("×"); close:SetFont("SLP_PDA_TAB"); close:SetTextColor(C.text)
-    close:SetSize(24,24); close:SetPos(panel:GetWide()-29,5)
-    close.Paint=function(self,w,h)
-        surface.SetDrawColor(self:IsHovered() and C.red or C.panel2); surface.DrawRect(0,0,w,h)
-        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
-    end
-    close.DoClick=SLP_Click(function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(p) if IsValid(p) then p:Remove() end end) end end)
-    activeBroadcasts[#activeBroadcasts+1]=panel
-    timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(p) if IsValid(p) then p:Remove() end end) end end)
-    for i=#activeBroadcasts,1,-1 do
-        if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end
-    end
-end
+-- Incoming PDA items are kept in chat and their PDA tabs; no intrusive screen popups.
+local function SLP_Notice() end
 local function RequestPDAData() net.Start("SLP_PDA_RequestData"); net.SendToServer() end
 hook.Add("PlayerStartVoice","SLP_PDA_VoiceStart",function(ply) voiceActive[ply]=true end)
 hook.Add("PlayerEndVoice","SLP_PDA_VoiceEnd",function(ply) voiceActive[ply]=nil end)
@@ -249,7 +221,7 @@ local function OpenPDA()
     local deviceScale=math.min((ScrW()-32)/1672,(ScrH()-32)/941,0.86)
     local fw,fh=math.floor(1672*deviceScale),math.floor(941*deviceScale)
     frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
-    frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); surface.PlaySound("buttons/button17.wav")
+    frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); SLP_PlayPDASound("button")
     local screenX,screenY=math.floor(fw*0.205),math.floor(fh*0.171)
     local screenW,screenH=math.floor(fw*0.565),math.floor(fh*0.655)
     frame.Paint=function(_,w,h)
@@ -282,7 +254,7 @@ local function OpenPDA()
     end
     local function ClosePDA()
         if not IsValid(frame) or frame.slpClosing then return end
-        frame.slpClosing=true; surface.PlaySound("buttons/button19.wav"); frame:SetKeyboardInputEnabled(false); frame:SetMouseInputEnabled(false)
+        frame.slpClosing=true; frame:SetKeyboardInputEnabled(false); frame:SetMouseInputEnabled(false)
         frame:AlphaTo(0,.14,0,function() if IsValid(frame) then frame:Remove() end end)
     end
     frame.OnKeyCodePressed=function(_,key) if key==KEY_ESCAPE then ClosePDA() end end
@@ -669,8 +641,7 @@ net.Receive("SLP_PDA_Event",function()
     local kind=net.ReadString()
     local title=net.ReadString()
     local body=net.ReadString()
-    surface.PlaySound(SLP_PDA_SOUND_EVENT)
-    SLP_Notice(kind,"СИСТЕМА",title,body,"","СЕТЬ ЗОНЫ")
+    SLP_PlayPDASound("event")
     chat.AddText(Color(194,192,184),"[СОБЫТИЕ] ",Color(220,220,210),title," — ",body)
 end)
 net.Receive("SLP_PDA_Data",function()
@@ -689,8 +660,7 @@ end)
 net.Receive("SLP_PDA_Notify",function()
     local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString()
     local body=net.ReadString(); local model=net.ReadString(); local faction=net.ReadString()
-    surface.PlaySound(SLP_PDA_SOUND_MESSAGE)
-    SLP_Notice(kind,author,title,body,model,faction)
+    SLP_PlayPDASound("message")
     if kind=="ОБЪЯВЛЕНИЕ" then
         chat.AddText(Color(166,190,105),"[ОБЪЯВЛЕНИЕ] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(166,190,105),title or "",Color(220,224,207)," — ",body or "")
     else
