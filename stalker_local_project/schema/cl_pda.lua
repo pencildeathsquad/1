@@ -375,16 +375,18 @@ local function OpenPDA()
             local y=80
             for _,ply in ipairs(player.GetAll()) do
                 local pf=FactionOf(ply); local row=page:Add("DPanel")
-                row:SetPos(22,y); row:SetSize(w-44,52)
-                local avatar=row:Add("SpawnIcon"); avatar:SetPos(7,6); avatar:SetSize(40,40); avatar:SetModel(ply:GetModel() or "models/player/kleiner.mdl")
+                row:SetPos(22,y); row:SetSize(w-44,62)
+                local avatar=row:Add("SpawnIcon"); avatar:SetPos(7,10); avatar:SetSize(42,42); avatar:SetModel(ply:GetModel() or "models/player/kleiner.mdl")
                 row.Paint=function(_,rw,rh)
+                    local rank = SLP.Ranks and SLP.Ranks.GetRank(ply:GetNW2Float("SLP_RankXP", 0))
                     surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,rw,rh)
                     surface.SetDrawColor(pf and pf.color or C.line); surface.DrawRect(0,0,4,rh)
-                    draw.SimpleText(ply:Nick(),"SLP_PDA_BODY",56,16,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                    draw.SimpleText(pf and pf.name or "НЕ ИДЕНТИФИЦИРОВАН","SLP_PDA_SMALL",56,36,pf and pf.color or C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                    draw.SimpleText(ply==LocalPlayer() and "ЭТО ВЫ" or (voiceActive[ply] and "ПЕРЕДАЧА ГОЛОСА" or "В СЕТИ"),"SLP_PDA_SMALL",rw-12,26,voiceActive[ply] and C.green or C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(ply:Nick(),"SLP_PDA_BODY",58,15,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(pf and pf.name or "НЕ ИДЕНТИФИЦИРОВАН","SLP_PDA_SMALL",58,34,pf and pf.color or C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText("РАНГ: "..(rank and string.upper(rank.name) or "НОВИЧОК"),"SLP_PDA_SMALL",58,51,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(ply==LocalPlayer() and "ЭТО ВЫ" or (voiceActive[ply] and "ПЕРЕДАЧА ГОЛОСА" or "В СЕТИ"),"SLP_PDA_SMALL",rw-12,31,voiceActive[ply] and C.green or C.muted,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
                 end
-                y=y+58
+                y=y+68
             end
             if y==80 then MakeLabel(page,28,92,w-56,40,"В локальной сессии пока нет зарегистрированных контактов.","SLP_PDA_BODY",C.muted) end
         elseif id=="relations" then
