@@ -62,6 +62,16 @@ function REP.SetReputation(character, factionID, value, reason)
     local oldValue = profile[factionID] or 0
     local newValue = REP.Clamp(value)
 
+    -- A character can never lose standing with their current faction.
+    -- Enforce this centrally so kill events and any future gameplay systems
+    -- cannot bypass the own-faction protection.
+    local ownFactionIndex = character:GetFaction()
+    local ownFaction = ix.faction.indices[ownFactionIndex]
+    local ownFactionID = ownFaction and REP.NormalizeFactionID(ownFaction.uniqueID)
+    if (ownFactionID == factionID) then
+        newValue = math.max(oldValue, 600, newValue)
+    end
+
     if (oldValue == newValue) then return true, oldValue, newValue end
 
     profile[factionID] = newValue
