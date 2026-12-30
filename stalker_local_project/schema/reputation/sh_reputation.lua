@@ -31,14 +31,22 @@ REP.ABSOLUTE_FACTIONS = {
     sin = true
 }
 
-function REP.IsFactionID(factionID)
-    if (!isstring(factionID)) then return false end
+-- Helix derives faction uniqueIDs from schema filenames, which may carry
+-- numeric ordering prefixes (for example "04_monolith"). Reputation and
+-- relation tables use stable canonical IDs without those prefixes.
+function REP.NormalizeFactionID(factionID)
+    if (!isstring(factionID)) then return nil end
 
+    local normalized = string.gsub(factionID, "^%d+_", "")
     for _, id in ipairs(REP.FACTION_IDS) do
-        if (id == factionID) then return true end
+        if (id == normalized) then return id end
     end
 
-    return false
+    return nil
+end
+
+function REP.IsFactionID(factionID)
+    return REP.NormalizeFactionID(factionID) != nil
 end
 
 function REP.Clamp(value)
@@ -58,7 +66,8 @@ function REP.GetStatus(value)
 end
 
 function REP.CreateStartingProfile(ownFactionID)
-    if (!REP.IsFactionID(ownFactionID)) then return nil end
+    ownFactionID = REP.NormalizeFactionID(ownFactionID)
+    if (!ownFactionID) then return nil end
 
     local profile = {}
 
