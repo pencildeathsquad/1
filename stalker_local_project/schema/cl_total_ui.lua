@@ -390,9 +390,9 @@ local function SLP_StyleTree(root)
         elseif class == "DModelPanel" or class == "ixModelPanel" then
             if not child.SLPModelStyled then
                 child.SLPModelStyled = true
-                child:SetAmbientLight(Color(190, 205, 178))
-                child:SetDirectionalLight(BOX_TOP, Color(225, 238, 210))
-                child:SetDirectionalLight(BOX_FRONT, Color(190, 215, 175))
+                child:SetAmbientLight(Color(205, 205, 195))
+                child:SetDirectionalLight(BOX_TOP, Color(245, 240, 225))
+                child:SetDirectionalLight(BOX_FRONT, Color(225, 220, 205))
                 child:SetColor(Color(255, 255, 255))
             end
         end
@@ -458,18 +458,18 @@ local function StyleCreationScreen(menu)
 
         factionDetails = factionPanel:Add("DPanel")
         factionPanel.SLPDetailsPanel = factionDetails
-        factionDetails:SetMouseInputEnabled(false)
+        factionDetails:SetMouseInputEnabled(true)
         factionTitle = factionDetails:Add("DLabel")
         factionTitle:SetFont("SLP_R1_SUB")
         factionTitle:SetPos(28, 30)
-        factionTitle:SetSize(700, 38)
+        factionTitle:SetSize(math.max(200, factionDetails:GetWide() - 56), 42)
         factionTitle:SetTextColor(color_white)
         factionTitle:SetExpensiveShadow(1, Color(0, 0, 0, 245))
 
         factionTag = factionDetails:Add("DLabel")
         factionTag:SetFont("SLP_R1_META")
         factionTag:SetPos(30, 72)
-        factionTag:SetSize(700, 26)
+        factionTag:SetSize(math.max(200, factionDetails:GetWide() - 60), 30)
         factionTag:SetTextColor(Color(205, 215, 198))
 
         factionScroll = factionDetails:Add("DScrollPanel")
