@@ -70,7 +70,7 @@ function V.GetSetForCharacter(character)
     local faction = ix.faction.indices[character:GetFaction()]
     if (!faction) then return nil end
 
-    return V.sets[faction.uniqueID]
+    return V.GetSet(faction.uniqueID)
 end
 
 -- Original Monolith voice lines. The filenames supplied by the project owner
