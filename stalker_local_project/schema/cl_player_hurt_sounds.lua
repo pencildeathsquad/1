@@ -5,6 +5,25 @@ if (!CLIENT) then return end
 local activeBySpeaker = setmetatable({}, {__mode = "k"})
 local activeChannels = {}
 
+-- Some stock HL2 pain sounds are emitted clientside (notably local player
+-- reactions), so suppress them here as well as on the server.
+local function IsDefaultPlayerPainSound(data)
+    if (!istable(data) or !IsValid(data.Entity) or !data.Entity:IsPlayer()) then
+        return false
+    end
+
+    local soundName = string.lower(tostring(data.OriginalSoundName or data.SoundName or ""))
+    return string.find(soundName, "pain", 1, true) != nil
+        or string.find(soundName, "drown", 1, true) != nil
+        or string.find(soundName, "burn", 1, true) != nil
+end
+
+hook.Add("EntityEmitSound", "SLP_SuppressStockPlayerPainSounds", function(data)
+    if (IsDefaultPlayerPainSound(data)) then
+        return false
+    end
+end)
+
 hook.Add("Think", "SLP_Pain_Update3DPositions", function()
     for channel, speaker in pairs(activeChannels) do
         if (!IsValid(channel)) then
