@@ -43,7 +43,7 @@ hook.Remove("CreateMenuButtons", "ixBusiness")
 local function IsInsideTabMenu(panel)
     local current = panel
     while IsValid(current) do
-        if current:GetClassName() == "ixMenu" then return true end
+        if current.SLP_TabContextMenu or current:GetClassName() == "ixMenu" then return true end
         current = current:GetParent()
     end
     return false
@@ -153,6 +153,11 @@ local function PatchMenuShell()
     -- Replace that source color after button creation; preserve native layout.
     if originalSetupTab then
         function menu:SetupTab(name, info, sectionParent)
+            -- Skip the Business tab at its source, regardless of plugin hook order.
+            if not sectionParent and string.lower(tostring(name)) == "business" then
+                return false, nil, nil
+            end
+
             local isDefault, button, subpanel = originalSetupTab(self, name, info, sectionParent)
             if IsValid(button) and button.SetBackgroundColor then
                 button:SetBackgroundColor(C.panel)
@@ -274,6 +279,40 @@ local function PatchScoreboard()
             if IsValid(self.description) then
                 self.description:SetFont("SLP_TabPlayerDescription")
                 self.description:SetTextColor(C.muted)
+            end
+
+            -- Helix creates the context menu from the portrait's right-click
+            -- callback. Rebuild that callback with a locally tagged DMenu so
+            -- the Helix skin wrappers can theme it without changing other menus.
+            if IsValid(self.icon) then
+                self.icon.DoRightClick = function()
+                    local client = self.player
+                    if not IsValid(client) then return end
+
+                    local menu = DermaMenu()
+                    menu.SLP_TabContextMenu = true
+                    menu:SetMinimumWidth(190)
+
+                    local profile = menu:AddOption(L("viewProfile"), function()
+                        if IsValid(client) then client:ShowProfile() end
+                    end)
+                    local copyID = menu:AddOption(L("copySteamID"), function()
+                        if IsValid(client) then
+                            SetClipboardText(client:IsBot() and client:EntIndex() or client:SteamID())
+                        end
+                    end)
+
+                    hook.Run("PopulateScoreboardPlayerMenu", client, menu)
+
+                    for _, option in ipairs(menu:GetChildren()) do
+                        if IsValid(option) and option.SetTextColor then
+                            option:SetTextColor(C.text)
+                            option:SetFont("SLP_TabPlayerDescription")
+                        end
+                    end
+
+                    menu:Open()
+                end
             end
         end
 
@@ -488,6 +527,15 @@ local function PatchHelixSkin()
         surface.DrawRect(0, 0, w, h)
         surface.SetDrawColor(panel:IsHovered() and C.accent or C.line)
         surface.DrawOutlinedRect(0, 0, w, h, 1)
+    end)
+
+    wrap("PaintMenu", function(self, panel, w, h)
+        surface.SetDrawColor(C.panel)
+        surface.DrawRect(0, 0, w, h)
+        surface.SetDrawColor(C.line)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(0, 0, w, 2)
     end)
 
     wrap("PaintMenuOption", function(self, panel, w, h)
