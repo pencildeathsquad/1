@@ -21,6 +21,8 @@ local TABS={
     {"КОНТАКТЫ","contacts"},{"СПРАВОЧНИК","guide"},{"РАДИО","radio"},{"СООБЩЕНИЯ","messages"},
     {"АРХИВ СООБЩЕНИЙ","personal_archive"}
 }
+local SLP_PDA_SOUND_MESSAGE = "slp/pda_message.mp3"
+local SLP_PDA_SOUND_EVENT = "slp/pda_event.mp3"
 local voiceActive = {}
 local notices = {}
 local PDAData = {posts={},guide={},notes={},personalArchive={},canModerate=false}
@@ -197,7 +199,7 @@ local function SLP_Notice(kind,author,title,body,model,faction)
     end
     close.DoClick=SLP_Click(function() if IsValid(panel) then panel:AlphaTo(0,.15,0,function(p) if IsValid(p) then p:Remove() end end) end end)
     activeBroadcasts[#activeBroadcasts+1]=panel
-    surface.PlaySound("buttons/button15.wav")
+    surface.PlaySound(SLP_PDA_SOUND_MESSAGE)
     timer.Simple(14,function() if IsValid(panel) then panel:AlphaTo(0,.35,0,function(p) if IsValid(p) then p:Remove() end end) end end)
     for i=#activeBroadcasts,1,-1 do
         if not IsValid(activeBroadcasts[i]) then table.remove(activeBroadcasts,i) end
@@ -462,7 +464,7 @@ local function OpenPDA()
             end
             MakeLabel(page,24,h-22,w-48,16,"ЛИЧНАЯ РЕПУТАЦИЯ ПЕРСОНАЖА // ДИАПАЗОН −1000 ... +1000","SLP_PDA_SMALL",C.muted)
         elseif id=="guide" then
-            local categories={"ГРУППИРОВКИ","МУТАНТЫ","АРТЕФАКТЫ","ОРУЖИЕ","БОЕПРИПАСЫ","СНАРЯЖЕНИЕ","АНОМАЛИИ","ЗАМЕТКИ"}
+            local categories={"ГРУППИРОВКИ","МУТАНТЫ","АРТЕФАКТЫ","АНОМАЛИИ","ОРУЖИЕ","БОЕПРИПАСЫ","СНАРЯЖЕНИЕ","ЛОКАЦИИ","ЯВЛЕНИЯ","ПРОЧЕЕ","ЗАМЕТКИ"}
             local selected="ГРУППИРОВКИ"
             local list=page:Add("DScrollPanel"); list:SetPos(22,126); list:SetSize(w-44,h-145)
             local function FillGuide()
@@ -664,6 +666,14 @@ end
 
 SLP_OpenPDA=OpenPDA
 net.Receive("SLP_PDA_Open",function() OpenPDA() end)
+net.Receive("SLP_PDA_Event",function()
+    local kind=net.ReadString()
+    local title=net.ReadString()
+    local body=net.ReadString()
+    surface.PlaySound(SLP_PDA_SOUND_EVENT)
+    SLP_Notice(kind,"СИСТЕМА",title,body,"","СЕТЬ ЗОНЫ")
+    chat.AddText(Color(194,192,184),"[СОБЫТИЕ] ",Color(220,220,210),title," — ",body)
+end)
 net.Receive("SLP_PDA_Data",function()
     PDAData=net.ReadTable() or {posts={},guide={},notes={},personalArchive={},canModerate=false}
     if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then ix.gui.slpPDA.SLPRefresh() end
@@ -680,6 +690,7 @@ end)
 net.Receive("SLP_PDA_Notify",function()
     local kind=net.ReadString(); local author=net.ReadString(); local title=net.ReadString()
     local body=net.ReadString(); local model=net.ReadString(); local faction=net.ReadString()
+    surface.PlaySound(SLP_PDA_SOUND_MESSAGE)
     SLP_Notice(kind,author,title,body,model,faction)
     if kind=="ОБЪЯВЛЕНИЕ" then
         chat.AddText(Color(166,190,105),"[ОБЪЯВЛЕНИЕ] ",Color(220,224,207),author,Color(145,158,127)," // ",Color(166,190,105),title or "",Color(220,224,207)," — ",body or "")
