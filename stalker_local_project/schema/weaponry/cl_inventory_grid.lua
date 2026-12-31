@@ -434,6 +434,13 @@ local function CreateInventory(container)
     portrait:SetCamPos(Vector(78, 0, 67))
     portrait:SetPaintBackgroundEnabled(false)
     portrait.LayoutEntity = function(_, ent) ent:SetAngles(Angle(0, 35, 0)) end
+    local portraitEntity = portrait:GetEntity()
+    if (IsValid(portraitEntity)) then
+        portraitEntity:SetSkin(client:GetSkin() or 0)
+        for i = 0, client:GetNumBodyGroups() - 1 do
+            portraitEntity:SetBodygroup(i, client:GetBodygroup(i))
+        end
+    end
 
     -- Grid frame + custom independent cell geometry.
     local gridFrame = AddPanel(root, 470, 230, 750, 850, scale)
