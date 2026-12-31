@@ -171,11 +171,8 @@ local function RegisterWeapon(className, swep)
     item.description = GetWeaponDescription(className, swep)
     item.model = swep.WorldModel or "models/weapons/w_pistol.mdl"
     item.class = className
-    item.weightGrams = A.GetWeaponWeight(className)
+    item.weightGrams, item.weightSource = A.GetWeaponWeight(className, swep)
 
-    if (!item.weightGrams) then
-        ErrorNoHalt("[SLP Weight] Missing weapon mass for " .. className .. "\\n")
-    end
     item.width = GetWeaponSlotSize(className, swep)
     item.height = 1
     item.category = "Оружие"
@@ -287,6 +284,14 @@ local function RegisterAmmo(entry)
     item.noBusiness = true
     item.ammo = ammoType
     item.ammoAmount = amount
+    -- Standard ammunition packages are always 100 g; launcher rounds use
+    -- approximate individual projectile mass where a single round is packed.
+    local SPECIAL_ROUND_MASS = {
+        ammo_m209 = 230,
+        ["ammo_og-7b"] = 2000,
+        ["ammo_vog-25"] = 278
+    }
+    item.weightGrams = SPECIAL_ROUND_MASS[ammoType] or 100
     item.useSound = "items/ammo_pickup.wav"
 
     function item:GetDescription()
