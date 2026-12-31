@@ -42,6 +42,51 @@ local PLATFORM_MASS = {
     svd = 4300, svu = 4000, wa2000 = 6500, vssk = 6000,
     m98b = 6000, m82 = 13500,
 
+    -- Individually mapped Anomaly pack classes that previously fell through
+    -- to slot-based estimates. Values are unloaded platform masses in grams.
+    -- Variant suffixes retain the base firearm mass unless the configuration
+    -- materially changes the weapon itself.
+    abakan = 3500,       -- AN-94
+    ace21 = 3400,        -- IWI ACE 21
+    aek973 = 3700,       -- AEK-973
+    ak = 3100,           -- AKM-family base class
+    ak101 = 3500,
+    ak102 = 3200,
+    ak103 = 3500,
+    ak104 = 3200,
+    ak105 = 3200,
+    aks = 3300,
+    aks74 = 3300,
+    bm16 = 3200,
+    bm16full = 3200,
+    colt1911 = 1100,
+    fn2000 = 3600,
+    fnp45 = 940,
+    fnx45 = 940,
+    fort = 950,          -- Fort-12
+    fort500 = 2900,      -- Fort-500 pump-action shotgun
+    g43 = 4100,
+    grach = 950,         -- MP-443
+    gsh18 = 590,
+    hk417 = 4100,
+    hpsa = 950,          -- HP-series pistol
+    k98 = 3900,          -- Karabiner 98k
+    oc33 = 1150,         -- Stechkin OTs-33 Pernach
+    sig220 = 850,
+    sig550 = 4100,
+    sig550luckygun = 4100,
+    sig550sniper = 4400, -- scoped/sniper configuration estimate
+    sig552 = 3200,
+    toz194 = 2900,
+    type63 = 3800,
+    usp = 770,
+    uspmatch = 850,
+    uspnimble = 770,
+    val = 2500,
+    valsk1 = 2500,
+    vihr = 2000,         -- SR-3 Vikhr
+    walter = 630,        -- Walther P99-class pistol
+
     -- Fictional / anomalous weapons use plausible gameplay estimates.
     gauss = 10000,
 
