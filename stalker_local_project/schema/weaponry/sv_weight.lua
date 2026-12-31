@@ -1,0 +1,107 @@
+-- S.T.A.L.K.E.R. the Local Project
+-- Server-authoritative carried-weight accounting.
+-- Equipped weapons remain inventory items in Helix, so each item is counted once.
+-- Magazine/reserve ammunition mass transfer is intentionally deferred.
+
+if (!SERVER or !ix or !ix.item) then return end
+
+Schema = Schema or {}
+Schema.AnomalyArsenal = Schema.AnomalyArsenal or {}
+local A = Schema.AnomalyArsenal
+
+util.AddNetworkString("SLP_WeightSync")
+
+local CARRY_LIMIT_GRAMS = 40000
+A.CarryLimitGrams = CARRY_LIMIT_GRAMS
+
+function A.GetCharacterWeight(character)
+    if (!character or !character.GetInventory) then
+        return 0
+    end
+
+    local inventory = character:GetInventory()
+
+    if (!inventory or !inventory.Iter) then
+        return 0
+    end
+
+    local total = 0
+
+    for item in inventory:Iter() do
+        if (item) then
+            local grams = math.floor(tonumber(item.weightGrams) or 0)
+
+            if (grams > 0) then
+                total = total + grams
+            end
+        end
+    end
+
+    return total
+end
+
+local function SendWeight(client, force)
+    if (!IsValid(client) or !client:IsPlayer()) then return end
+
+    local character = client:GetCharacter()
+    if (!character) then return end
+
+    local grams = A.GetCharacterWeight(character)
+
+    if (!force and client.slpWeightLastSent == grams) then
+        return
+    end
+
+    client.slpWeightLastSent = grams
+
+    net.Start("SLP_WeightSync")
+        net.WriteUInt(grams, 32)
+        net.WriteUInt(CARRY_LIMIT_GRAMS, 32)
+    net.Send(client)
+end
+
+-- Polling is deliberate in this first pass: it also catches custom item actions
+-- and weapon equip/drop callbacks without patching Helix or the working arsenal.
+timer.Create("SLP_WeightSync", 0.5, 0, function()
+    for _, client in ipairs(player.GetAll()) do
+        SendWeight(client, false)
+    end
+end)
+
+hook.Add("PlayerLoadedCharacter", "SLP_WeightInitialSync", function(client)
+    client.slpWeightLastSent = nil
+    timer.Simple(0.25, function()
+        if (IsValid(client)) then
+            SendWeight(client, true)
+        end
+    end)
+end)
+
+hook.Add("PlayerSpawn", "SLP_WeightSpawnSync", function(client)
+    timer.Simple(1, function()
+        if (IsValid(client)) then
+            SendWeight(client, true)
+        end
+    end)
+end)
+
+if (ix.command) then
+    ix.command.Add("SLPWeight", {
+        description = "Показать текущий переносимый вес персонажа.",
+        OnRun = function(self, client)
+            local character = client:GetCharacter()
+
+            if (!character) then
+                return "Персонаж не найден."
+            end
+
+            local grams = A.GetCharacterWeight(character)
+            local kilograms = grams / 1000
+            local limit = CARRY_LIMIT_GRAMS / 1000
+
+            return string.format("Переносимый вес: %.2f / %.2f кг (%d г).", kilograms, limit, grams)
+        end
+    })
+end
+
+print("[SLP Weight] Server weight accounting loaded (40 kg carry reference).")
