@@ -268,8 +268,13 @@ local function CreateInventoryLayout(container)
     local artifactWidth = math.floor((leftWidth - 28 - artifactGap * 4) / 5)
     local artifactHeight = math.min(104, math.floor(contentHeight * 0.14))
 
-    draw.SimpleText("АРТЕФАКТЫ / ПОЯС", "SLP_InventorySlotTitle",
-        14, artifactTop - 27, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+    local artifactLabel = left:Add("DPanel")
+    artifactLabel:SetPos(14, artifactTop - 29)
+    artifactLabel:SetSize(leftWidth - 28, 22)
+    artifactLabel.Paint = function(_, w, h)
+        draw.SimpleText("АРТЕФАКТЫ / ПОЯС", "SLP_InventorySlotTitle",
+            0, 0, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+    end
 
     for i = 1, 5 do
         CreateArtifactSlot(left, i,
