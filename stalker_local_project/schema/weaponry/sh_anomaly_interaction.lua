@@ -216,8 +216,7 @@ for className, uniqueID in pairs(A.Weapons or {}) do
         item.caliber = GetAmmoLabel(item.ammoType)
 
         if (!isstring(item.description) or item.description == "") then
-            item.description = (isstring(swep.Description) and swep.Description != "") and swep.Description or
-                "Образец стрелкового оружия, встречающийся в Зоне. Подробные сведения о происхождении отсутствуют."
+            item.description = tostring(swep.PrintName or className) .. " — полевой образец вооружения, используемый сталкерами в условиях Зоны."
         end
 
         if (CLIENT) then
