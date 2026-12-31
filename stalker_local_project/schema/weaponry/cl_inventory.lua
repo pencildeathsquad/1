@@ -1,227 +1,239 @@
 -- S.T.A.L.K.E.R. the Local Project
--- Stalker-style two-column inventory composition.
--- Keeps Helix's native ixInventory grid, item icons, drag/drop, context actions and bag windows.
+-- Full-screen inventory composition based on INVENTAR.jpg.
+-- The artwork is only a background: all inventory items and actions remain native Helix panels.
 
 if (!CLIENT) then return end
 
--- Replace only the stock inventory tab registration. The ixInventory panel itself
--- remains native and is embedded unchanged inside this layout.
-hook.Remove("CreateMenuButtons", "ixInventory")
+local DESIGN_SIZE = 1248
+local MAT_INVENTORY = Material("stalker_local_project/inventory_background.jpg", "smooth")
 
 local COLORS = {
-    background = Color(12, 14, 12, 245),
-    panel = Color(24, 27, 23, 245),
-    panelAlt = Color(18, 21, 18, 245),
-    border = Color(105, 103, 83, 150),
-    borderSoft = Color(105, 103, 83, 75),
     text = Color(224, 221, 204),
-    muted = Color(151, 151, 132),
+    muted = Color(151, 148, 135),
     accent = Color(184, 105, 54),
     accentBright = Color(218, 139, 77),
-    locked = Color(118, 119, 105),
-    lockedDark = Color(55, 59, 51)
+    locked = Color(135, 136, 121),
+    lockedDark = Color(25, 28, 24),
+    outline = Color(184, 105, 54, 170)
 }
 
-surface.CreateFont("SLP_InventorySection", {
+local FACTION_BADGES = {
+    singles = "01_singles",
+    bandits = "02_bandits",
+    renegades = "03_renegades",
+    monolith = "04_monolith",
+    oksoop = "05_oksoop",
+    dolg = "06_dolg",
+    freedom = "07_freedom",
+    clear_sky = "09_clear_sky",
+    dark_sky = "10_dark_sky",
+    sin = "11_sin",
+    mercenaries = "12_mercenaries",
+    unknown = "13_unknown"
+}
+
+surface.CreateFont("SLP_InventoryHeaderName", {
     font = "Roboto Condensed",
-    size = 21,
+    size = 31,
     weight = 900,
     antialias = true,
     extended = true
 })
 
-surface.CreateFont("SLP_InventorySlotTitle", {
+surface.CreateFont("SLP_InventoryHeaderMeta", {
     font = "Roboto Condensed",
-    size = 17,
+    size = 19,
     weight = 800,
     antialias = true,
     extended = true
 })
 
-surface.CreateFont("SLP_InventorySlotStatus", {
-    font = "Roboto",
-    size = 12,
-    weight = 600,
-    antialias = true,
-    extended = true
-})
-
-surface.CreateFont("SLP_InventoryName", {
+surface.CreateFont("SLP_InventorySmall", {
     font = "Roboto Condensed",
-    size = 29,
-    weight = 900,
-    antialias = true,
-    extended = true
-})
-
-surface.CreateFont("SLP_InventoryDetails", {
-    font = "Roboto Condensed",
-    size = 18,
+    size = 14,
     weight = 700,
     antialias = true,
     extended = true
 })
 
-surface.CreateFont("SLP_InventoryLock", {
+surface.CreateFont("SLP_InventoryArtifact", {
     font = "Arial",
-    size = 30,
-    weight = 700,
+    size = 31,
+    weight = 800,
     antialias = true,
     extended = true
 })
 
-local function DrawPanel(w, h, fill, border)
-    surface.SetDrawColor(fill)
-    surface.DrawRect(0, 0, w, h)
-
-    surface.SetDrawColor(border or COLORS.border)
-    surface.DrawOutlinedRect(0, 0, w, h, 1)
+local function Scale(value, scale)
+    return math.floor(value * scale + 0.5)
 end
 
 local function GetCharacterInfo(client)
     local character = IsValid(client) and client:GetCharacter()
     if (!character) then
-        return "Неизвестный сталкер", "Без группировки", "Новичок", COLORS.accent
+        return "Неизвестный сталкер", "Без группировки", "Новичок", COLORS.accent, "unknown", 0
     end
 
     local name = character:GetName() or client:Name()
     local faction = ix.faction.indices and ix.faction.indices[character:GetFaction()] or nil
     local factionName = faction and faction.name or "Неизвестная группировка"
     local factionColor = faction and IsColor(faction.color) and faction.color or COLORS.accent
+    local factionID = faction and faction.uniqueID or "unknown"
     local rankName = "Новичок"
 
     if (SLP and SLP.Ranks and isfunction(SLP.Ranks.GetPlayerRank)) then
         local rank = SLP.Ranks.GetPlayerRank(client)
         if (istable(rank) and isstring(rank.name)) then
             rankName = rank.name
+        elseif (isstring(rank)) then
+            rankName = rank
         end
     end
 
-    return name, factionName, rankName, factionColor
+    local money = isfunction(character.GetMoney) and tonumber(character:GetMoney()) or 0
+    return name, factionName, rankName, factionColor, factionID, money or 0
 end
 
-local function CreatePlayerPortrait(parent, client, size)
-    local frame = parent:Add("DPanel")
-    frame:SetSize(size, size)
-    frame.Paint = function(_, w, h)
-        DrawPanel(w, h, COLORS.panelAlt, COLORS.border)
-        surface.SetDrawColor(COLORS.accent.r, COLORS.accent.g, COLORS.accent.b, 100)
-        surface.DrawRect(0, h - 3, w, 3)
+local function AddTransparentPanel(parent, x, y, w, h, scale, tooltip)
+    local panel = parent:Add("DPanel")
+    panel:SetPos(Scale(x, scale), Scale(y, scale))
+    panel:SetSize(Scale(w, scale), Scale(h, scale))
+    panel:SetBackgroundColor(Color(0, 0, 0, 0))
+    if (tooltip) then
+        panel:SetTooltip(tooltip)
+    end
+    return panel
+end
+
+local function CreateEquipmentSlot(root, scale, x, y, w, h, title, slotType, tooltip)
+    local slot = AddTransparentPanel(root, x, y, w, h, scale, tooltip)
+
+    slot.Paint = function(self, width, height)
+        if (self:IsHovered()) then
+            surface.SetDrawColor(184, 105, 54, 24)
+            surface.DrawRect(2, 2, width - 4, height - 4)
+            surface.SetDrawColor(COLORS.outline)
+            surface.DrawOutlinedRect(2, 2, width - 4, height - 4, 2)
+        end
+
+        draw.SimpleText(title, "SLP_InventorySmall",
+            width * 0.5, 7, COLORS.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+
+        local cx = width * 0.5
+        local cy = height * 0.48
+
+        if (slotType == "head") then
+            local radius = math.max(13, math.floor(math.min(width, height) * 0.105))
+            surface.SetDrawColor(155, 151, 132, 145)
+            surface.DrawCircle(cx, cy - radius * 0.35, radius,
+                155, 151, 132, 145)
+            draw.RoundedBox(5, cx - radius * 0.95, cy + radius * 0.85,
+                radius * 1.9, radius * 1.1, Color(90, 91, 77, 110))
+        else
+            local torsoW = math.min(width * 0.48, height * 0.58)
+            local torsoH = math.min(height * 0.40, 100 * scale)
+            draw.RoundedBox(7, cx - torsoW * 0.5, cy - torsoH * 0.25,
+                torsoW, torsoH, Color(90, 91, 77, 105))
+            draw.RoundedBox(5, cx - torsoW * 0.5 - torsoW * 0.23, cy - torsoH * 0.1,
+                torsoW * 0.22, torsoH * 0.62, Color(90, 91, 77, 95))
+            draw.RoundedBox(5, cx + torsoW * 0.5, cy - torsoH * 0.1,
+                torsoW * 0.22, torsoH * 0.62, Color(90, 91, 77, 95))
+        end
+
+        draw.SimpleText("ПУСТО", "SLP_InventorySmall",
+            cx, height - 20, COLORS.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 
-    local model = frame:Add("DModelPanel")
-    model:SetPos(4, 4)
-    model:SetSize(size - 8, size - 8)
-    model:SetFOV(27)
-    model:SetLookAt(Vector(0, 0, 39))
-    model:SetCamPos(Vector(53, 0, 40))
-    model:SetModel(IsValid(client) and client:GetModel() or "models/player/kleiner.mdl")
-    model.LayoutEntity = function(_, entity)
+    return slot
+end
+
+local function CreateArtifactSlot(root, scale, index, x, y, w, h)
+    local tooltip = "Ячейка артефакта закрыта. Она откроется после появления костюмов или поясов с контейнерами для артефактов."
+    local slot = AddTransparentPanel(root, x, y, w, h, scale, tooltip)
+
+    slot.Paint = function(self, width, height)
+        if (self:IsHovered()) then
+            surface.SetDrawColor(184, 105, 54, 28)
+            surface.DrawRect(2, 2, width - 4, height - 4)
+            surface.SetDrawColor(COLORS.outline)
+            surface.DrawOutlinedRect(2, 2, width - 4, height - 4, 2)
+        end
+
+        draw.SimpleText("☢", "SLP_InventoryArtifact",
+            width * 0.5, height * 0.38, COLORS.locked, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText("ЗАКРЫТО", "SLP_InventorySmall",
+            width * 0.5, height - 15, COLORS.locked, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+
+    return slot
+end
+
+local function CreatePortrait(root, client, scale)
+    local portrait = root:Add("DModelPanel")
+    portrait:SetPos(Scale(565, scale), Scale(22, scale))
+    portrait:SetSize(Scale(119, scale), Scale(96, scale))
+    portrait:SetModel(IsValid(client) and client:GetModel() or "models/player/kleiner.mdl")
+    portrait:SetFOV(28)
+    portrait:SetLookAt(Vector(0, 0, 39))
+    portrait:SetCamPos(Vector(54, 0, 40))
+    portrait:SetPaintBackgroundEnabled(false)
+    portrait:SetAmbientLight(Color(190, 190, 190))
+    portrait.LayoutEntity = function(_, entity)
         entity:SetAngles(Angle(0, 35, 0))
     end
 
-    local entity = model:GetEntity()
+    local entity = portrait:GetEntity()
     if (IsValid(entity) and IsValid(client)) then
         entity:SetSkin(client:GetSkin() or 0)
-
         for i = 0, client:GetNumBodyGroups() - 1 do
             entity:SetBodygroup(i, client:GetBodygroup(i))
         end
     end
 
-    return frame
+    return portrait
 end
 
-local function CreateEquipmentSlot(parent, title, slotType, x, y, w, h)
-    local slot = parent:Add("DPanel")
-    slot:SetPos(x, y)
-    slot:SetSize(w, h)
-    slot:SetTooltip(slotType == "head"
-        and "Слот головного убора. Предметы и бонусы будут подключены после разработки системы экипировки."
-        or "Слот костюма. Костюмы и их характеристики будут подключены после разработки системы предметов.")
+local function CreateCharacterHeader(root, client, scale)
+    local name, factionName, rankName, factionColor, factionID, money = GetCharacterInfo(client)
 
-    slot.Paint = function(_, width, height)
-        DrawPanel(width, height, COLORS.panel, COLORS.border)
-        surface.SetDrawColor(COLORS.accent.r, COLORS.accent.g, COLORS.accent.b, 65)
-        surface.DrawRect(0, 0, width, 3)
+    CreatePortrait(root, client, scale)
 
-        draw.SimpleText(title, "SLP_InventorySlotTitle",
-            width * 0.5, 15, COLORS.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+    local info = AddTransparentPanel(root, 692, 22, 317, 95, scale)
+    info.Paint = function(_, width, height)
+        draw.SimpleText(name, "SLP_InventoryHeaderName",
+            0, 2, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(factionName, "SLP_InventoryHeaderMeta",
+            2, 43, factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText("РАНГ: " .. string.upper(rankName), "SLP_InventoryHeaderMeta",
+            2, 68, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+    end
 
-        local centerX = width * 0.5
-        local centerY = height * 0.49
+    local badgePanel = AddTransparentPanel(root, 1026, 16, 210, 151, scale)
+    local badgeName = FACTION_BADGES[factionID]
+    local badgeMaterial = badgeName and Material("stalker_local_project/factions/" .. badgeName .. ".png", "smooth") or nil
 
-        if (slotType == "head") then
-            surface.SetDrawColor(COLORS.muted.r, COLORS.muted.g, COLORS.muted.b, 120)
-            surface.DrawCircle(centerX, centerY - 12, math.max(15, math.min(width, height) * 0.12),
-                COLORS.muted.r, COLORS.muted.g, COLORS.muted.b, COLORS.muted.a)
-            draw.RoundedBox(4, centerX - 18, centerY + 9, 36, 15, COLORS.lockedDark)
+    badgePanel.Paint = function(_, width, height)
+        if (badgeMaterial and !badgeMaterial:IsError()) then
+            surface.SetMaterial(badgeMaterial)
+            surface.SetDrawColor(255, 255, 255, 225)
+            local badgeSize = math.min(width * 0.62, height * 0.72)
+            surface.DrawTexturedRect((width - badgeSize) * 0.5, 4, badgeSize, badgeSize)
         else
-            draw.RoundedBox(8, centerX - 30, centerY - 22, 60, 72, COLORS.lockedDark)
-            draw.RoundedBox(5, centerX - 45, centerY - 17, 18, 42, COLORS.lockedDark)
-            draw.RoundedBox(5, centerX + 27, centerY - 17, 18, 42, COLORS.lockedDark)
+            draw.SimpleText("☢", "SLP_InventoryArtifact",
+                width * 0.5, height * 0.43, factionColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
 
-        draw.SimpleText("НЕ ЭКИПИРОВАНО", "SLP_InventorySlotStatus",
-            centerX, height - 31, COLORS.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText(string.upper(factionID), "SLP_InventorySmall",
+            width * 0.5, height - 17, factionColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 
-    return slot
-end
-
-local function CreateArtifactSlot(parent, index, x, y, w, h)
-    local slot = parent:Add("DPanel")
-    slot:SetPos(x, y)
-    slot:SetSize(w, h)
-    slot:SetTooltip("Ячейка артефакта закрыта. Откроется при экипировке подходящего костюма или пояса с контейнером для артефактов.")
-
-    slot.Paint = function(_, width, height)
-        DrawPanel(width, height, Color(20, 23, 19, 245), COLORS.borderSoft)
-
-        surface.SetDrawColor(COLORS.lockedDark)
-        surface.DrawRect(3, 3, width - 6, height - 6)
-
-        draw.SimpleText("☢", "SLP_InventoryLock",
-            width * 0.5, height * 0.40, COLORS.locked, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-
-        draw.SimpleText("ЗАКРЫТО", "SLP_InventorySlotStatus",
-            width * 0.5, height - 17, COLORS.locked, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-
-        draw.SimpleText(string.format("%02d", index), "DermaDefault",
-            5, 4, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+    local moneyPanel = AddTransparentPanel(root, 558, 121, 461, 44, scale)
+    moneyPanel.Paint = function(_, width, height)
+        draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLP_InventorySmall",
+            8, height * 0.5, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(string.Comma(math.floor(money)) .. " RU", "SLP_InventoryHeaderMeta",
+            width - 12, height * 0.5, COLORS.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     end
-
-    return slot
-end
-
-local function CreatePlayerHeader(parent, client, width)
-    local header = parent:Add("DPanel")
-    header:SetPos(0, 0)
-    header:SetSize(width, 132)
-
-    local name, factionName, rankName, factionColor = GetCharacterInfo(client)
-    header.Paint = function(_, w, h)
-        DrawPanel(w, h, COLORS.panel, COLORS.border)
-        surface.SetDrawColor(factionColor)
-        surface.DrawRect(0, 0, 4, h)
-        surface.SetDrawColor(COLORS.borderSoft)
-        surface.DrawRect(126, h - 1, w - 126, 1)
-
-        draw.SimpleText("ЛИЧНОЕ ДЕЛО СТАЛКЕРА", "SLP_InventorySlotStatus",
-            142, 17, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-
-        draw.SimpleText(name, "SLP_InventoryName",
-            140, 38, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-
-        draw.SimpleText(factionName, "SLP_InventoryDetails",
-            142, 82, factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-
-        draw.SimpleText("РАНГ: " .. string.upper(rankName), "SLP_InventoryDetails",
-            142, 105, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-    end
-
-    CreatePlayerPortrait(header, client, 116):SetPos(8, 8)
-    return header
 end
 
 local function CreateInventoryLayout(container)
@@ -229,128 +241,101 @@ local function CreateInventoryLayout(container)
     local character = IsValid(client) and client:GetCharacter()
     if (!character) then return end
 
-    local width, height = container:GetSize()
-    local margin = 12
-    local gap = 14
-    local leftWidth = math.floor((width - margin * 2 - gap) * 0.31)
-    local rightWidth = width - margin * 2 - gap - leftWidth
-    local contentHeight = height - margin * 2
+    local availableW, availableH = container:GetSize()
+    local size = math.floor(math.min(availableW, availableH) * 0.985)
+    size = math.max(400, size)
 
     local root = container:Add("DPanel")
-    root:SetPos(0, 0)
-    root:SetSize(width, height)
-    root.Paint = function(_, w, h)
-        surface.SetDrawColor(COLORS.background)
-        surface.DrawRect(0, 0, w, h)
+    root:SetSize(size, size)
+    root:SetPos(math.floor((availableW - size) * 0.5), math.floor((availableH - size) * 0.5))
+    root.SLPScale = size / DESIGN_SIZE
+    root.Paint = function(_, width, height)
+        if (!MAT_INVENTORY:IsError()) then
+            surface.SetMaterial(MAT_INVENTORY)
+            surface.SetDrawColor(255, 255, 255, 255)
+            surface.DrawTexturedRect(0, 0, width, height)
+        else
+            surface.SetDrawColor(10, 12, 10, 255)
+            surface.DrawRect(0, 0, width, height)
+            draw.SimpleText("INVENTAR.jpg не загружен", "DermaDefaultBold",
+                width * 0.5, height * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
     end
 
-    local left = root:Add("DPanel")
-    left:SetPos(margin, margin)
-    left:SetSize(leftWidth, contentHeight)
-    left.Paint = function(_, w, h)
-        DrawPanel(w, h, COLORS.panelAlt, COLORS.borderSoft)
-        draw.SimpleText("ЭКИПИРОВКА", "SLP_InventorySection",
-            14, 13, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        surface.SetDrawColor(COLORS.accent)
-        surface.DrawRect(14, 42, 74, 2)
+    ix.gui.slpInventoryRoot = root
+    root.OnRemove = function()
+        if (ix.gui.slpInventoryRoot == root) then
+            ix.gui.slpInventoryRoot = nil
+        end
     end
 
-    local slotGap = 9
-    local slotTop = 55
-    local slotWidth = math.floor((leftWidth - 28 - slotGap) * 0.5)
-    local slotHeight = math.min(245, math.floor(contentHeight * 0.29))
+    local scale = root.SLPScale
 
-    CreateEquipmentSlot(left, "ГОЛОВА", "head", 14, slotTop, slotWidth, slotHeight)
-    CreateEquipmentSlot(left, "ТОРС", "torso", 14 + slotWidth + slotGap, slotTop,
-        slotWidth, slotHeight)
+    -- The central head and torso cells are placeholders until the equipment/item
+    -- system is introduced. Their hit areas and tooltips are already in place.
+    CreateEquipmentSlot(root, scale, 185, 16, 173, 184, "ГОЛОВА", "head",
+        "Слот головного убора. Система экипировки и бонусов будет подключена отдельным этапом.")
+    CreateEquipmentSlot(root, scale, 185, 208, 173, 291, "ТОРС", "torso",
+        "Слот костюма. Костюмы, характеристики и бонусы будут подключены отдельным этапом.")
 
-    local artifactTop = slotTop + slotHeight + 43
-    local artifactGap = 5
-    local artifactWidth = math.floor((leftWidth - 28 - artifactGap * 4) / 5)
-    local artifactHeight = math.min(104, math.floor(contentHeight * 0.14))
-
-    local artifactLabel = left:Add("DPanel")
-    artifactLabel:SetPos(14, artifactTop - 29)
-    artifactLabel:SetSize(leftWidth - 28, 22)
-    artifactLabel.Paint = function(_, w, h)
-        draw.SimpleText("АРТЕФАКТЫ / ПОЯС", "SLP_InventorySlotTitle",
-            0, 0, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-    end
-
+    -- Five belt/artifact cells. They remain locked until a suitable suit or belt exists.
+    local artifactXs = {29, 128, 227, 326, 425}
     for i = 1, 5 do
-        CreateArtifactSlot(left, i,
-            14 + (i - 1) * (artifactWidth + artifactGap),
-            artifactTop, artifactWidth, artifactHeight)
+        CreateArtifactSlot(root, scale, i, artifactXs[i], 789, 92, 95)
     end
 
-    local noteY = artifactTop + artifactHeight + 18
-    local note = left:Add("DPanel")
-    note:SetPos(14, noteY)
-    note:SetSize(leftWidth - 28, 62)
-    note.Paint = function(_, w, h)
-        surface.SetDrawColor(COLORS.borderSoft)
-        surface.DrawRect(0, 0, w, 1)
-        draw.SimpleText("ОТКРЫТИЕ ЯЧЕЕК", "SLP_InventorySlotStatus",
-            0, 9, COLORS.accentBright, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.DrawText("Костюм или пояс с контейнером для артефактов.",
-            "SLP_InventorySlotStatus", 0, 28, COLORS.muted, TEXT_ALIGN_LEFT)
-    end
+    CreateCharacterHeader(root, client, scale)
 
-    local right = root:Add("DPanel")
-    right:SetPos(margin + leftWidth + gap, margin)
-    right:SetSize(rightWidth, contentHeight)
-    right.Paint = function(_, w, h)
-        DrawPanel(w, h, COLORS.panelAlt, COLORS.borderSoft)
-    end
+    local inventory = character:GetInventory()
+    if (!inventory) then return end
 
-    CreatePlayerHeader(right, client, rightWidth)
+    local invWidth, invHeight = inventory:GetSize()
+    local gridX, gridY = 555, 184
+    local gridW, gridH = 634, 930
+    local iconSize = math.floor(math.min(
+        (Scale(gridW, scale) - 8) / math.max(invWidth, 1),
+        (Scale(gridH, scale) - 10) / math.max(invHeight, 1)
+    ))
 
-    local canvasTop = 144
-    local canvasHeight = contentHeight - canvasTop - 8
-    local canvas = right:Add("DTileLayout")
-    canvas:SetPos(8, canvasTop)
-    canvas:SetSize(rightWidth - 16, canvasHeight)
+    local canvas = root:Add("DTileLayout")
+    canvas:SetPos(Scale(gridX, scale), Scale(gridY, scale))
+    canvas:SetSize(Scale(gridW, scale), Scale(gridH, scale))
     canvas:SetBorder(0)
-    canvas:SetSpaceX(10)
-    canvas:SetSpaceY(10)
+    canvas:SetSpaceX(0)
+    canvas:SetSpaceY(0)
+    canvas.Paint = nil
 
-    -- Match Helix's native menu setup: defer layout until the main grid and
-    -- its item icons have been populated.
-    local canvasLayout = canvas.PerformLayout
+    local oldLayout = canvas.PerformLayout
     canvas.PerformLayout = nil
     ix.gui.menuInventoryContainer = canvas
 
-    local inventory = character:GetInventory()
-    if (!inventory) then
-        canvas.PerformLayout = canvasLayout
-        return
-    end
-
-    local inventoryWidth, inventoryHeight = inventory:GetSize()
-    local availableWidth = canvas:GetWide() - 20
-    local availableHeight = canvas:GetTall() - 58
-    local iconSize = math.floor(math.min(
-        availableWidth / math.max(inventoryWidth, 1),
-        availableHeight / math.max(inventoryHeight, 1),
-        96
-    ))
-    iconSize = math.max(40, iconSize)
-
     local panel = canvas:Add("ixInventory")
+    panel:SetPos(0, 0)
     panel:SetIconSize(iconSize)
     panel:SetDraggable(false)
     panel:SetSizable(false)
     panel:SetTitle(nil)
     panel.bNoBackgroundBlur = true
     panel.childPanels = {}
-    panel.Paint = function(_, w, h)
-        DrawPanel(w, h, COLORS.panel, COLORS.border)
-    end
+    panel.SLPBackgroundMode = true
+    panel.Paint = function() end
 
     ix.gui.inv1 = panel
     panel:SetInventory(inventory)
 
-    -- Keep Helix bag inventories working in the same tile canvas.
+    -- The template already contains the slot outlines. Keep the real Helix slot
+    -- panels for hit-testing and drop targets, but let the artwork draw their borders.
+    if (panel.slots) then
+        for _, column in pairs(panel.slots) do
+            for _, slot in pairs(column) do
+                if (IsValid(slot)) then
+                    slot.Paint = function() end
+                end
+            end
+        end
+    end
+
+    -- Keep native bag/container windows working through Helix's original View action.
     if (ix.option.Get("openBags", true) and inventory.GetItems) then
         for _, item in pairs(inventory:GetItems()) do
             if (item.isBag and item.functions and item.functions.View
@@ -360,10 +345,14 @@ local function CreateInventoryLayout(container)
         end
     end
 
-    canvas.PerformLayout = canvasLayout
+    canvas.PerformLayout = oldLayout
     canvas:Layout()
+
+    root.SLPInventoryPanel = panel
+    root.SLPInventoryCanvas = canvas
 end
 
+hook.Remove("CreateMenuButtons", "ixInventory")
 hook.Add("CreateMenuButtons", "SLP_StalkerInventory", function(tabs)
     if (hook.Run("CanPlayerViewInventory") == false) then
         return
@@ -377,4 +366,4 @@ hook.Add("CreateMenuButtons", "SLP_StalkerInventory", function(tabs)
     }
 end)
 
-print("[SLP Inventory] Stalker-style two-column inventory layout loaded.")
+print("[SLP Inventory] INVENTAR.jpg interactive layout loaded.")
