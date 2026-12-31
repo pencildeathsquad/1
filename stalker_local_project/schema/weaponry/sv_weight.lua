@@ -21,7 +21,7 @@ function A.GetCharacterWeight(character)
 
     local inventory = character:GetInventory()
 
-    if (!inventory or !inventory.Iter) then
+    if (!inventory or !inventory.GetItems) then
         return 0
     end
 
@@ -120,7 +120,7 @@ end
                 local total = 0
                 local seen = {}
 
-                for item in inventory:Iter() do
+                for _, item in pairs(inventory:GetItems()) do
                     if (item) then
                         local grams = math.floor(tonumber(item.weightGrams) or 0)
                         total = total + math.max(grams, 0)
