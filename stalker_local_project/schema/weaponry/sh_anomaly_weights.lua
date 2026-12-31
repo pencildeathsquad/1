@@ -21,7 +21,7 @@ local PLATFORM_MASS = {
     huntingknife = 280, tacticalknife = 320, axe = 450, hatchet = 400,
 
     -- Submachine guns.
-    kiparis = 1600, vz61 = 1300, pp2000 = 1500, p90 = 3000,
+    kiparis = 1600, vz61 = 1300, pp2000 = 1500, p90 = 2800,
     bizon = 2700, vityaz = 2800, mp5 = 2800, mp7 = 1900,
     ump = 2300, ppsh = 3700,
 
