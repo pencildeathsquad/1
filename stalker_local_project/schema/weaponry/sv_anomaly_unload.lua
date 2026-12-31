@@ -3,7 +3,7 @@
 -- This is an additive layer: it does not replace weapon registration,
 -- equip/drop handlers, ground interactions, or the existing weapon base.
 
-if (!SERVER or !ix or !ix.item or !Schema or !Schema.AnomalyArsenal) then return end
+if (!ix or !ix.item or !Schema or !Schema.AnomalyArsenal) then return end
 
 local A = Schema.AnomalyArsenal
 
@@ -177,4 +177,6 @@ for _, uniqueID in pairs(A.Weapons or {}) do
     end
 end
 
-print("[SLP Arsenal] Safe magazine unloading actions loaded.")
+if (SERVER) then
+    print("[SLP Arsenal] Safe magazine unloading actions loaded.")
+end
