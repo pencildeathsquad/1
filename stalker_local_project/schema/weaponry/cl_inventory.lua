@@ -153,7 +153,8 @@ local function CreateEquipmentSlot(parent, title, slotType, x, y, w, h)
 
         if (slotType == "head") then
             surface.SetDrawColor(COLORS.muted.r, COLORS.muted.g, COLORS.muted.b, 120)
-            surface.DrawCircle(centerX, centerY - 12, math.max(15, math.min(width, height) * 0.12), COLORS.muted)
+            surface.DrawCircle(centerX, centerY - 12, math.max(15, math.min(width, height) * 0.12),
+                COLORS.muted.r, COLORS.muted.g, COLORS.muted.b, COLORS.muted.a)
             draw.RoundedBox(4, centerX - 18, centerY + 9, 36, 15, COLORS.lockedDark)
         else
             draw.RoundedBox(8, centerX - 30, centerY - 22, 60, 72, COLORS.lockedDark)
