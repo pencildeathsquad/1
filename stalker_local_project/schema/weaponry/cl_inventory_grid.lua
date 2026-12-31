@@ -342,6 +342,12 @@ local function CreateInventory(container)
 
     local availableW, availableH = container:GetSize()
     local scale = math.min(availableW / DESIGN_W, availableH / DESIGN_H, 1)
+
+    surface.CreateFont("SLPGridTitle", {font="Roboto Condensed", size=math.max(15, S(22, scale)), weight=900, antialias=true, extended=true})
+    surface.CreateFont("SLPGridText", {font="Roboto Condensed", size=math.max(12, S(17, scale)), weight=800, antialias=true, extended=true})
+    surface.CreateFont("SLPGridSmall", {font="Roboto Condensed", size=math.max(10, S(13, scale)), weight=700, antialias=true, extended=true})
+    surface.CreateFont("SLPGridBig", {font="Roboto Condensed", size=math.max(18, S(29, scale)), weight=900, antialias=true, extended=true})
+
     local root = container:Add("DPanel")
     root:SetSize(S(DESIGN_W, scale), S(DESIGN_H, scale))
     root:SetPos(math.floor((availableW - root:GetWide()) * 0.5), math.floor((availableH - root:GetTall()) * 0.5))
@@ -434,8 +440,10 @@ local function CreateInventory(container)
     gridFrame.Paint = function(_, w, h) PaintFrame(gridFrame, w, h, "РЮКЗАК", scale) end
 
     local canvas = AddPanel(root, GRID.x, GRID.y, 0, 0, scale)
-    canvas:SetSize(S(GRID.columns * GRID.cellW + (GRID.columns - 1) * GRID.gapX, scale),
-        S(GRID.rows * GRID.cellH + (GRID.rows - 1) * GRID.gapY, scale))
+    local canvasW, canvasH = math.max(0, GRID.columns - 1) * S(GRID.gapX, scale), math.max(0, GRID.rows - 1) * S(GRID.gapY, scale)
+    for i = 1, GRID.columns do canvasW = canvasW + S((GRID.columnWidths and GRID.columnWidths[i]) or GRID.cellW, scale) end
+    for i = 1, GRID.rows do canvasH = canvasH + S((GRID.rowHeights and GRID.rowHeights[i]) or GRID.cellH, scale) end
+    canvas:SetSize(canvasW, canvasH)
     canvas:SetMouseInputEnabled(true)
     canvas:SetKeyboardInputEnabled(false)
     canvas.Paint = function() end
