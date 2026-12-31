@@ -290,7 +290,7 @@ local function RegisterAmmo(entry)
     end
 
     if (CLIENT) then
-        function item:PaintOver(panel, itemTable, w, h)
+        function item.PaintOver(panel, itemTable, w, h)
             local rounds = self.ammoAmount
 
             if (istable(itemTable) and isfunction(itemTable.GetData)) then
