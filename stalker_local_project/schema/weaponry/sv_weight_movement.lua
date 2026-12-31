@@ -89,9 +89,10 @@ function A.GetWeaponMovementState(client)
     end
 
     local weaponGrams = A.GetWeaponMovementWeight(character)
-    local capacity = BASE_CAPACITY_GRAMS + A.GetCarryCapacityBonusGrams(character, client)
+    local bonus = A.GetCarryCapacityBonusGrams(character, client)
+    local capacity = BASE_CAPACITY_GRAMS + bonus
 
-    return weaponGrams, capacity, A.GetCarryCapacityBonusGrams(character, client)
+    return weaponGrams, capacity, bonus
 end
 
 local function GetLoadTier(client)
