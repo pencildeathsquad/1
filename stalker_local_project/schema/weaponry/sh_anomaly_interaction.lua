@@ -229,10 +229,6 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
         if (CLIENT) then
             function item:PopulateTooltip(tooltip)
                 AddItemIcon(tooltip, self)
-
-                local caliber = tooltip:AddRow("slp_caliber")
-                caliber:SetText("Калибр: " .. tostring(self.caliber))
-                caliber:SizeToContents()
             end
         end
 
@@ -278,30 +274,12 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
 end
 
 if (CLIENT and ix.hud) then
-    -- Helix's pickup arc can produce a two-vertex polygon during the final
-    -- fractions of a second. Skip that degenerate final sliver instead of
-    -- passing it to surface.DrawPoly.
-    ix.hud.DrawItemPickup = function()
-        local pickupTime = ix.config.Get("itemPickupTime", 0.5)
-        if (pickupTime <= 0) then return end
-        local client = LocalPlayer()
-        local entity = client.ixInteractionTarget
-        local startTime = client.ixInteractionStartTime
-        if (!IsValid(entity) or !startTime) then return end
-        local sysTime = SysTime()
-        local endTime = startTime + pickupTime
-        if (sysTime >= endTime or client:GetEyeTrace().Entity != entity) then
-            client.ixInteractionTarget = nil
-            client.ixInteractionStartTime = nil
-            return
-        end
-        local fraction = math.min((endTime - sysTime) / pickupTime, 1)
-        local startAngle = 90
-        local endAngle = startAngle + (1 - fraction) * 360
-        if (endAngle - startAngle < 2) then return end
-        ix.util.DrawArc(ScrW() / 2, ScrH() / 2, 32, 6, startAngle, endAngle, 2, ColorAlpha(color_white, fraction * 255))
-    end
+    -- The stock Helix arc precache can produce malformed polygons at the
+    -- end of its animation. This HUD element is decorative only; disabling
+    -- it leaves Helix interaction and E-key menus untouched.
+    ix.hud.DrawItemPickup = function() end
 end
+
 if (SERVER) then
     -- Q-menu weapons/SENTs become Helix item entities at the exact original spawn transform.
     local function ConvertSpawnedEntity(client, entity, uniqueID)
@@ -334,35 +312,6 @@ if (SERVER) then
     -- Q-menu Weapons tab gives SWEPs directly to the player instead of
     -- spawning a world entity. Cancel that path and create the Helix item at
     -- the point under the player's crosshair.
-    hook.Add("PlayerSpawnSWEP", "SLP_AnomalySpawnWeaponAsItem", function(client, className)
-        local uniqueID = A.Weapons and A.Weapons[className]
-        if (!uniqueID or !IsValid(client)) then return end
-        local trace = client:GetEyeTraceNoCursor()
-        local position = (trace.Hit and !trace.HitSky) and (trace.HitPos + trace.HitNormal * 32) or (client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12))
-        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
-            if (IsValid(itemEntity)) then
-                itemEntity:SetPos(position)
-                itemEntity:SetAngles(Angle(0, client:EyeAngles().y, 0))
-                itemEntity:SetCreator(client)
-            end
-        end, Angle(0, client:EyeAngles().y, 0))
-        return false
-    end)
-
-    hook.Add("PlayerSpawnSENT", "SLP_AnomalySpawnAmmoAsItem", function(client, className)
-        local uniqueID = A.AmmoItems and A.AmmoItems[className]
-        if (!uniqueID or !IsValid(client)) then return end
-        local trace = client:GetEyeTraceNoCursor()
-        local position = (trace.Hit and !trace.HitSky) and (trace.HitPos + trace.HitNormal * 32) or (client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12))
-        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
-            if (IsValid(itemEntity)) then
-                itemEntity:SetPos(position)
-                itemEntity:SetAngles(Angle(0, client:EyeAngles().y, 0))
-                itemEntity:SetCreator(client)
-            end
-        end, Angle(0, client:EyeAngles().y, 0))
-        return false
-    end)
     hook.Add("PlayerGiveSWEP", "SLP_AnomalyConvertQMenuWeapon", function(client, className)
         local uniqueID = A.Weapons and A.Weapons[className]
 
@@ -370,6 +319,8 @@ if (SERVER) then
 
         local trace = client:GetEyeTraceNoCursor()
         local position
+        local alreadyOwned = client:HasWeapon(className)
+        local previousWeapon = client:GetActiveWeapon()
 
         if (trace.Hit and !trace.HitSky) then
             position = trace.HitPos + trace.HitNormal * 32
@@ -385,7 +336,16 @@ if (SERVER) then
             end
         end, Angle(0, client:EyeAngles().y, 0))
 
-        return false
+        -- PlayerGiveSWEP is a permission hook: returning false makes Sandbox
+        -- display "Object creation was blocked". Let the command finish, then
+        -- remove only the newly granted copy and restore the previous weapon.
+        timer.Simple(0, function()
+            if (!IsValid(client) or alreadyOwned or !client:HasWeapon(className)) then return end
+            client:StripWeapon(className)
+            if (IsValid(previousWeapon) and client:HasWeapon(previousWeapon:GetClass())) then
+                client:SelectWeapon(previousWeapon:GetClass())
+            end
+        end)
     end)
 
     hook.Add("PlayerSpawnedSENT", "SLP_AnomalyConvertSpawnedAmmo", function(client, entity)
