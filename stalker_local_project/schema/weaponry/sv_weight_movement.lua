@@ -148,7 +148,6 @@ hook.Add("SetupMove", "SLP_WeaponWeightMovement", function(client, moveData, com
         moveData:SetForwardSpeed(0)
         moveData:SetSideSpeed(0)
         moveData:SetUpSpeed(0)
-        moveData:SetVelocity(vector_origin)
         moveData:SetMaxSpeed(0)
         moveData:SetMaxClientSpeed(0)
     end
