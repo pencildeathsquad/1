@@ -169,15 +169,28 @@ local function InstallGroundActions(item, canEquip)
                     return false
                 end
 
-                -- Transfer is synchronous. Equip the same item instance now.
-                -- Returning true asks Helix to remove only the old world entity;
-                -- the item itself remains in the character inventory.
-                self:Equip(client)
+                -- Let Helix finish removing the old world entity first. The same
+                -- item instance has already been transferred into the character inventory.
+                -- Equip on the next tick, when its world-entity reference is cleared.
+                local itemID = self.id
+                timer.Simple(0, function()
+                    if (!IsValid(client) or !client:GetCharacter()) then return end
 
-                if (self:GetData("equip") != true) then
-                    client:Notify("Оружие помещено в инвентарь, но экипировать его не удалось.")
-                end
+                    local inventoryItem = ix.item.instances[itemID]
 
+                    if (!inventoryItem) then
+                        client:Notify("Оружие перемещено в инвентарь, но предмет не найден для экипировки.")
+                        return
+                    end
+
+                    inventoryItem:Equip(client)
+
+                    if (inventoryItem:GetData("equip") != true) then
+                        client:Notify("Оружие помещено в инвентарь, но экипировать его не удалось.")
+                    end
+                end)
+
+                -- true tells Helix to remove the ground entity, not the transferred item.
                 return true
             end,
             OnCanRun = function(self)
