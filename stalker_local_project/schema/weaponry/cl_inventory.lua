@@ -212,7 +212,7 @@ local function CreateCharacterHeader(root, client, scale)
 
     -- Replace the template's static deposit text with a clean live balance panel.
     -- The overlay stays inside the metal frame and never touches the inventory grid.
-    local moneyPanel = AddTransparentPanel(root, 560, 125, 452, 36, scale)
+    local moneyPanel = AddTransparentPanel(root, 560, 124, 458, 39, scale)
     moneyPanel.Paint = function(_, width, height)
         local character = IsValid(client) and client:GetCharacter()
         local balance = character and isfunction(character.GetMoney)
