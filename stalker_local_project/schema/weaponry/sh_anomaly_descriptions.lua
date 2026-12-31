@@ -727,8 +727,10 @@ local function GetWeaponDossier(className, item, swep)
     end
 
     local ammoName = "не применяется"
-    local rawAmmo = string.find(shortName, "bolt", 1, true) and nil
-        or (istable(swep.Primary) and swep.Primary.Ammo or nil)
+    local rawAmmo = istable(swep.Primary) and swep.Primary.Ammo or nil
+    if (string.find(shortName, "bolt", 1, true)) then
+        rawAmmo = nil
+    end
     if (isstring(rawAmmo) and rawAmmo != "" and rawAmmo != "none") then
         local ammoID = A.Ammo and A.Ammo[rawAmmo]
         local ammoItem = ammoID and ix.item.list[ammoID]
