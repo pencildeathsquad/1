@@ -9,11 +9,11 @@ Schema.AnomalyArsenal = Schema.AnomalyArsenal or {}
 local A = Schema.AnomalyArsenal
 
 local function Clean(value)
-    return string.gsub(tostring(value or ""), "[\\r\\n\\t]", " ")
+    return string.gsub(tostring(value or ""), "[%c]", " ")
 end
 
 local function WriteAudit(filename, lines)
-    file.Write(filename, table.concat(lines, "\\n") .. "\\n")
+    file.Write(filename, table.concat(lines, "\n") .. "\n")
 end
 
 ix.command.Add("SLPWeaponCatalogDump", {
