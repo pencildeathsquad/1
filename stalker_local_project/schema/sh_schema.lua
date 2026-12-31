@@ -53,6 +53,8 @@ ix.util.Include("meta/sh_player.lua")
 ix.util.Include("weaponry/sh_anomaly_weights.lua")
 ix.util.Include("weaponry/sh_anomaly_catalog.lua")
 ix.util.Include("weaponry/sh_anomaly_interaction.lua")
+-- Additive magazine unloading; leaves the working arsenal interaction layer untouched.
+ix.util.Include("weaponry/sv_anomaly_unload.lua")
 -- Description-only data layer; does not modify arsenal spawning or interactions.
 ix.util.Include("weaponry/sh_anomaly_descriptions.lua")
 ix.util.Include("weaponry/sv_weight.lua")
