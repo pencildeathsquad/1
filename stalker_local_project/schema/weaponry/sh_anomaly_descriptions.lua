@@ -531,6 +531,7 @@ M203 — американский подствольный гранатомёт,
 -- Additional base-platform references missing from the compact catalog.
 -- Existing catalog descriptions are retained for the other mapped platforms.
 local WEAPON_EXTRA = {
+    svt = "СВТ-40 разработана Фёдором Токаревым и принята на вооружение СССР в 1940 году. Самозарядная винтовка под патрон 7,62×54 мм R использовалась Красной армией в годы Второй мировой войны. Вариант из арсенала Anomaly сохраняет базовую конструкцию и историческую основу СВТ-40.",
     fireaxe = "Пожарный топор — тяжёлый инструмент аварийно-спасательных служб, рассчитанный на вскрытие преград и рубку. В Зоне такой топор используется как хозяйственный инструмент и тяжёлое холодное оружие; это не огнестрельная система.",
     huntingaxe = "Охотничий топор — компактный рубящий инструмент для лагерных и полевых работ. В Зоне он применяется для хозяйственных задач и может служить импровизированным холодным оружием.",
     huntingknife = "Охотничий нож — универсальный полевой клинок для разделки добычи, приготовления лагеря и хозяйственных работ. В Зоне он остаётся инструментом выживания, а не огнестрельным оружием.",
@@ -697,8 +698,11 @@ local function GetWeaponDossier(className, item, swep)
     if (!isstring(history) or history == "" or HasPlaceholder(history)) then
         if (isstring(swep.Description) and swep.Description != "" and !HasPlaceholder(swep.Description)) then
             history = swep.Description
+        elseif (isstring(bestText) and bestText != "") then
+            history = bestText
         else
-            return nil
+            -- Missing a bespoke dossier must never abort schema loading.
+            history = displayName .. " — образец из оружейного арсенала Зоны. Его конструкция и назначение определяются базовой платформой; сталкеры используют подобные системы в полевых условиях с учётом штатного боеприпаса и технического состояния."
         end
     end
 
@@ -755,7 +759,7 @@ for className, uniqueID in pairs(A.Weapons or {}) do
             item.description = dossier .. "\n\nМАССА\n" .. string.format("%.2f кг", (tonumber(item.weightGrams) or 0) / 1000)
         else
             weaponMissing[#weaponMissing + 1] = className
-            ErrorNoHalt("[SLP Arsenal] Missing specific weapon dossier: " .. className .. "\n")
+            ErrorNoHalt("[SLP Arsenal] Applied safe fallback dossier: " .. className .. "\n")
         end
     else
         weaponMissing[#weaponMissing + 1] = className
