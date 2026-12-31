@@ -169,13 +169,14 @@ local function CreateArtifactSlot(root, scale, index, x, y, w, h)
 end
 
 local function CreatePortrait(root, client, scale)
+    -- The right-hand square in the STALKER template is the character portrait frame.
     local portrait = root:Add("DModelPanel")
-    portrait:SetPos(Scale(565, scale), Scale(22, scale))
-    portrait:SetSize(Scale(119, scale), Scale(96, scale))
+    portrait:SetPos(Scale(1026, scale), Scale(16, scale))
+    portrait:SetSize(Scale(210, scale), Scale(151, scale))
     portrait:SetModel(IsValid(client) and client:GetModel() or "models/player/kleiner.mdl")
-    portrait:SetFOV(28)
+    portrait:SetFOV(32)
     portrait:SetLookAt(Vector(0, 0, 39))
-    portrait:SetCamPos(Vector(54, 0, 40))
+    portrait:SetCamPos(Vector(62, 0, 40))
     portrait:SetPaintBackgroundEnabled(false)
     portrait:SetAmbientLight(Color(190, 190, 190))
     portrait.LayoutEntity = function(_, entity)
@@ -198,7 +199,8 @@ local function CreateCharacterHeader(root, client, scale)
 
     CreatePortrait(root, client, scale)
 
-    local info = AddTransparentPanel(root, 692, 22, 317, 95, scale)
+    -- The long upper panel is reserved for the player's callsign, faction and rank.
+    local info = AddTransparentPanel(root, 565, 22, 445, 95, scale)
     info.Paint = function(_, width, height)
         draw.SimpleText(name, "SLP_InventoryHeaderName",
             0, 2, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
@@ -208,27 +210,11 @@ local function CreateCharacterHeader(root, client, scale)
             2, 68, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
     end
 
-    local badgePanel = AddTransparentPanel(root, 1026, 16, 210, 151, scale)
-    local badgeName = FACTION_BADGES[factionID]
-    local badgeMaterial = badgeName and Material("stalker_local_project/factions/" .. badgeName .. ".png", "smooth") or nil
-
-    badgePanel.Paint = function(_, width, height)
-        if (badgeMaterial and !badgeMaterial:IsError()) then
-            surface.SetMaterial(badgeMaterial)
-            surface.SetDrawColor(255, 255, 255, 225)
-            local badgeSize = math.min(width * 0.62, height * 0.72)
-            surface.DrawTexturedRect((width - badgeSize) * 0.5, 4, badgeSize, badgeSize)
-        else
-            draw.SimpleText("☢", "SLP_InventoryArtifact",
-                width * 0.5, height * 0.43, factionColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-        end
-
-        draw.SimpleText(string.upper(factionID), "SLP_InventorySmall",
-            width * 0.5, height - 17, factionColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-    end
-
+    -- Cover the template's English deposit label and sample amount before drawing live RU.
     local moneyPanel = AddTransparentPanel(root, 558, 121, 461, 44, scale)
     moneyPanel.Paint = function(_, width, height)
+        surface.SetDrawColor(12, 13, 12, 250)
+        surface.DrawRect(3, 2, width - 6, height - 4)
         draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLP_InventorySmall",
             8, height * 0.5, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         draw.SimpleText(string.Comma(math.floor(money)) .. " RU", "SLP_InventoryHeaderMeta",
@@ -283,7 +269,7 @@ local function CreateInventoryLayout(container)
     -- system is introduced. Their hit areas and tooltips are already in place.
     CreateEquipmentSlot(root, scale, 185, 16, 173, 184, "ГОЛОВА", "head",
         "Слот головного убора. Система экипировки и бонусов будет подключена отдельным этапом.")
-    CreateEquipmentSlot(root, scale, 185, 208, 173, 291, "ТОРС", "torso",
+    CreateEquipmentSlot(root, scale, 185, 216, 173, 291, "ТОРС", "torso",
         "Слот костюма. Костюмы, характеристики и бонусы будут подключены отдельным этапом.")
 
     -- Five belt/artifact cells. They remain locked until a suitable suit or belt exists.
@@ -299,7 +285,7 @@ local function CreateInventoryLayout(container)
 
     local invWidth, invHeight = inventory:GetSize()
     local gridX, gridY = 555, 184
-    local gridW, gridH = 634, 930
+    local gridW, gridH = 636, 926
     local iconSize = math.max(20, math.min(
         (Scale(gridW, scale) - 8) / math.max(invWidth, 1),
         (Scale(gridH, scale) - 10) / math.max(invHeight, 1)
