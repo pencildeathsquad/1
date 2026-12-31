@@ -68,7 +68,7 @@ local PLATFORM_MASS = {
     g43 = 4100,
     grach = 950,         -- MP-443
     gsh18 = 590,
-    hk417 = 4100,
+    hk417 = 4610,
     hpsa = 950,          -- HP-series pistol
     k98 = 3900,          -- Karabiner 98k
     oc33 = 1150,         -- Stechkin OTs-33 Pernach
@@ -85,7 +85,7 @@ local PLATFORM_MASS = {
     val = 2500,
     valsk1 = 2500,
     vihr = 2000,         -- SR-3 Vikhr
-    walter = 630,        -- Walther P99-class pistol
+    walter = 700,        -- Walther P99 with empty magazine
 
     -- Fictional / anomalous weapons use plausible gameplay estimates.
     gauss = 10000,
