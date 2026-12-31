@@ -104,4 +104,47 @@ if (ix.command) then
     })
 end
 
+
+    if (ix.command) then
+        ix.command.Add("SLPWeightDetails", {
+            description = "Показать подробный состав переносимого веса.",
+            OnRun = function(self, client)
+                local character = client:GetCharacter()
+                local inventory = character and character:GetInventory()
+
+                if (!inventory) then
+                    return "Инвентарь персонажа не найден."
+                end
+
+                local lines = {}
+                local total = 0
+                local seen = {}
+
+                for item in inventory:Iter() do
+                    if (item) then
+                        local grams = math.floor(tonumber(item.weightGrams) or 0)
+                        total = total + math.max(grams, 0)
+                        local id = tostring(item.id or item.uniqueID or item.name or "unknown")
+                        seen[id] = (seen[id] or 0) + 1
+                        lines[#lines + 1] = string.format(
+                            "%s [%s] — %.2f кг%s",
+                            tostring(item.name or item.uniqueID or "Без названия"),
+                            id,
+                            grams / 1000,
+                            item.GetData and item:GetData("equip", false) and " (экипировано)" or ""
+                        )
+                    end
+                end
+
+                table.sort(lines)
+                client:ChatPrint("[SLP Weight] Состав инвентаря:")
+                for _, line in ipairs(lines) do
+                    client:ChatPrint(line)
+                end
+                client:ChatPrint(string.format("[SLP Weight] Итого по предметам: %.2f кг; серверный подсчёт: %.2f кг.", total / 1000, A.GetCharacterWeight(character) / 1000))
+                return false
+            end
+        })
+    end
+
 print("[SLP Weight] Server weight accounting loaded (40 kg carry reference).")
