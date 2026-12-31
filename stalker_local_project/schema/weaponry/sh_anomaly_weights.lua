@@ -36,7 +36,7 @@ local PLATFORM_MASS = {
     sr3 = 2000, groza = 3500,
 
     -- Designated marksman and sniper rifles.
-    svt40 = 3900, mosin = 3900, sks = 3600, kar98 = 3900,
+    svt = 3900, svt40 = 3900, mosin = 3900, sks = 3600, kar98 = 3900,
     remington700 = 4000, m24 = 4500, sv98 = 6000,
     trg = 5500, l96 = 6400, mk14 = 5000, sr25 = 4900,
     svd = 4300, svu = 4000, wa2000 = 6500, vssk = 6000,
