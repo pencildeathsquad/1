@@ -62,5 +62,6 @@ ix.util.Include("weaponry/sv_weight.lua")
 ix.util.Include("weaponry/sv_weight_movement.lua")
 ix.util.Include("weaponry/sv_weapon_audit.lua")
 ix.util.Include("weaponry/sh_inventory_setup.lua")
-ix.util.Include("weaponry/cl_inventory.lua")
+-- Replaced the artwork-aligned Helix grid with the independent SLP inventory renderer.
+ix.util.Include("weaponry/cl_inventory_grid.lua")
 ix.util.Include("weaponry/cl_weight.lua")
