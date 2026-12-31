@@ -124,13 +124,19 @@ end
                     if (item) then
                         local grams = math.floor(tonumber(item.weightGrams) or 0)
                         total = total + math.max(grams, 0)
-                        local id = tostring(item.id or item.uniqueID or item.name or "unknown")
+                        local id = tostring(item.id or "unknown")
+                        local stack = item.GetData and tonumber(item:GetData("stack", 1)) or 1
+                        local amount = item.GetData and tonumber(item:GetData("amount", 1)) or 1
+                        local className = tostring(item.class or item.uniqueID or "unknown")
                         seen[id] = (seen[id] or 0) + 1
                         lines[#lines + 1] = string.format(
-                            "%s [%s] — %.2f кг%s",
+                            "%s [%s; %s] — %.2f кг (stack=%s; amount=%s)%s",
                             tostring(item.name or item.uniqueID or "Без названия"),
                             id,
+                            className,
                             grams / 1000,
+                            tostring(stack),
+                            tostring(amount),
                             item.GetData and item:GetData("equip", false) and " (экипировано)" or ""
                         )
                     end
@@ -164,7 +170,8 @@ if (ix.command) then
                     checked = checked + 1
                     local grams = math.floor(tonumber(item.weightGrams) or 0)
                     local source = tostring(item.weightSource or "source_missing")
-                    if (string.StartWith(source, "estimated_") or source == "source_missing" or grams <= 0) then
+                    local isZeroMassBolt = string.find(string.lower(className), "bolt", 1, true) != nil
+                    if (string.StartWith(source, "estimated_") or source == "source_missing" or (grams <= 0 and !isZeroMassBolt)) then
                         fallbackCount = fallbackCount + 1
                         rows[#rows + 1] = string.format("%s — %.2f кг (%s)", className, grams / 1000, source)
                     end
