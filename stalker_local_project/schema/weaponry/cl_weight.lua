@@ -85,8 +85,8 @@ local function EnsureWeightPanel(inventoryPanel)
         end
 
         local scale = root.SLPScale or 1
-        status:SetPos(math.floor(900 * scale), math.floor(1174 * scale))
-        status:SetSize(math.floor(336 * scale), math.floor(58 * scale))
+        status:SetPos(math.floor(904 * scale), math.floor(1176 * scale))
+        status:SetSize(math.floor(332 * scale), math.floor(56 * scale))
         return
     end
 
