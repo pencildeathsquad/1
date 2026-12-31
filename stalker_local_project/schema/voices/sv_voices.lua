@@ -106,6 +106,19 @@ resource.AddFile("sound/voices/monolith/097.mp3")
 resource.AddFile("sound/voices/monolith/098.mp3")
 resource.AddFile("sound/voices/monolith/099.mp3")
 
+-- Additional faction voice packs (ASCII filenames for reliable GMod playback).
+for i = 1, 100 do
+    resource.AddFile(string.format("sound/voices/dolg/%03d.ogg", i))
+end
+
+for i = 1, 120 do
+    resource.AddFile(string.format("sound/voices/stalker_shared/%03d.ogg", i))
+end
+
+for i = 1, 100 do
+    resource.AddFile(string.format("sound/voices/freedom/%03d.ogg", i))
+end
+
 local function GetFactionVoiceSet(client)
     if (!IsValid(client)) then return nil end
 
@@ -150,6 +163,13 @@ end
 local function ParseVoiceMessage(set, rawText)
     rawText = tostring(rawText or "")
     if (rawText == "") then return nil end
+
+    -- Exact phrase lookup comes first so voice filenames that intentionally
+    -- contain semicolons (for example non-verbal cues) remain usable.
+    local exactEntry = set.byPhrase[Normalize(rawText)]
+    if (exactEntry) then
+        return {exactEntry}, exactEntry.phrase
+    end
 
     local entries = {}
     local display = {}
