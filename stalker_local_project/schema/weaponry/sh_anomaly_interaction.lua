@@ -184,10 +184,9 @@ for className, uniqueID in pairs(A.Weapons or {}) do
         item.ammoType = istable(swep.Primary) and swep.Primary.Ammo or nil
         item.caliber = GetAmmoLabel(item.ammoType)
 
-        if (isstring(swep.Description) and swep.Description != "") then
-            item.description = swep.Description
-        else
-            item.description = "Оружие из арсенала S.T.A.L.K.E.R. Anomaly."
+        if (!isstring(item.description) or item.description == "") then
+            item.description = (isstring(swep.Description) and swep.Description != "") and swep.Description or
+                "Образец стрелкового оружия, встречающийся в Зоне. Подробные сведения о происхождении отсутствуют."
         end
 
         if (CLIENT) then
@@ -309,9 +308,8 @@ if (SERVER) then
             ConvertSpawnedEntity(client, entity, uniqueID)
         end
     end)
-    -- Q-menu Weapons tab gives SWEPs directly to the player instead of
-    -- spawning a world entity. Cancel that path and create the Helix item at
-    -- the point under the player's crosshair.
+    -- Q-menu Weapons tab gives SWEPs directly to the player. Create the
+    -- matching Helix item and remove only the newly granted temporary copy.
     hook.Add("PlayerGiveSWEP", "SLP_AnomalyConvertQMenuWeapon", function(client, className)
         local uniqueID = A.Weapons and A.Weapons[className]
 
