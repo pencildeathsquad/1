@@ -63,14 +63,23 @@ local PLATFORM_MASS = {
     flashbang = 350, molotov = 450,
     bolt = 100, bolt_bullet = 100
 }
+local function NormalizePlatformName(value)
+    value = string.lower(tostring(value or ""))
+    value = string.gsub(value, "^tfa_anomaly_", "")
+    value = string.gsub(value, "[^%w]", "")
+    return value
+end
+
 local function GetPlatformMass(shortName)
+    local normalized = NormalizePlatformName(shortName)
     local bestMass
     local bestLength = 0
 
     for key, mass in pairs(PLATFORM_MASS) do
-        if (#key > bestLength and string.StartWith(shortName, key)) then
+        local normalizedKey = NormalizePlatformName(key)
+        if (#normalizedKey > bestLength and string.StartWith(normalized, normalizedKey)) then
             bestMass = mass
-            bestLength = #key
+            bestLength = #normalizedKey
         end
     end
 
@@ -132,7 +141,7 @@ function A.GetWeaponWeight(className, swep)
         return 3500, "estimated_general_weapon"
     end
 
-    local shortName = string.lower(string.gsub(className, "^tfa_anomaly_", ""))
+    local shortName = NormalizePlatformName(className)
     local mass = GetPlatformMass(shortName)
 
     if (mass) then
