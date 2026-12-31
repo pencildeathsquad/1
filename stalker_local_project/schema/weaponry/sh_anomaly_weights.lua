@@ -106,7 +106,7 @@ local PLATFORM_MASS = {
     f1 = 500, gd5 = 310, rgd5 = 310, m67 = 400,
     rgn = 310, rgo = 500, smokegrenade = 450,
     flashbang = 350, molotov = 450,
-    bolt = 100, bolt_bullet = 100
+    bolt = 0, bolt_bullet = 0
 }
 local function NormalizePlatformName(value)
     value = string.lower(tostring(value or ""))
