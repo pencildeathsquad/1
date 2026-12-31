@@ -1,0 +1,431 @@
+-- S.T.A.L.K.E.R. the Local Project
+-- SLP Inventory: custom Derma presentation over the native Helix inventory data/actions.
+-- The logical inventory remains 11x16; visual cell geometry is fully independent.
+
+if (!CLIENT) then return end
+
+local DESIGN_W, DESIGN_H = 1248, 1248
+local GRID = {
+    x = 490, y = 238,
+    columns = 11, rows = 16,
+    cellW = 42, cellH = 42,
+    gapX = 3, gapY = 3
+}
+
+local C = {
+    bg = Color(12, 14, 12, 248),
+    panel = Color(22, 25, 21, 245),
+    panel2 = Color(30, 33, 27, 245),
+    edge = Color(87, 87, 72, 255),
+    edgeSoft = Color(58, 61, 50, 255),
+    text = Color(222, 218, 198),
+    muted = Color(145, 145, 126),
+    orange = Color(184, 105, 54),
+    orangeDim = Color(118, 72, 42),
+    green = Color(116, 145, 93),
+    red = Color(176, 75, 58),
+    slot = Color(9, 11, 9, 235),
+    slotHover = Color(184, 105, 54, 35)
+}
+
+surface.CreateFont("SLPGridTitle", {font="Roboto Condensed", size=22, weight=900, antialias=true, extended=true})
+surface.CreateFont("SLPGridText", {font="Roboto Condensed", size=17, weight=800, antialias=true, extended=true})
+surface.CreateFont("SLPGridSmall", {font="Roboto Condensed", size=13, weight=700, antialias=true, extended=true})
+surface.CreateFont("SLPGridBig", {font="Roboto Condensed", size=29, weight=900, antialias=true, extended=true})
+
+local function S(v, scale) return math.floor(v * scale + 0.5) end
+local function Box(x, y, w, h, color) draw.RoundedBox(2, x, y, w, h, color) end
+
+local function AddPanel(parent, x, y, w, h, scale)
+    local p = parent:Add("DPanel")
+    p:SetPos(S(x, scale), S(y, scale))
+    p:SetSize(S(w, scale), S(h, scale))
+    p.Paint = function() end
+    return p
+end
+
+local function PaintFrame(panel, w, h, title, scale)
+    Box(0, 0, w, h, C.panel)
+    surface.SetDrawColor(C.edge)
+    surface.DrawOutlinedRect(0, 0, w, h, 1)
+    surface.SetDrawColor(C.edgeSoft)
+    surface.DrawOutlinedRect(4, 4, w - 8, h - 8, 1)
+    if (title) then
+        draw.SimpleText(title, "SLPGridText", 12, 8, C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        surface.SetDrawColor(C.edgeSoft)
+        surface.DrawRect(10, S(34, scale), w - 20, 1)
+    end
+end
+
+local function GetCharacterData(client)
+    local character = IsValid(client) and client:GetCharacter()
+    if (!character) then return "Неизвестный сталкер", "Без группировки", "НОВИЧОК", C.orange, 0 end
+    local faction = ix.faction.indices and ix.faction.indices[character:GetFaction()] or nil
+    local rankName = "Новичок"
+    if (SLP and SLP.Ranks and isfunction(SLP.Ranks.GetPlayerRank)) then
+        local rank = SLP.Ranks.GetPlayerRank(client)
+        if (istable(rank) and isstring(rank.name)) then rankName = rank.name
+        elseif (isstring(rank)) then rankName = rank end
+    end
+    return character:GetName() or client:Name(),
+        faction and faction.name or "Неизвестная группировка",
+        string.upper(rankName),
+        faction and IsColor(faction.color) and faction.color or C.orange,
+        math.max(0, math.floor(tonumber(character:GetMoney()) or 0))
+end
+
+-- Grid geometry: all drawing, hit-testing, preview and item movement use these methods.
+local SLP_INVENTORY = {}
+
+function SLP_INVENTORY:GetCellRect(x, y)
+    if (x < 1 or y < 1 or x > self.gridW or y > self.gridH) then return end
+    local gx = (x - 1) * (self.cellW + self.gapX)
+    local gy = (y - 1) * (self.cellH + self.gapY)
+    return gx, gy, self.cellW, self.cellH
+end
+
+function SLP_INVENTORY:GetItemRect(x, y, w, h)
+    local px, py = self:GetCellRect(x, y)
+    if (!px) then return end
+    local width = w * self.cellW + math.max(0, w - 1) * self.gapX
+    local height = h * self.cellH + math.max(0, h - 1) * self.gapY
+    return px, py, width, height
+end
+
+function SLP_INVENTORY:PixelToCell(px, py)
+    local x, y
+    local stepX, stepY = self.cellW + self.gapX, self.cellH + self.gapY
+    for i = 1, self.gridW do
+        local left = (i - 1) * stepX
+        if (px >= left and px < left + self.cellW) then x = i break end
+        if (px >= left + self.cellW and px < left + stepX) then x = i break end
+    end
+    for i = 1, self.gridH do
+        local top = (i - 1) * stepY
+        if (py >= top and py < top + self.cellH) then y = i break end
+        if (py >= top + self.cellH and py < top + stepY) then y = i break end
+    end
+    return x, y
+end
+
+function SLP_INVENTORY:SetGridSize(w, h)
+    self.gridW, self.gridH = w, h
+    self.slots = {}
+    local totalW = w * self.cellW + math.max(0, w - 1) * self.gapX
+    local totalH = h * self.cellH + math.max(0, h - 1) * self.gapY
+    self:SetSize(totalW, totalH)
+    self:SetMinWidth(totalW)
+    self:SetMinHeight(totalH)
+
+    for x = 1, w do
+        self.slots[x] = {}
+        for y = 1, h do
+            local slot = self:Add("DPanel")
+            slot:SetZPos(-999)
+            slot.gridX, slot.gridY = x, y
+            local px, py, cw, ch = self:GetCellRect(x, y)
+            slot:SetPos(px, py)
+            slot:SetSize(cw, ch)
+            slot.Paint = function(p, sw, sh)
+                Box(0, 0, sw, sh, p:IsHovered() and C.slotHover or C.slot)
+                surface.SetDrawColor(C.edgeSoft)
+                surface.DrawOutlinedRect(0, 0, sw, sh, 1)
+            end
+            self.slots[x][y] = slot
+        end
+    end
+end
+
+function SLP_INVENTORY:AddIcon(model, x, y, w, h, skin)
+    local base = vgui.GetControlTable("ixInventory")
+    local icon = base.AddIcon(self, model, x, y, w, h, skin)
+    if (!IsValid(icon)) then return icon end
+
+    local px, py, width, height = self:GetItemRect(x, y, w or 1, h or 1)
+    if (px) then
+        icon:SetPos(px, py)
+        icon:SetSize(width, height)
+    end
+
+    -- ixItemIcon:Move normally assumes a single square iconSize. Replace only
+    -- this instance's geometry step; the native OnTransfer/network path remains.
+    icon.Move = function(itemPanel, newX, newY, targetInventory, noSend)
+        local oldX, oldY = itemPanel.gridX, itemPanel.gridY
+        local oldParent = itemPanel:GetParent()
+        if (targetInventory:OnTransfer(oldX, oldY, newX, newY, oldParent, noSend) == false) then return end
+
+        local itemWidth, itemHeight = itemPanel.gridW, itemPanel.gridH
+        itemPanel.gridX, itemPanel.gridY = newX, newY
+        itemPanel:SetParent(targetInventory)
+        local nx, ny, nw, nh = targetInventory:GetItemRect(newX, newY, itemWidth, itemHeight)
+        if (!nx) then return end
+        itemPanel:SetPos(nx, ny)
+        itemPanel:SetSize(nw, nh)
+
+        if (itemPanel.slots) then
+            for _, slot in ipairs(itemPanel.slots) do
+                if (IsValid(slot) and slot.item == itemPanel) then slot.item = nil end
+            end
+        end
+        itemPanel.slots = {}
+        for cx = 0, itemWidth - 1 do
+            for cy = 0, itemHeight - 1 do
+                local slot = targetInventory.slots[newX + cx] and targetInventory.slots[newX + cx][newY + cy]
+                if (IsValid(slot)) then
+                    slot.item = itemPanel
+                    itemPanel.slots[#itemPanel.slots + 1] = slot
+                end
+            end
+        end
+    end
+
+    return icon
+end
+
+function SLP_INVENTORY:RebuildItems()
+    for x = 1, self.gridW do
+        for y = 1, self.gridH do
+            local slot = self.slots[x] and self.slots[x][y]
+            if (IsValid(slot)) then
+                local px, py, cw, ch = self:GetCellRect(x, y)
+                slot:SetPos(px, py)
+                slot:SetSize(cw, ch)
+            end
+        end
+    end
+    for _, icon in pairs(self.panels or {}) do
+        if (IsValid(icon)) then
+            local px, py, w, h = self:GetItemRect(icon.gridX, icon.gridY, icon.gridW, icon.gridH)
+            if (px) then icon:SetPos(px, py) icon:SetSize(w, h) end
+        end
+    end
+end
+
+function SLP_INVENTORY:PaintDragPreview(width, height, mouseX, mouseY, itemPanel)
+    local item = itemPanel:GetItemTable()
+    if (!item) then return end
+
+    local offsetX = itemPanel.SLPDragOffsetX or itemPanel:GetWide() * 0.5
+    local offsetY = itemPanel.SLPDragOffsetY or itemPanel:GetTall() * 0.5
+    local dropX, dropY = self:PixelToCell(mouseX - offsetX, mouseY - offsetY)
+    if (!dropX or !dropY) then return end
+
+    local inventory = ix.item.inventories[self.invID]
+    if (inventory) then
+        local invW, invH = inventory:GetSize()
+        if (dropX + itemPanel.gridW - 1 > invW or dropY + itemPanel.gridH - 1 > invH) then return end
+    end
+
+    local canPlace = self:IsAllEmpty(dropX, dropY, itemPanel.gridW, itemPanel.gridH, itemPanel)
+    local px, py, w, h = self:GetItemRect(dropX, dropY, itemPanel.gridW, itemPanel.gridH)
+    surface.SetDrawColor(canPlace and Color(116, 170, 104, 85) or Color(190, 65, 48, 85))
+    surface.DrawRect(px, py, w, h)
+    surface.SetDrawColor(canPlace and C.green or C.red)
+    surface.DrawOutlinedRect(px, py, w, h, 2)
+end
+
+function SLP_INVENTORY:ReceiveDrop(panels, dropped, menuIndex, x, y)
+    local icon = panels[1]
+    if (!IsValid(icon)) then self.previewPanel = nil return end
+    if (!dropped) then
+        self.previewPanel, self.previewX, self.previewY = icon, x, y
+        return
+    end
+
+    local offsetX = icon.SLPDragOffsetX or icon:GetWide() * 0.5
+    local offsetY = icon.SLPDragOffsetY or icon:GetTall() * 0.5
+    local dropX, dropY = self:PixelToCell(x - offsetX, y - offsetY)
+    local inventory = ix.item.inventories[self.invID]
+    if (inventory and dropX and dropY and icon.OnDrop) then
+        icon:OnDrop(true, self, inventory, dropX, dropY)
+    end
+    self.previewPanel = nil
+end
+
+function SLP_INVENTORY:PaintOver()
+    local icon = self.previewPanel
+    if (IsValid(icon)) then
+        self:PaintDragPreview(self:GetWide(), self:GetTall(), self.previewX, self.previewY, icon)
+    end
+    self.previewPanel = nil
+end
+
+vgui.Register("SLP_StalkerInventoryGrid", SLP_INVENTORY, "ixInventory")
+
+local function AttachDragOffset(icon)
+    if (!IsValid(icon) or icon.SLPDragOffsetHooked) then return end
+    icon.SLPDragOffsetHooked = true
+    local oldPressed = icon.OnMousePressed
+    icon.OnMousePressed = function(self, code)
+        if (code == MOUSE_LEFT and self:IsDraggable()) then
+            local mx, my = input.GetCursorPos()
+            local sx, sy = self:LocalToScreen(0, 0)
+            self.SLPDragOffsetX, self.SLPDragOffsetY = mx - sx, my - sy
+        end
+        return oldPressed(self, code)
+    end
+end
+
+local function CreateInventory(container)
+    local client = LocalPlayer()
+    local character = IsValid(client) and client:GetCharacter()
+    if (!character) then return end
+    local inventory = character:GetInventory()
+    if (!inventory) then return end
+
+    local availableW, availableH = container:GetSize()
+    local scale = math.min(availableW / DESIGN_W, availableH / DESIGN_H, 1)
+    local root = container:Add("DPanel")
+    root:SetSize(S(DESIGN_W, scale), S(DESIGN_H, scale))
+    root:SetPos(math.floor((availableW - root:GetWide()) * 0.5), math.floor((availableH - root:GetTall()) * 0.5))
+    root.SLPScale = scale
+    root.Paint = function(_, w, h)
+        Box(0, 0, w, h, C.bg)
+        surface.SetDrawColor(C.edge)
+        surface.DrawOutlinedRect(0, 0, w, h, 2)
+        surface.SetDrawColor(C.edgeSoft)
+        surface.DrawOutlinedRect(6, 6, w - 12, h - 12, 1)
+        draw.SimpleText("S.T.A.L.K.E.R.  //  ЛИЧНОЕ СНАРЯЖЕНИЕ", "SLPGridTitle", S(24, scale), S(18, scale), C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText("ПОЛЕВОЙ ИНВЕНТАРЬ", "SLPGridSmall", w - S(24, scale), S(24, scale), C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+    end
+    ix.gui.slpInventoryRoot = root
+    root.OnRemove = function()
+        if (ix.gui.slpInventoryRoot == root) then ix.gui.slpInventoryRoot = nil end
+        if (root.SLPInventoryPanel and ix.gui.inv1 == root.SLPInventoryPanel) then ix.gui.inv1 = nil end
+        if (root.SLPInventoryCanvas and ix.gui.menuInventoryContainer == root.SLPInventoryCanvas) then ix.gui.menuInventoryContainer = nil end
+    end
+
+    -- Equipment area: independent, hand-drawn slots inspired by the previous S.T.A.L.K.E.R. layout.
+    local equipment = AddPanel(root, 28, 72, 420, 890, scale)
+    equipment.Paint = function(_, w, h) PaintFrame(equipment, w, h, "ЭКИПИРОВКА", scale) end
+
+    local function EquipmentSlot(x, y, w, h, title, symbol)
+        local slot = AddPanel(equipment, x, y, w, h, scale)
+        slot:SetTooltip(title .. ". Слот экипировки будет подключён отдельным этапом.")
+        slot.Paint = function(self, sw, sh)
+            Box(0, 0, sw, sh, self:IsHovered() and C.panel2 or C.slot)
+            surface.SetDrawColor(self:IsHovered() and C.orange or C.edgeSoft)
+            surface.DrawOutlinedRect(0, 0, sw, sh, 1)
+            draw.SimpleText(title, "SLPGridSmall", sw * 0.5, S(9, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+            draw.SimpleText(symbol, "SLPGridTitle", sw * 0.5, sh * 0.48, C.edge, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("ПУСТО", "SLPGridSmall", sw * 0.5, sh - S(10, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+        end
+    end
+
+    EquipmentSlot(16, 48, 185, 210, "ГОЛОВА", "◈")
+    EquipmentSlot(215, 48, 185, 210, "РАЗГРУЗКА", "▤")
+    EquipmentSlot(16, 270, 384, 390, "КОСТЮМ", "▥")
+    EquipmentSlot(16, 672, 185, 190, "ОСНОВНОЕ ОРУЖИЕ", "╱")
+    EquipmentSlot(215, 672, 185, 190, "ВТОРОЕ ОРУЖИЕ", "╲")
+
+    -- Artifact belt row.
+    local artifactFrame = AddPanel(root, 28, 978, 420, 220, scale)
+    artifactFrame.Paint = function(_, w, h) PaintFrame(artifactFrame, w, h, "АРТЕФАКТЫ / ПОЯС", scale) end
+    for i = 1, 5 do
+        local slot = AddPanel(artifactFrame, 12 + (i - 1) * 79, 58, 68, 110, scale)
+        slot:SetTooltip("Ячейка артефакта закрыта до появления системы контейнеров.")
+        slot.Paint = function(self, w, h)
+            Box(0, 0, w, h, self:IsHovered() and C.panel2 or C.slot)
+            surface.SetDrawColor(C.edgeSoft)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            draw.SimpleText("☢", "SLPGridTitle", w * 0.5, h * 0.42, C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("ЗАКРЫТО", "SLPGridSmall", w * 0.5, h - S(9, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+        end
+    end
+
+    -- Right-side character header and money.
+    local header = AddPanel(root, 470, 72, 750, 145, scale)
+    header.Paint = function(_, w, h)
+        PaintFrame(header, w, h, nil, scale)
+        local name, faction, rank, factionColor, money = GetCharacterData(client)
+        draw.SimpleText(name, "SLPGridBig", S(16, scale), S(16, scale), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(faction, "SLPGridText", S(18, scale), S(57, scale), factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText("РАНГ: " .. rank, "SLPGridText", S(18, scale), S(88, scale), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLPGridSmall", w - S(210, scale), S(23, scale), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(string.Comma(money) .. " ₽", "SLPGridTitle", w - S(210, scale), S(48, scale), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        surface.SetDrawColor(C.edgeSoft)
+        surface.DrawRect(w - S(225, scale), S(16, scale), 1, h - S(32, scale))
+    end
+
+    -- Portrait frame, clipped to its own viewport.
+    local portraitFrame = AddPanel(root, 1050, 235, 170, 205, scale)
+    portraitFrame.Paint = function(_, w, h)
+        PaintFrame(portraitFrame, w, h, "СТАЛКЕР", scale)
+    end
+    local portrait = portraitFrame:Add("DModelPanel")
+    portrait:SetPos(S(8, scale), S(36, scale))
+    portrait:SetSize(S(154, scale), S(160, scale))
+    portrait:SetModel(client:GetModel() or "models/player/kleiner.mdl")
+    portrait:SetFOV(34)
+    portrait:SetLookAt(Vector(0, 0, 64))
+    portrait:SetCamPos(Vector(78, 0, 67))
+    portrait:SetPaintBackgroundEnabled(false)
+    portrait.LayoutEntity = function(_, ent) ent:SetAngles(Angle(0, 35, 0)) end
+
+    -- Grid frame + custom independent cell geometry.
+    local gridFrame = AddPanel(root, 470, 230, 750, 755, scale)
+    gridFrame.Paint = function(_, w, h) PaintFrame(gridFrame, w, h, "РЮКЗАК", scale) end
+
+    local canvas = AddPanel(root, GRID.x, GRID.y, 0, 0, scale)
+    canvas:SetSize(S(GRID.columns * GRID.cellW + (GRID.columns - 1) * GRID.gapX, scale),
+        S(GRID.rows * GRID.cellH + (GRID.rows - 1) * GRID.gapY, scale))
+    canvas:SetMouseInputEnabled(true)
+    canvas:SetKeyboardInputEnabled(false)
+    canvas.Paint = function() end
+    ix.gui.menuInventoryContainer = canvas
+
+    local panel = canvas:Add("SLP_StalkerInventoryGrid")
+    panel:SetPos(0, 0)
+    panel:SetTitle(nil)
+    panel:SetDraggable(false)
+    panel:SetSizable(false)
+    panel.bNoBackgroundBlur = true
+    panel.childPanels = {}
+    panel.SLPBackgroundMode = true
+    panel.cellW, panel.cellH = S(GRID.cellW, scale), S(GRID.cellH, scale)
+    panel.gapX, panel.gapY = S(GRID.gapX, scale), S(GRID.gapY, scale)
+    panel.iconSize = panel.cellW
+    ix.gui.inv1 = panel
+    panel:SetInventory(inventory)
+
+    for _, icon in pairs(panel.panels or {}) do AttachDragOffset(icon) end
+    local originalAddIcon = panel.AddIcon
+    panel.AddIcon = function(self, ...)
+        local icon = originalAddIcon(self, ...)
+        AttachDragOffset(icon)
+        return icon
+    end
+
+    -- Weight panel is a separate sibling under the backpack frame, never part of the grid.
+    local weight = AddPanel(root, 490, 1000, 506, 74, scale)
+    weight:SetMouseInputEnabled(false)
+    weight.Paint = function(_, w, h)
+        local grams = math.max(0, tonumber(client.slpCarryWeightGrams) or 0)
+        local limit = math.max(1, tonumber(client.slpCarryLimitGrams) or 40000)
+        local ratio = math.Clamp(grams / limit, 0, 1)
+        Box(0, 0, w, h, C.panel2)
+        surface.SetDrawColor(C.edge)
+        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        draw.SimpleText("ОБЩИЙ ВЕС", "SLPGridSmall", S(12, scale), S(8, scale), C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(string.format("%.2f / %.2f кг", grams / 1000, limit / 1000), "SLPGridText", w - S(12, scale), S(6, scale), C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+        Box(S(12, scale), S(34, scale), w - S(24, scale), S(7, scale), C.slot)
+        if (ratio > 0) then Box(S(12, scale), S(34, scale), (w - S(24, scale)) * ratio, S(7, scale), grams > limit and C.red or C.orange) end
+        local footer = grams > limit and ("ПЕРЕГРУЗ: +" .. string.format("%.2f кг", (grams - limit) / 1000)) or ("СВОБОДНО: " .. string.format("%.2f кг", (limit - grams) / 1000))
+        draw.SimpleText(footer, "SLPGridSmall", w - S(12, scale), h - S(7, scale), C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM)
+    end
+
+    root.SLPInventoryPanel = panel
+    root.SLPInventoryCanvas = canvas
+    root.SLPWeightPanel = weight
+    print("[SLP Inventory] Custom independent 11x16 grid loaded.")
+end
+
+hook.Remove("CreateMenuButtons", "ixInventory")
+hook.Remove("CreateMenuButtons", "SLP_StalkerInventory")
+hook.Add("CreateMenuButtons", "SLP_StalkerInventoryGrid", function(tabs)
+    if (hook.Run("CanPlayerViewInventory") == false) then return end
+    tabs["inv"] = {
+        bDefault = true,
+        Create = function(_, container) CreateInventory(container) end
+    }
+end)
