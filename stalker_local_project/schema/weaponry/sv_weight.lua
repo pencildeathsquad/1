@@ -27,7 +27,7 @@ function A.GetCharacterWeight(character)
 
     local total = 0
 
-    for item in inventory:Iter() do
+    for _, item in pairs(inventory:GetItems()) do
         if (item) then
             local grams = math.floor(tonumber(item.weightGrams) or 0)
 
