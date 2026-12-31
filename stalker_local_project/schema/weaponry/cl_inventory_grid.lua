@@ -406,6 +406,10 @@ local function CreateInventory(container)
     local money = AddPanel(root, 558, 122, 462, 42, scale)
     money.Paint = function(_, w, h)
         local balance = math.max(0, math.floor(tonumber(character:GetMoney()) or 0))
+        -- Hide the template's baked-in "DEPOSIT INFO / 0 RU" copy without
+        -- covering the metal border; the live balance replaces it in this strip.
+        surface.SetDrawColor(8, 9, 8, 252)
+        surface.DrawRect(1, 1, w - 2, h - 2)
         draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLPGridSmall", S(10, scale), h * 0.5,
             C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         draw.SimpleText(string.Comma(balance) .. " ₽", "SLPGridText", w - S(12, scale), h * 0.5,
