@@ -118,12 +118,14 @@ end
 local function GetPlatformMass(shortName)
     local normalized = NormalizePlatformName(shortName)
     local bestMass
+    local bestKey
     local bestLength = 0
 
     for key, mass in pairs(PLATFORM_MASS) do
         local normalizedKey = NormalizePlatformName(key)
         if (#normalizedKey > bestLength and string.StartWith(normalized, normalizedKey)) then
             bestMass = mass
+            bestKey = key
             bestLength = #normalizedKey
         end
     end
