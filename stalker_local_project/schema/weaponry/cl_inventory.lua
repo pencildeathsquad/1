@@ -210,15 +210,21 @@ local function CreateCharacterHeader(root, client, scale)
             2, Scale(68, scale), COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
     end
 
-    -- Cover the template's English deposit label and sample amount before drawing live RU.
-    local moneyPanel = AddTransparentPanel(root, 558, 121, 461, 44, scale)
+    -- Replace the template's static deposit text with a clean live balance panel.
+    -- The overlay stays inside the metal frame and never touches the inventory grid.
+    local moneyPanel = AddTransparentPanel(root, 560, 125, 452, 36, scale)
     moneyPanel.Paint = function(_, width, height)
-        surface.SetDrawColor(12, 13, 12, 250)
-        surface.DrawRect(3, 2, width - 6, height - 4)
+        local character = IsValid(client) and client:GetCharacter()
+        local balance = character and isfunction(character.GetMoney)
+            and math.max(0, math.floor(tonumber(character:GetMoney()) or 0)) or 0
+
+        surface.SetDrawColor(10, 11, 10, 250)
+        surface.DrawRect(0, 0, width, height)
+
         draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLP_InventorySmall",
-            8, height * 0.5, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText(string.Comma(math.floor(money)) .. " RU", "SLP_InventoryHeaderMeta",
-            width - 12, height * 0.5, COLORS.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            10, height * 0.5, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(string.Comma(balance) .. " ₽", "SLP_InventoryHeaderMeta",
+            width - 10, height * 0.5, COLORS.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     end
 end
 
@@ -235,10 +241,12 @@ function SLP_INVENTORY_PANEL:PaintDragPreview(width, height, mouseX, mouseY, ite
     if (!item) then return end
 
     local inventory = ix.item.inventories[self.invID]
-    local halfOffsetX = (itemPanel.gridW - 1) * iconSize * 0.5
-    local halfOffsetY = (itemPanel.gridH - 1) * iconSize * 0.5
-    local dropX = math.ceil((mouseX - 4 - halfOffsetX) / iconSize)
-    local dropY = math.ceil((mouseY - self:GetPadding(2) - halfOffsetY) / iconSize)
+    -- Use the exact point where the player grabbed the icon, not its center.
+    -- This is stable for 1x1 through 4x1 weapons and every UI scale.
+    local offsetX = itemPanel.SLPDragOffsetX or (itemPanel:GetWide() * 0.5)
+    local offsetY = itemPanel.SLPDragOffsetY or (itemPanel:GetTall() * 0.5)
+    local dropX = math.floor((mouseX - offsetX - 4) / iconSize) + 1
+    local dropY = math.floor((mouseY - offsetY - self:GetPadding(2)) / iconSize) + 1
 
     local hoveredPanel = vgui.GetHoveredPanel()
     if (IsValid(hoveredPanel) and hoveredPanel != itemPanel and hoveredPanel.GetItemTable) then
@@ -299,10 +307,10 @@ function SLP_INVENTORY_PANEL:ReceiveDrop(panels, dropped, menuIndex, x, y)
         local inventory = ix.item.inventories[self.invID]
         if (inventory and itemPanel.OnDrop) then
             local iconSize = self.iconSize
-            local halfOffsetX = (itemPanel.gridW - 1) * iconSize * 0.5
-            local halfOffsetY = (itemPanel.gridH - 1) * iconSize * 0.5
-            local dropX = math.ceil((x - 4 - halfOffsetX) / iconSize)
-            local dropY = math.ceil((y - self:GetPadding(2) - halfOffsetY) / iconSize)
+            local offsetX = itemPanel.SLPDragOffsetX or (itemPanel:GetWide() * 0.5)
+            local offsetY = itemPanel.SLPDragOffsetY or (itemPanel:GetTall() * 0.5)
+            local dropX = math.floor((x - offsetX - 4) / iconSize) + 1
+            local dropY = math.floor((y - offsetY - self:GetPadding(2)) / iconSize) + 1
             itemPanel:OnDrop(true, self, inventory, dropX, dropY)
         end
         self.previewPanel = nil
@@ -396,7 +404,7 @@ local function CreateInventoryLayout(container)
     if (!inventory) then return end
 
     local invWidth, invHeight = inventory:GetSize()
-    local gridX, gridY = 555, 184
+    local gridX, gridY = 551, 184
     local gridW, gridH = 636, 926
     local iconSize = math.max(20, math.min(
         (Scale(gridW, scale) - 8) / math.max(invWidth, 1),
@@ -428,6 +436,35 @@ local function CreateInventoryLayout(container)
 
     ix.gui.inv1 = panel
     panel:SetInventory(inventory)
+
+    -- Record the exact mouse-to-icon grab offset for every current and future
+    -- item icon. Helix's default receiver assumes a 64px icon center, which
+    -- does not match this responsive STALKER grid.
+    local function AttachDragOffset(icon)
+        if (!IsValid(icon) or icon.SLPDragOffsetHooked) then return end
+        icon.SLPDragOffsetHooked = true
+        local oldMousePressed = icon.OnMousePressed
+        icon.OnMousePressed = function(itemIcon, code)
+            if (code == MOUSE_LEFT and itemIcon:IsDraggable()) then
+                local mouseX, mouseY = input.GetCursorPos()
+                local screenX, screenY = itemIcon:LocalToScreen(0, 0)
+                itemIcon.SLPDragOffsetX = mouseX - screenX
+                itemIcon.SLPDragOffsetY = mouseY - screenY
+            end
+            return oldMousePressed(itemIcon, code)
+        end
+    end
+
+    for _, icon in pairs(panel.panels or {}) do
+        AttachDragOffset(icon)
+    end
+
+    local originalAddIcon = panel.AddIcon
+    panel.AddIcon = function(self, ...)
+        local icon = originalAddIcon(self, ...)
+        AttachDragOffset(icon)
+        return icon
+    end
 
     -- The template already contains the slot outlines. Keep the real Helix slot
     -- panels for hit-testing and drop targets, but let the artwork draw their borders.
