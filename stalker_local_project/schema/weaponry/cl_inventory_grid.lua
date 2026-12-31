@@ -77,6 +77,43 @@ end
 -- Grid geometry: all drawing, hit-testing, preview and item movement use these methods.
 local SLP_INVENTORY = {}
 
+-- Native bag icons can be dropped back into this custom grid. Route those
+-- moves through the destination grid geometry; all stock-to-stock moves stay native.
+local ITEM_ICON = vgui.GetControlTable("ixItemIcon")
+if (ITEM_ICON and !ITEM_ICON.SLPOriginalMove) then
+    ITEM_ICON.SLPOriginalMove = ITEM_ICON.Move
+    ITEM_ICON.Move = function(itemPanel, newX, newY, targetInventory, noSend)
+        if (!IsValid(targetInventory) or !isfunction(targetInventory.GetItemRect)) then
+            return ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
+        end
+        local oldX, oldY = itemPanel.gridX, itemPanel.gridY
+        local oldParent = itemPanel:GetParent()
+        if (targetInventory:OnTransfer(oldX, oldY, newX, newY, oldParent, noSend) == false) then return end
+        local itemWidth, itemHeight = itemPanel.gridW, itemPanel.gridH
+        itemPanel.gridX, itemPanel.gridY = newX, newY
+        itemPanel:SetParent(targetInventory)
+        local nx, ny, nw, nh = targetInventory:GetItemRect(newX, newY, itemWidth, itemHeight)
+        if (!nx) then return end
+        itemPanel:SetPos(nx, ny)
+        itemPanel:SetSize(nw, nh)
+        if (itemPanel.slots) then
+            for _, slot in ipairs(itemPanel.slots) do
+                if (IsValid(slot) and slot.item == itemPanel) then slot.item = nil end
+            end
+        end
+        itemPanel.slots = {}
+        for cx = 0, itemWidth - 1 do
+            for cy = 0, itemHeight - 1 do
+                local slot = targetInventory.slots[newX + cx] and targetInventory.slots[newX + cx][newY + cy]
+                if (IsValid(slot)) then
+                    slot.item = itemPanel
+                    itemPanel.slots[#itemPanel.slots + 1] = slot
+                end
+            end
+        end
+    end
+end
+
 function SLP_INVENTORY:GetCellRect(x, y)
     if (x < 1 or y < 1 or x > self.gridW or y > self.gridH) then return end
     local gx = (x - 1) * (self.cellW + self.gapX)
