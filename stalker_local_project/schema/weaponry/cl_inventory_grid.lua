@@ -6,7 +6,7 @@ if (!CLIENT) then return end
 
 local DESIGN_W, DESIGN_H = 1248, 1248
 local GRID = {
-    x = 490, y = 238,
+    x = 490, y = 276,
     columns = 11, rows = 16,
     cellW = 42, cellH = 42,
     gapX = 3, gapY = 3
