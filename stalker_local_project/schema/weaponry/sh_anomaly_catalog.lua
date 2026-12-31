@@ -367,8 +367,8 @@ end
 
 local function RegisterAmmo(entry)
     local className, name, model, amount, ammoType = unpack(entry)
-    local shortName = string.gsub(className, "^anomaly_ammo_", "")
-    shortName = string.gsub(shortName, "[^%w_]", "_")
+    local loreName = string.gsub(className, "^anomaly_ammo_", "")
+    local shortName = string.gsub(loreName, "[^%w_]", "_")
     local uniqueID = "slp_anomaly_ammo_" .. shortName
     local item = ix.item.Register(uniqueID, nil, false, nil, true)
 
@@ -393,12 +393,12 @@ local function RegisterAmmo(entry)
         ["ammo_vog-25"] = 278
     }
     item.weightGrams = SPECIAL_ROUND_MASS[ammoType] or 100
-    item.description = GetAmmoDescription(shortName)
+    item.description = GetAmmoDescription(loreName)
     item.useSound = "items/ammo_pickup.wav"
 
     function item:GetDescription()
         local rounds = self:GetData("rounds", self.ammoAmount)
-        return GetAmmoDescription(shortName) .. "\n\nКалибр / тип: " .. string.gsub(self.name or "", "^Патроны%s*", "") .. "\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
+        return GetAmmoDescription(loreName) .. "\n\nКалибр / тип: " .. string.gsub(self.name or "", "^Патроны%s*", "") .. "\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
     end
 
     if (CLIENT) then
