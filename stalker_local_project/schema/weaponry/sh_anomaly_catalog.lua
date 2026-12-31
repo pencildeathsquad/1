@@ -221,6 +221,8 @@ local function RegisterAmmo(entry)
 
     A.Ammo = A.Ammo or {}
     A.Ammo[ammoType] = uniqueID
+    A.AmmoItems = A.AmmoItems or {}
+    A.AmmoItems[className] = uniqueID
     return true
 end
 
@@ -236,4 +238,34 @@ if (ammoCount != 45) then
     ErrorNoHalt("[SLP Arsenal] Expected 45 Anomaly ammo items, registered " .. ammoCount .. ".\n")
 else
     print("[SLP Arsenal] Registered " .. ammoCount .. " Anomaly ammunition items.")
+end
+
+
+-- Admin helper for placing a registered weapon/ammo item into the world.
+-- Accepts an item uniqueID, SWEP class, or original ammo entity class.
+if (SERVER and ix.command) then
+    ix.command.Add("SLPSpawnItem", {
+        description = "Создать предмет арсенала на земле по его ID или классу.",
+        adminOnly = true,
+        arguments = {ix.type.string},
+        OnRun = function(self, client, requestedID)
+            local uniqueID = requestedID
+
+            if (A.Weapons and A.Weapons[requestedID]) then
+                uniqueID = A.Weapons[requestedID]
+            elseif (A.AmmoItems and A.AmmoItems[requestedID]) then
+                uniqueID = A.AmmoItems[requestedID]
+            end
+
+            if (!ix.item.list[uniqueID]) then
+                return "Предмет не найден: " .. tostring(requestedID)
+            end
+
+            local trace = client:GetEyeTraceNoCursor()
+            local position = trace.HitPos + trace.HitNormal * 12
+
+            ix.item.Spawn(uniqueID, position, nil, Angle(0, client:EyeAngles().y, 0))
+            return "Предмет создан: " .. uniqueID
+        end
+    })
 end
