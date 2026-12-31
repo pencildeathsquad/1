@@ -86,7 +86,7 @@ ix.command.Add("SLPWeightAudit", {
         local totalGrams = 0
         local instanceCount = 0
 
-        for item in inventory:Iter() do
+        for _, item in pairs(inventory:GetItems()) do
             if (item) then
                 instanceCount = instanceCount + 1
                 local grams = math.floor(tonumber(item.weightGrams) or 0)
