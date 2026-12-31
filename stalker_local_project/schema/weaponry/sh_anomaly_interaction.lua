@@ -158,10 +158,10 @@ local function InstallGroundActions(item, canEquip)
                     end
                 end
 
-                if (hook.Run("CanPlayerEquipItem", client, self) == false) then
-                    return false
-                end
-
+                -- Helix's standard Equip action checks CanPlayerEquipItem only
+                -- after the item is already in an inventory (item.entity is nil).
+                -- Calling the hook here while the item is still a world entity can
+                -- make otherwise valid ground equips fail silently.
                 local success, errorMessage = self:Transfer(inventory:GetID(), nil, nil, client)
 
                 if (!success) then
@@ -180,6 +180,11 @@ local function InstallGroundActions(item, canEquip)
 
                     if (!inventoryItem) then
                         client:Notify("Оружие перемещено в инвентарь, но предмет не найден для экипировки.")
+                        return
+                    end
+
+                    if (hook.Run("CanPlayerEquipItem", client, inventoryItem) == false) then
+                        client:Notify("Оружие помещено в инвентарь, но экипировка запрещена текущими правилами.")
                         return
                     end
 
