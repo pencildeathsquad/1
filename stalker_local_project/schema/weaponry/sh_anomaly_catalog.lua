@@ -428,7 +428,7 @@ local function AuditAnomalyItemWeights()
         local item = ix.item.list[uniqueID]
         checked = checked + 1
 
-        if (!item or !tonumber(item.weightGrams) or tonumber(item.weightGrams) <= 0) then
+        if (!item or !tonumber(item.weightGrams) or tonumber(item.weightGrams) < 0) then
             missing[#missing + 1] = tostring(className)
         end
     end
@@ -437,7 +437,7 @@ local function AuditAnomalyItemWeights()
         local item = ix.item.list[uniqueID]
         checked = checked + 1
 
-        if (!item or !tonumber(item.weightGrams) or tonumber(item.weightGrams) <= 0) then
+        if (!item or !tonumber(item.weightGrams) or tonumber(item.weightGrams) < 0) then
             missing[#missing + 1] = tostring(className)
         end
     end
@@ -445,7 +445,7 @@ local function AuditAnomalyItemWeights()
     if (#missing > 0) then
         ErrorNoHalt("[SLP Weight] Missing mass for " .. #missing .. " Anomaly items: " .. table.concat(missing, ", ") .. "\\n")
     else
-        print("[SLP Weight] Mass audit passed: " .. checked .. " Anomaly weapon/ammo item definitions have positive weight.")
+        print("[SLP Weight] Mass audit passed: " .. checked .. " Anomaly weapon/ammo item definitions have non-negative weight (zero is valid for anomaly bolts).")
     end
 
     A.WeightAudit = {checked = checked, missing = missing}
