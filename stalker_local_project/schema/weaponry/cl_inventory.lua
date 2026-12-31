@@ -172,7 +172,7 @@ local function CreatePortrait(root, client, scale)
     -- The right-hand square in the STALKER template is the character portrait frame.
     local portrait = root:Add("DModelPanel")
     portrait:SetPos(Scale(1026, scale), Scale(16, scale))
-    portrait:SetSize(Scale(210, scale), Scale(151, scale))
+    portrait:SetSize(Scale(210, scale), Scale(155, scale))
     portrait:SetModel(IsValid(client) and client:GetModel() or "models/player/kleiner.mdl")
     portrait:SetFOV(27)
     portrait:SetLookAt(Vector(0, 0, 63))
@@ -200,7 +200,7 @@ local function CreateCharacterHeader(root, client, scale)
     CreatePortrait(root, client, scale)
 
     -- The long upper panel is reserved for the player's callsign, faction and rank.
-    local info = AddTransparentPanel(root, 565, 22, 445, 95, scale)
+    local info = AddTransparentPanel(root, 565, 22, 455, 95, scale)
     info.Paint = function(_, width, height)
         draw.SimpleText(name, "SLP_InventoryHeaderName",
             0, Scale(2, scale), COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
@@ -387,7 +387,7 @@ local function CreateInventoryLayout(container)
     -- Five belt/artifact cells. They remain locked until a suitable suit or belt exists.
     local artifactXs = {29, 128, 227, 326, 425}
     for i = 1, 5 do
-        CreateArtifactSlot(root, scale, i, artifactXs[i], 812, 92, 95)
+        CreateArtifactSlot(root, scale, i, artifactXs[i], 812, 90, 95)
     end
 
     CreateCharacterHeader(root, client, scale)
