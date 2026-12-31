@@ -291,7 +291,9 @@ local function RegisterAmmo(entry)
 
     if (CLIENT) then
         function item.PaintOver(panel, itemTable, w, h)
-            local rounds = self.ammoAmount
+            -- Helix invokes this as itemTable.PaintOver(panel, itemTable, w, h).
+            -- This is a dot-style callback: there is no implicit self argument.
+            local rounds = istable(itemTable) and tonumber(itemTable.ammoAmount) or 0
 
             if (istable(itemTable) and isfunction(itemTable.GetData)) then
                 rounds = itemTable:GetData("rounds", rounds)
