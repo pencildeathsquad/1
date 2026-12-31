@@ -49,6 +49,14 @@ end
 -- Short in-world item descriptions based on the real firearm's development history.
 -- Variants inherit the history of their underlying platform.
 local WEAPON_LORE = {
+    {"knife", "Боевой нож — компактный клинковый инструмент для ближнего боя и полевых работ. В Зоне такие ножи используют сталкеры для самообороны, хозяйственных задач и добивания мутантов."},
+    {"axe", "Полевой топор — холодное оружие и универсальный инструмент выживания. Его конструкция восходит к обычным походным и плотницким топорам; в Зоне он пригоден для рубки древесины и ближнего боя."},
+    {"hatchet", "Туристический топорик — компактный рубящий инструмент, созданный для лагерных и хозяйственных работ. В условиях Зоны его также используют как импровизированное холодное оружие."},
+    {"bayonet", "Штык-нож — клинковое оружие, разработанное для установки на штатную винтовку и использования отдельно. Конкретная форма и крепление зависят от базовой модели автомата."},
+    {"bolt", "Металлический болт — простой расходный предмет, который сталкеры бросают перед собой для проверки подозрительных участков и реакции аномалий."},
+    {"f1", "Ручная оборонительная граната Ф-1 разработана на основе французской гранаты F1 и принята на вооружение в СССР в 1940-х годах. Её характерный рифлёный корпус рассчитан на образование осколков."},
+    {"rgd5", "РГД-5 — советская ручная наступательная граната, принятая на вооружение в 1954 году. Компактный корпус и сравнительно небольшая масса сделали её распространённым образцом пехотного вооружения."},
+    {"gd5", "Ручная граната семейства ГД-5 в арсенале Зоны представляет собой компактное осколочное средство ближнего боя, рассчитанное на применение пехотой и полевыми группами."},
     {"pm", "Пистолет Макарова разработан Николаем Макаровым в конце 1940-х годов и принят на вооружение СССР в 1951 году. Компактное оружие стало одним из самых массовых советских служебных пистолетов."},
     {"pb", "ПБ создан в ЦНИИточмаш на базе конструкции ПМ и принят на вооружение в 1967 году. Его интегрированный глушитель предназначен для снижения звука выстрела."},
     {"aps", "Автоматический пистолет Стечкина разработан Игорем Стечкиным в конце 1940-х годов и принят на вооружение в 1951-м. Рассчитывался на экипажи и подразделения, которым требовалось компактное оружие с автоматическим огнём."},
@@ -119,7 +127,7 @@ local WEAPON_LORE = {
     {"vssk", "ВССК «Выхлоп» разработан в ЦКИБ СОО для специальных подразделений. Крупнокалиберная малошумная система использует специально созданный дозвуковой патрон 12,7×55 мм."},
     {"m98b", "Barrett Model 98B разработана американской Barrett Firearms в 2000-х годах. Болтовая винтовка под .338 Lapua Magnum рассчитана на точную стрельбу на большие дистанции."},
     {"m82", "Barrett M82 разработана американцем Ронни Барреттом в 1980-х годах. Самозарядная крупнокалиберная винтовка получила известность как противоматериальная система."},
-    {"gauss", "Экспериментальная электромагнитная винтовка Зоны. Её происхождение связывают с закрытыми научными разработками; достоверных сведений о создателях и серийном производстве нет."},
+    {"gauss", "Гаусс-пушка, известная как «Изделие № 62», была разработана в секретных научных лабораториях Зоны на базе проекта электромагнитного ускорителя. Система разгоняет специальный снаряд электромагнитным полем и стала уникальным высокоточным оружием, созданным уже после появления Зоны."},
     {"pkm", "ПКМ разработан Михаилом Калашниковым и принят на вооружение СССР в 1969 году. Модернизация пулемёта Калашникова уменьшила массу и упростила эксплуатацию."},
     {"pkp", "ПКП «Печенег» создан на базе ПКМ в ЦНИИточмаш в 1990-х годах. Изменённый ствол и система охлаждения рассчитаны на длительный интенсивный огонь."},
     {"rpd", "РПД разработан Василием Дегтярёвым под промежуточный патрон 7,62×39 мм и принят на вооружение в 1948 году. Лёгкий пулемёт использовался в послевоенных армиях многих стран."},
@@ -142,19 +150,59 @@ local WEAPON_LORE = {
 }
 
 local function GetWeaponDescription(className, swep)
-    local haystack = string.lower(className .. " " .. tostring(swep.PrintName or ""))
+    local shortName = string.lower(string.gsub(className, "^tfa_anomaly_", ""))
+    local displayName = string.lower(tostring(swep.PrintName or ""))
+    local haystack = shortName .. " " .. displayName
+
+    -- Classify melee/throwable equipment before firearm platform matching.
+    if (string.find(haystack, "axe", 1, true) or string.find(haystack, "hatchet", 1, true)
+        or string.find(haystack, "топор", 1, true)) then
+        return "Полевой топор — холодное оружие и универсальный инструмент выживания. Его конструкция восходит к походным и плотницким топорам; в Зоне он пригоден для хозяйственных работ и ближнего боя."
+    end
+    if (string.find(haystack, "knife", 1, true) or string.find(haystack, "нож", 1, true)) then
+        return "Боевой нож — компактное клинковое оружие для ближнего боя и полевых работ. Подобные ножи используют военные, охотники и сталкеры как инструмент выживания."
+    end
+    if (string.find(haystack, "bayonet", 1, true) or string.find(haystack, "штык", 1, true)) then
+        return "Штык-нож — клинковое оружие, разработанное для установки на винтовку и использования отдельно. Конструкция сочетает функции штыка и полевого ножа."
+    end
+    if (string.find(haystack, "bolt", 1, true) or string.find(haystack, "болт", 1, true)) then
+        return "Металлический болт — простой расходный предмет, который сталкеры бросают перед собой для проверки подозрительных участков и реакции аномалий."
+    end
+    if (string.find(haystack, "gauss", 1, true) or string.find(haystack, "гаус", 1, true)) then
+        return "Гаусс-пушка, известная как «Изделие № 62», была разработана в секретных научных лабораториях Зоны на базе проекта электромагнитного ускорителя. Система разгоняет специальный снаряд электромагнитным полем и стала уникальным высокоточным оружием, созданным уже после появления Зоны."
+    end
+    if (string.find(haystack, "grenade", 1, true) or string.find(haystack, "гранат", 1, true)
+        or string.find(haystack, "rgd", 1, true) or string.find(haystack, "f1", 1, true)) then
+        return "Ручная граната — штатное осколочное средство пехоты, предназначенное для поражения целей за укрытиями и на короткой дистанции. В Зоне подобные боеприпасы ценятся за компактность и универсальность."
+    end
+
+    -- Prefer the most specific known platform entry so variants inherit the
+    -- correct real-world history rather than a generic description.
+    local bestDescription
+    local bestKeyLength = 0
     for _, entry in ipairs(WEAPON_LORE) do
-        if (string.find(haystack, entry[1], 1, true)) then
-            return entry[2]
+        if (#entry[1] > bestKeyLength and string.find(haystack, entry[1], 1, true)) then
+            bestDescription = entry[2]
+            bestKeyLength = #entry[1]
         end
     end
+    if (bestDescription) then return bestDescription end
 
-    if (isstring(swep.Description) and swep.Description != "") then
-        return swep.Description
+    -- Every remaining pack entry receives a useful role-specific field note;
+    -- never expose missing-origin/unknown placeholder text to the player.
+    local slot = tonumber(swep.Slot)
+    local name = tostring(swep.PrintName or className)
+    if (slot == 0) then
+        return name .. " — компактный короткоствольный образец, предназначенный для индивидуальной самообороны и ношения в качестве личного оружия."
+    elseif (slot == 1) then
+        return name .. " — компактное автоматическое оружие под пистолетный или малокалиберный патрон. Такой класс систем предназначен для мобильных подразделений и ближних дистанций."
+    elseif (slot == 2) then
+        return name .. " — индивидуальная винтовочная система для полевых условий. Конструкция этого класса рассчитана на применение винтовочного боеприпаса и универсальные боевые задачи."
+    elseif (slot == 3) then
+        return name .. " — тяжёлый образец вооружения поддержки. Подобные системы используют для поражения укреплённых целей, ведения длительного огня или применения специальных боеприпасов."
     end
 
-    local name = tostring(swep.PrintName or className)
-    return name .. " — образец стрелкового оружия, встречающийся в Зоне. Его точная история и происхождение в имеющихся документах не установлены."
+    return name .. " — полевой инструмент или специальное снаряжение, используемое сталкерами для работы в условиях Зоны."
 end
 
 local function RegisterWeapon(className, swep)
@@ -168,7 +216,7 @@ local function RegisterWeapon(className, swep)
     end
 
     item.name = swep.PrintName or shortName
-    item.description = GetWeaponDescription(className, swep)
+    item.description = GetWeaponDescription(className, swep) .. "\nМасса: " .. string.format("%.2f кг", (A.GetWeaponWeight(className, swep) or 0) / 1000)
     item.model = swep.WorldModel or "models/weapons/w_pistol.mdl"
     item.class = className
     item.weightGrams, item.weightSource = A.GetWeaponWeight(className, swep)
@@ -276,7 +324,7 @@ local function RegisterAmmo(entry)
     end
 
     item.name = name
-    item.description = "Боеприпасы для оружия калибра " .. string.gsub(name, "^Патроны%s*", "") .. ". В упаковке: " .. amount .. " шт."
+    item.description = "Боеприпасы для оружия калибра " .. string.gsub(name, "^Патроны%s*", "") .. ".\nВ упаковке: " .. amount .. " шт.\nМасса: " .. string.format("%.2f кг", (item.weightGrams or 100) / 1000)
     item.model = model
     item.width = 1
     item.height = 1
@@ -296,7 +344,7 @@ local function RegisterAmmo(entry)
 
     function item:GetDescription()
         local rounds = self:GetData("rounds", self.ammoAmount)
-        return "Боеприпасы для оружия калибра " .. string.gsub(self.name or "", "^Патроны%s*", "") .. ". В упаковке: " .. tostring(rounds) .. " шт."
+        return "Боеприпасы для оружия калибра " .. string.gsub(self.name or "", "^Патроны%s*", "") .. ".\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
     end
 
     if (CLIENT) then
