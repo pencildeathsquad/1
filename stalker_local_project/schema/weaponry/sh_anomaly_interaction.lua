@@ -236,7 +236,8 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
             end
         end
 
-        item.functions.Load = {
+        item.functions.Load = nil
+        item.functions.SLP_2_Load = {
             name = "Зарядить",
             tip = "Добавить патроны в запас",
             icon = "icon16/add.png",
@@ -256,7 +257,15 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
 
                 client:GiveAmmo(rounds, self.ammo)
                 client:EmitSound(self.useSound or "items/ammo_pickup.wav", 80)
-                return true
+
+                -- Consume the complete box explicitly. Returning false prevents Helix
+                -- from treating a ground entity as a transferred inventory item.
+                if (IsValid(self.entity)) then
+                    self.entity.ixIsSafe = true
+                end
+
+                self:Remove()
+                return false
             end,
             OnCanRun = function(self)
                 return IsValid(self.player) and (IsValid(self.entity) or (self.invID or 0) > 0)
