@@ -148,3 +148,40 @@ end
     end
 
 print("[SLP Weight] Server weight accounting loaded (40 kg carry reference).")
+
+-- Admin audit for every dynamically registered TFA Anomaly weapon mass.
+if (ix.command) then
+    ix.command.Add("SLPWeaponMassAudit", {
+        description = "Проверить назначенную массу всего оружия Anomaly.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local rows = {}
+            local fallbackCount, checked = 0, 0
+
+            for className, uniqueID in pairs(A.Weapons or {}) do
+                local item = ix.item.list[uniqueID]
+                if (item) then
+                    checked = checked + 1
+                    local grams = math.floor(tonumber(item.weightGrams) or 0)
+                    local source = tostring(item.weightSource or "source_missing")
+                    if (string.StartWith(source, "estimated_") or source == "source_missing" or grams <= 0) then
+                        fallbackCount = fallbackCount + 1
+                        rows[#rows + 1] = string.format("%s — %.2f кг (%s)", className, grams / 1000, source)
+                    end
+                else
+                    rows[#rows + 1] = className .. " — ITEM MISSING"
+                end
+            end
+
+            table.sort(rows)
+            client:ChatPrint(string.format("[SLP Weight] Проверено оружий: %d; требуют проверки: %d.", checked, fallbackCount))
+            for _, line in ipairs(rows) do
+                client:ChatPrint("[SLP Weight] " .. line)
+            end
+            if (#rows == 0) then
+                client:ChatPrint("[SLP Weight] Все оружия используют именованные значения каталога масс.")
+            end
+            return false
+        end
+    })
+end
