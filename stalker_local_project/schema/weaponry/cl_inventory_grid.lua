@@ -443,7 +443,7 @@ local function CreateInventory(container)
     local canvasW, canvasH = math.max(0, GRID.columns - 1) * S(GRID.gapX, scale), math.max(0, GRID.rows - 1) * S(GRID.gapY, scale)
     for i = 1, GRID.columns do canvasW = canvasW + S((GRID.columnWidths and GRID.columnWidths[i]) or GRID.cellW, scale) end
     for i = 1, GRID.rows do canvasH = canvasH + S((GRID.rowHeights and GRID.rowHeights[i]) or GRID.cellH, scale) end
-    canvas:SetSize(canvasW, canvasH)
+    canvas:SetSize(math.max(canvasW, S(730, scale)), math.max(canvasH, S(820, scale)))
     canvas:SetMouseInputEnabled(true)
     canvas:SetKeyboardInputEnabled(false)
     canvas.Paint = function() end
@@ -472,6 +472,36 @@ local function CreateInventory(container)
         local icon = originalAddIcon(self, ...)
         AttachDragOffset(icon)
         return icon
+    end
+
+    -- Helix bags are still native ixInventory windows. The plain canvas does not
+    -- use DTileLayout, so position bag windows explicitly after their inventory
+    -- dimensions are known. This keeps them from being packed over the main grid.
+    local bagColumnX = panel:GetWide() + S(12, scale)
+    local bagCursorY = S(8, scale)
+    canvas.OnChildAdded = function(_, child)
+        if (child == panel or !isfunction(child.SetInventory)) then return end
+        local originalSetInventory = child.SetInventory
+        child.SetInventory = function(bagPanel, bagInventory, ...)
+            local result = originalSetInventory(bagPanel, bagInventory, ...)
+            bagPanel:SetPos(bagColumnX, bagCursorY)
+            bagPanel:SetZPos(1000)
+            bagCursorY = bagCursorY + bagPanel:GetTall() + S(12, scale)
+            if (bagCursorY + bagPanel:GetTall() > canvas:GetTall()) then
+                bagCursorY = S(8, scale)
+                bagColumnX = bagColumnX + bagPanel:GetWide() + S(12, scale)
+            end
+            return result
+        end
+    end
+
+    if (ix.option.Get("openBags", true) and inventory.GetItems) then
+        for _, item in pairs(inventory:GetItems()) do
+            if (item.isBag and item.functions and item.functions.View
+                and isfunction(item.functions.View.OnClick)) then
+                item.functions.View.OnClick(item)
+            end
+        end
     end
 
     -- Weight panel is a separate sibling under the backpack frame, never part of the grid.
