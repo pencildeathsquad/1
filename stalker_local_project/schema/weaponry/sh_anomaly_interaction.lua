@@ -319,6 +319,10 @@ if (SERVER) then
         local position
         local alreadyOwned = client:HasWeapon(className)
         local previousWeapon = client:GetActiveWeapon()
+        local definition = weapons.GetStored(className)
+        local ammoName = istable(definition) and istable(definition.Primary) and definition.Primary.Ammo or nil
+        local ammoID = isstring(ammoName) and game.GetAmmoID(ammoName) or -1
+        local previousAmmo = ammoID and ammoID >= 0 and client:GetAmmoCount(ammoID) or nil
 
         if (trace.Hit and !trace.HitSky) then
             position = trace.HitPos + trace.HitNormal * 32
@@ -340,6 +344,14 @@ if (SERVER) then
         timer.Simple(0, function()
             if (!IsValid(client) or alreadyOwned or !client:HasWeapon(className)) then return end
             client:StripWeapon(className)
+
+            -- Sandbox GiveSWEP may add the SWEP's default reserve ammo before
+            -- this post-grant cleanup runs. Restore the exact previous reserve
+            -- count so spawning an inventory item never grants ammunition.
+            if (previousAmmo != nil and ammoID >= 0) then
+                client:SetAmmo(previousAmmo, ammoID)
+            end
+
             if (IsValid(previousWeapon) and client:HasWeapon(previousWeapon:GetClass())) then
                 client:SelectWeapon(previousWeapon:GetClass())
             end
