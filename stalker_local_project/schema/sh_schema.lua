@@ -23,6 +23,10 @@ ix.util.Include("voices/sh_voices.lua")
 ix.util.Include("voices/sv_voices.lua")
 ix.util.Include("voices/cl_voices.lua")
 
+-- Random faction-specific spatial death voice audio.
+ix.util.Include("sv_death_voices.lua")
+ix.util.Include("cl_death_voices.lua")
+
 -- Spatial player damage reactions (initial audio pack: Monolith).
 ix.util.Include("sv_player_hurt_sounds.lua")
 ix.util.Include("cl_player_hurt_sounds.lua")
