@@ -229,6 +229,10 @@ for className, uniqueID in pairs(A.Weapons or {}) do
                     caliber:SetText("Калибр: " .. tostring(self.caliber))
                     caliber:SizeToContents()
                 end
+
+                local weight = tooltip:AddRow("slp_weight")
+                weight:SetText("Масса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 0) / 1000))
+                weight:SizeToContents()
             end
         end
 
@@ -249,7 +253,8 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
         function item:GetDescription()
             local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
             return "Боеприпасы для оружия.\nКалибр: " .. tostring(self.caliber) ..
-                "\nВ упаковке: " .. tostring(rounds) .. " шт."
+                "\nВ упаковке: " .. tostring(rounds) .. " шт." ..
+                "\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
         end
 
         if (ix.ammo and isstring(item.ammo)) then
@@ -259,6 +264,9 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
         if (CLIENT) then
             function item:PopulateTooltip(tooltip)
                 AddItemIcon(tooltip, self)
+                local weight = tooltip:AddRow("slp_weight")
+                weight:SetText("Масса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 0) / 1000))
+                weight:SizeToContents()
             end
         end
 
