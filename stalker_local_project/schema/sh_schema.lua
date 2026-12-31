@@ -50,5 +50,6 @@ ix.util.Include("meta/sh_character.lua")
 ix.util.Include("meta/sh_player.lua")
 
 -- Anomaly TFA arsenal: Helix weapon and ammunition inventory items.
+ix.util.Include("weaponry/sh_anomaly_weights.lua")
 ix.util.Include("weaponry/sh_anomaly_catalog.lua")
 ix.util.Include("weaponry/sh_anomaly_interaction.lua")
