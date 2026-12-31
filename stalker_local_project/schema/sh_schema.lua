@@ -61,5 +61,6 @@ ix.util.Include("weaponry/sv_weight.lua")
 -- Weapon-only movement penalties; armor capacity bonuses are supported for later use.
 ix.util.Include("weaponry/sv_weight_movement.lua")
 ix.util.Include("weaponry/sv_weapon_audit.lua")
+ix.util.Include("weaponry/sh_inventory_setup.lua")
 ix.util.Include("weaponry/cl_inventory.lua")
 ix.util.Include("weaponry/cl_weight.lua")
