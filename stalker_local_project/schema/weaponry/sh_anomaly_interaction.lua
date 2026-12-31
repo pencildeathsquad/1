@@ -162,6 +162,7 @@ local function InstallGroundActions(item, canEquip)
                     return false
                 end
 
+                local itemID = self.id
                 local success, errorMessage = self:Transfer(inventory:GetID(), nil, nil, client)
 
                 if (!success) then
@@ -169,15 +170,27 @@ local function InstallGroundActions(item, canEquip)
                     return false
                 end
 
-                self:Equip(client)
+                -- Transfer from a world entity updates the inventory/item ownership
+                -- asynchronously. Equip the inventory instance on the next tick,
+                -- not the stale ground-entity reference used by this menu callback.
+                timer.Simple(0, function()
+                    if (!IsValid(client) or !client:GetCharacter()) then return end
 
-                if (self:GetData("equip") != true) then
-                    client:Notify("Оружие добавлено в инвентарь, но экипировать его не удалось.")
-                end
+                    local inventoryItem = ix.item.instances[itemID]
 
-                -- The item was already transferred manually. Returning true here
-                -- tells Helix to consume/remove it after OnRun, which destroys the
-                -- newly equipped weapon item. Keep it in the inventory instead.
+                    if (!inventoryItem or inventoryItem.invID != client:GetCharacter():GetInventory():GetID()) then
+                        client:Notify("Оружие помещено в инвентарь, но не удалось найти его для экипировки.")
+                        return
+                    end
+
+                    inventoryItem:Equip(client)
+
+                    if (inventoryItem:GetData("equip") != true) then
+                        client:Notify("Оружие добавлено в инвентарь, но экипировать его не удалось.")
+                    end
+                end)
+
+                -- Keep the transferred inventory item; do not let Helix consume it.
                 return false
             end,
             OnCanRun = function(self)
