@@ -285,6 +285,50 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
     end
 end
 
+-- Helix's stock entity tooltip uses TraceHull, but its KeyRelease entity-menu
+-- lookup uses a thin TraceLine. Small/irregular weapon and ammo models can
+-- therefore display a tooltip while E never finds the entity. Use the same
+-- forgiving hull trace for SLP arsenal items and open Helix's native menu.
+if (CLIENT) then
+    hook.Add("KeyRelease", "SLP_AnomalyGroundEntityMenu", function(client, key)
+        if (key != IN_USE or !IsValid(client) or !client:GetCharacter()) then
+            return
+        end
+
+        local startPosition = client:GetShootPos()
+        local trace = util.TraceHull({
+            start = startPosition,
+            endpos = startPosition + client:GetAimVector() * 96,
+            mins = Vector(-5, -5, -5),
+            maxs = Vector(5, 5, 5),
+            filter = client,
+            mask = MASK_SHOT_HULL
+        })
+        local entity = trace.Entity
+
+        if (!IsValid(entity) or entity:GetClass() != "ix_item" or !isfunction(entity.GetItemTable)) then
+            return
+        end
+
+        local item = entity:GetItemTable()
+
+        if (!item or item.slpAnomaly != true) then
+            return
+        end
+
+        timer.Remove("ixItemUse")
+        client.ixInteractionTarget = nil
+        client.ixInteractionStartTime = nil
+
+        if (!ix.menu.IsOpen()) then
+            hook.Run("ShowEntityMenu", entity)
+        end
+
+        -- Prevent Helix's thinner TraceLine lookup from running again.
+        return true
+    end)
+end
+
 if (CLIENT and ix.hud) then
     -- The stock Helix arc precache can produce malformed polygons at the
     -- end of its animation. This HUD element is decorative only; disabling
