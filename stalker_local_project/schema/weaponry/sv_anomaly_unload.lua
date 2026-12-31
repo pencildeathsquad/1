@@ -130,23 +130,36 @@ for _, uniqueID in pairs(A.Weapons or {}) do
                 end
 
                 -- Add each exact package size. A final package may be incomplete.
+                local insertedRounds = 0
+
                 for index, boxRounds in ipairs(boxPlan) do
                     local slot = freeSlots[index]
-                    local x, y = slot.x, slot.y
                     local addedX, addedY = slot.inventory:Add(
                         ammoUniqueID,
                         1,
                         {rounds = boxRounds},
-                        x,
-                        y
+                        slot.x,
+                        slot.y
                     )
 
                     if (!addedX or !addedY) then
-                        -- A slot changed between preflight and insertion. Do not
-                        -- clear the magazine; any boxes already added retain their rounds.
-                        client:Notify("Не удалось разместить все коробки. Патроны в магазине сохранены; проверьте свободные ячейки.")
+                        -- If a transfer hook unexpectedly rejects a later box,
+                        -- subtract only the rounds already placed into inventory.
+                        -- This preserves every round and prevents duplication.
+                        local remainingRounds = rounds - insertedRounds
+
+                        if (IsValid(liveWeapon)) then
+                            liveWeapon:SetClip1(remainingRounds)
+                        end
+
+                        self:SetData("ammo", remainingRounds)
+                        client:Notify("Разрядка остановлена: в коробки перенесено " ..
+                            insertedRounds .. " патронов, " .. remainingRounds ..
+                            " осталось в магазине. Ничего не потеряно.")
                         return false
                     end
+
+                    insertedRounds = insertedRounds + boxRounds
                 end
 
                 -- Clear only the loaded magazine. Reserve ammunition is untouched.
