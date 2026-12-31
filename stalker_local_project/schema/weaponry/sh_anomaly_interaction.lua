@@ -165,7 +165,10 @@ local function InstallGroundActions(item, canEquip)
                     client:Notify("Оружие добавлено в инвентарь, но экипировать его не удалось.")
                 end
 
-                return true
+                -- The item was already transferred manually. Returning true here
+                -- tells Helix to consume/remove it after OnRun, which destroys the
+                -- newly equipped weapon item. Keep it in the inventory instead.
+                return false
             end,
             OnCanRun = function(self)
                 return IsValid(self.entity) and IsValid(self.player) and self.player:GetCharacter() != nil
