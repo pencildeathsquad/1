@@ -248,10 +248,17 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
 
         function item:GetDescription()
             local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
-            return "Боеприпасы для оружия.\nКалибр: " .. tostring(self.caliber) ..
+            local history = isstring(self.description) and self.description or ""
+
+            if (history == "") then
+                history = "Боеприпас для " .. tostring(self.caliber) .. ", используемый в оружейных системах Зоны."
+            end
+
+            return history ..
+                "\n\nКалибр / тип: " .. tostring(self.caliber) ..
                 "\nВ упаковке: " .. tostring(rounds) .. " шт." ..
                 "\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
-        end
+        endd
 
         if (ix.ammo and isstring(item.ammo)) then
             ix.ammo.Register(item.ammo)
