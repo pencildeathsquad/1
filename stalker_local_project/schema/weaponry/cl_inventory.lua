@@ -228,10 +228,9 @@ local function CreateCharacterHeader(root, client, scale)
     end
 end
 
--- Helix's stock ixInventory drag math assumes 64px cells and subtracts a
--- hard-coded 32px per extra item column/row. Our grid scales with the artwork,
--- so use half of the live cell size instead. This keeps both preview and final
--- drop coordinates locked to the same background cells at every resolution.
+-- Custom receiver math for the responsive STALKER grid.
+-- Both preview and final drop use the exact mouse-to-icon grab offset recorded
+-- by the item icon, then snap the icon's top-left corner to the actual slot grid.
 local SLP_INVENTORY_PANEL = {}
 
 function SLP_INVENTORY_PANEL:PaintDragPreview(width, height, mouseX, mouseY, itemPanel)
