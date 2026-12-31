@@ -174,9 +174,9 @@ local function CreatePortrait(root, client, scale)
     portrait:SetPos(Scale(1026, scale), Scale(16, scale))
     portrait:SetSize(Scale(210, scale), Scale(151, scale))
     portrait:SetModel(IsValid(client) and client:GetModel() or "models/player/kleiner.mdl")
-    portrait:SetFOV(32)
-    portrait:SetLookAt(Vector(0, 0, 39))
-    portrait:SetCamPos(Vector(62, 0, 40))
+    portrait:SetFOV(27)
+    portrait:SetLookAt(Vector(0, 0, 63))
+    portrait:SetCamPos(Vector(78, 0, 67))
     portrait:SetPaintBackgroundEnabled(false)
     portrait:SetAmbientLight(Color(190, 190, 190))
     portrait.LayoutEntity = function(_, entity)
@@ -221,6 +221,99 @@ local function CreateCharacterHeader(root, client, scale)
             width - 12, height * 0.5, COLORS.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
     end
 end
+
+-- Helix's stock ixInventory drag math assumes 64px cells and subtracts a
+-- hard-coded 32px per extra item column/row. Our grid scales with the artwork,
+-- so use half of the live cell size instead. This keeps both preview and final
+-- drop coordinates locked to the same background cells at every resolution.
+local SLP_INVENTORY_PANEL = {}
+
+function SLP_INVENTORY_PANEL:PaintDragPreview(width, height, mouseX, mouseY, itemPanel)
+    local iconSize = self.iconSize
+    local item = itemPanel:GetItemTable()
+
+    if (!item) then return end
+
+    local inventory = ix.item.inventories[self.invID]
+    local halfOffsetX = (itemPanel.gridW - 1) * iconSize * 0.5
+    local halfOffsetY = (itemPanel.gridH - 1) * iconSize * 0.5
+    local dropX = math.ceil((mouseX - 4 - halfOffsetX) / iconSize)
+    local dropY = math.ceil((mouseY - self:GetPadding(2) - halfOffsetY) / iconSize)
+
+    local hoveredPanel = vgui.GetHoveredPanel()
+    if (IsValid(hoveredPanel) and hoveredPanel != itemPanel and hoveredPanel.GetItemTable) then
+        local hoveredItem = hoveredPanel:GetItemTable()
+        if (hoveredItem) then
+            local info = hoveredItem.functions.combine
+            if (info and info.OnCanRun and info.OnCanRun(hoveredItem, {item.id}) != false) then
+                surface.SetDrawColor(ColorAlpha(derma.GetColor("Info", self, Color(200, 0, 0)), 20))
+                surface.DrawRect(hoveredPanel.x, hoveredPanel.y,
+                    hoveredPanel:GetWide(), hoveredPanel:GetTall())
+                self.combineItem = hoveredItem
+                return
+            end
+        end
+    end
+
+    self.combineItem = nil
+
+    if (inventory) then
+        local invWidth, invHeight = inventory:GetSize()
+        if (dropX < 1 or dropY < 1 or
+            dropX + itemPanel.gridW - 1 > invWidth or
+            dropY + itemPanel.gridH - 1 > invHeight) then
+            return
+        end
+    end
+
+    local empty = true
+    for x = 0, itemPanel.gridW - 1 do
+        for y = 0, itemPanel.gridH - 1 do
+            if (!self:IsEmpty(dropX + x, dropY + y, itemPanel)) then
+                empty = false
+                break
+            end
+        end
+        if (!empty) then break end
+    end
+
+    local previewColor = ColorAlpha(
+        derma.GetColor(empty and "Success" or "Error", self, Color(200, 0, 0)), 20)
+    surface.SetDrawColor(previewColor)
+    surface.DrawRect(
+        (dropX - 1) * iconSize + 4,
+        (dropY - 1) * iconSize + self:GetPadding(2),
+        itemPanel:GetWide(),
+        itemPanel:GetTall()
+    )
+end
+
+function SLP_INVENTORY_PANEL:ReceiveDrop(panels, dropped, menuIndex, x, y)
+    local itemPanel = panels[1]
+    if (!IsValid(itemPanel)) then
+        self.previewPanel = nil
+        return
+    end
+
+    if (dropped) then
+        local inventory = ix.item.inventories[self.invID]
+        if (inventory and itemPanel.OnDrop) then
+            local iconSize = self.iconSize
+            local halfOffsetX = (itemPanel.gridW - 1) * iconSize * 0.5
+            local halfOffsetY = (itemPanel.gridH - 1) * iconSize * 0.5
+            local dropX = math.ceil((x - 4 - halfOffsetX) / iconSize)
+            local dropY = math.ceil((y - self:GetPadding(2) - halfOffsetY) / iconSize)
+            itemPanel:OnDrop(true, self, inventory, dropX, dropY)
+        end
+        self.previewPanel = nil
+    else
+        self.previewPanel = itemPanel
+        self.previewX = x
+        self.previewY = y
+    end
+end
+
+vgui.Register("SLP_StalkerInventory", SLP_INVENTORY_PANEL, "ixInventory")
 
 local function CreateInventoryLayout(container)
     local client = LocalPlayer()
@@ -275,7 +368,7 @@ local function CreateInventoryLayout(container)
     -- Five belt/artifact cells. They remain locked until a suitable suit or belt exists.
     local artifactXs = {29, 128, 227, 326, 425}
     for i = 1, 5 do
-        CreateArtifactSlot(root, scale, i, artifactXs[i], 789, 92, 95)
+        CreateArtifactSlot(root, scale, i, artifactXs[i], 812, 92, 95)
     end
 
     CreateCharacterHeader(root, client, scale)
@@ -303,7 +396,7 @@ local function CreateInventoryLayout(container)
     canvas.PerformLayout = nil
     ix.gui.menuInventoryContainer = canvas
 
-    local panel = canvas:Add("ixInventory")
+    local panel = canvas:Add("SLP_StalkerInventory")
     panel:SetPos(0, 0)
     panel:SetIconSize(iconSize)
     panel:SetDraggable(false)
