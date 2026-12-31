@@ -370,6 +370,43 @@ else
 end
 
 
+
+-- Final first-stage audit: every Anomaly weapon and ammunition item must have
+-- a positive mass before the catalog is considered complete.
+local function AuditAnomalyItemWeights()
+    local checked, missing = 0, {}
+
+    for className, uniqueID in pairs(A.Weapons or {}) do
+        local item = ix.item.list[uniqueID]
+        checked = checked + 1
+
+        if (!item or !tonumber(item.weightGrams) or tonumber(item.weightGrams) <= 0) then
+            missing[#missing + 1] = tostring(className)
+        end
+    end
+
+    for className, uniqueID in pairs(A.AmmoItems or {}) do
+        local item = ix.item.list[uniqueID]
+        checked = checked + 1
+
+        if (!item or !tonumber(item.weightGrams) or tonumber(item.weightGrams) <= 0) then
+            missing[#missing + 1] = tostring(className)
+        end
+    end
+
+    if (#missing > 0) then
+        ErrorNoHalt("[SLP Weight] Missing mass for " .. #missing .. " Anomaly items: " .. table.concat(missing, ", ") .. "\\n")
+    else
+        print("[SLP Weight] Mass audit passed: " .. checked .. " Anomaly weapon/ammo item definitions have positive weight.")
+    end
+
+    A.WeightAudit = {checked = checked, missing = missing}
+    return #missing == 0
+end
+
+AuditAnomalyItemWeights()
+
+
 -- Admin helper for placing a registered weapon/ammo item into the world.
 -- Accepts an item uniqueID, SWEP class, or original ammo entity class.
 if (SERVER and ix.command) then
