@@ -203,11 +203,11 @@ local function CreateCharacterHeader(root, client, scale)
     local info = AddTransparentPanel(root, 565, 22, 445, 95, scale)
     info.Paint = function(_, width, height)
         draw.SimpleText(name, "SLP_InventoryHeaderName",
-            0, 2, COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            0, Scale(2, scale), COLORS.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
         draw.SimpleText(factionName, "SLP_InventoryHeaderMeta",
-            2, 43, factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            2, Scale(43, scale), factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
         draw.SimpleText("РАНГ: " .. string.upper(rankName), "SLP_InventoryHeaderMeta",
-            2, 68, COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            2, Scale(68, scale), COLORS.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
     end
 
     -- Cover the template's English deposit label and sample amount before drawing live RU.
@@ -357,6 +357,25 @@ local function CreateInventoryLayout(container)
     end
 
     local scale = root.SLPScale
+
+    -- Scale typography with the artwork too; fixed-size fonts were taller than
+    -- the header frame on smaller screens and pushed the rank line out of bounds.
+    surface.CreateFont("SLP_InventoryHeaderName", {
+        font = "Roboto Condensed", size = math.max(16, Scale(31, scale)),
+        weight = 900, antialias = true, extended = true
+    })
+    surface.CreateFont("SLP_InventoryHeaderMeta", {
+        font = "Roboto Condensed", size = math.max(12, Scale(19, scale)),
+        weight = 800, antialias = true, extended = true
+    })
+    surface.CreateFont("SLP_InventorySmall", {
+        font = "Roboto Condensed", size = math.max(10, Scale(14, scale)),
+        weight = 700, antialias = true, extended = true
+    })
+    surface.CreateFont("SLP_InventoryArtifact", {
+        font = "Arial", size = math.max(18, Scale(31, scale)),
+        weight = 800, antialias = true, extended = true
+    })
 
     -- The central head and torso cells are placeholders until the equipment/item
     -- system is introduced. Their hit areas and tooltips are already in place.
