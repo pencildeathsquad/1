@@ -152,6 +152,12 @@ function SLP_INVENTORY:AddIcon(model, x, y, w, h, skin)
     icon.Move = function(itemPanel, newX, newY, targetInventory, noSend)
         local oldX, oldY = itemPanel.gridX, itemPanel.gridY
         local oldParent = itemPanel:GetParent()
+        if (!isfunction(targetInventory.GetItemRect)) then
+            local baseIcon = vgui.GetControlTable("ixItemIcon")
+            if (baseIcon and baseIcon.SLPOriginalMove) then
+                return baseIcon.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
+            end
+        end
         if (targetInventory:OnTransfer(oldX, oldY, newX, newY, oldParent, noSend) == false) then return end
 
         local itemWidth, itemHeight = itemPanel.gridW, itemPanel.gridH
@@ -363,7 +369,7 @@ local function CreateInventory(container)
     portrait.LayoutEntity = function(_, ent) ent:SetAngles(Angle(0, 35, 0)) end
 
     -- Grid frame + custom independent cell geometry.
-    local gridFrame = AddPanel(root, 470, 230, 750, 755, scale)
+    local gridFrame = AddPanel(root, 470, 230, 750, 850, scale)
     gridFrame.Paint = function(_, w, h) PaintFrame(gridFrame, w, h, "РЮКЗАК", scale) end
 
     local canvas = AddPanel(root, GRID.x, GRID.y, 0, 0, scale)
