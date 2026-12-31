@@ -370,17 +370,9 @@ if (SERVER) then
         end
     end)
 
-    -- Helix's default ix_item:Use takes items automatically. SLP arsenal items
-    -- instead use the native release-E entity menu with Take/Equip/Load choices.
-    hook.Add("PlayerUse", "SLP_AnomalyDisableAutomaticPickup", function(client, entity)
-        if (IsValid(entity) and entity:GetClass() == "ix_item") then
-            local item = entity:GetItemTable()
-
-            if (IsSLPArsenalItem(item)) then
-                return false
-            end
-        end
-    end)
+    -- Do not block PlayerUse for ix_item entities: Helix uses this interaction
+    -- to open its item action menu (Take/Equip/Load) when the player releases E.
+    -- Returning false here suppresses the menu entirely.
 end
 
 print("[SLP Arsenal] Helix ground interaction and inventory actions loaded.")
