@@ -162,7 +162,6 @@ local function InstallGroundActions(item, canEquip)
                     return false
                 end
 
-                local itemID = self.id
                 local success, errorMessage = self:Transfer(inventory:GetID(), nil, nil, client)
 
                 if (!success) then
@@ -170,28 +169,16 @@ local function InstallGroundActions(item, canEquip)
                     return false
                 end
 
-                -- Transfer from a world entity updates the inventory/item ownership
-                -- asynchronously. Equip the inventory instance on the next tick,
-                -- not the stale ground-entity reference used by this menu callback.
-                timer.Simple(0, function()
-                    if (!IsValid(client) or !client:GetCharacter()) then return end
+                -- Transfer is synchronous. Equip the same item instance now.
+                -- Returning true asks Helix to remove only the old world entity;
+                -- the item itself remains in the character inventory.
+                self:Equip(client)
 
-                    local inventoryItem = ix.item.instances[itemID]
+                if (self:GetData("equip") != true) then
+                    client:Notify("Оружие помещено в инвентарь, но экипировать его не удалось.")
+                end
 
-                    if (!inventoryItem or inventoryItem.invID != client:GetCharacter():GetInventory():GetID()) then
-                        client:Notify("Оружие помещено в инвентарь, но не удалось найти его для экипировки.")
-                        return
-                    end
-
-                    inventoryItem:Equip(client)
-
-                    if (inventoryItem:GetData("equip") != true) then
-                        client:Notify("Оружие добавлено в инвентарь, но экипировать его не удалось.")
-                    end
-                end)
-
-                -- Keep the transferred inventory item; do not let Helix consume it.
-                return false
+                return true
             end,
             OnCanRun = function(self)
                 return IsValid(self.entity) and IsValid(self.player) and self.player:GetCharacter() != nil
