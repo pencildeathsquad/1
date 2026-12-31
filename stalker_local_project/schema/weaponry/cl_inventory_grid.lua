@@ -406,7 +406,7 @@ local function CreateInventory(container)
     EquipmentSlot(181, 562, 155, 260, "ВТОРОЕ ОРУЖИЕ", "╲")
 
     -- Backpack frame and enlarged 11x16 grid.
-    local gridFrame = AddPanel(root, 400, 132, 650, 850, scale)
+    local gridFrame = AddPanel(root, 400, 132, 650, 852, scale)
     gridFrame.Paint = function(_, w, h) PaintFrame(gridFrame, w, h, "РЮКЗАК", scale) end
 
     local canvas = AddPanel(root, GRID.x, GRID.y, 0, 0, scale)
@@ -474,7 +474,7 @@ local function CreateInventory(container)
     end
 
     -- Weight is a dedicated strip inside the backpack frame, below the last grid row.
-    local weight = AddPanel(root, 420, 936, 610, 34, scale)
+    local weight = AddPanel(root, 1070, 132, 262, 150, scale)
     weight:SetMouseInputEnabled(false)
     weight.Paint = function(_, w, h)
         local grams = math.max(0, tonumber(client.slpCarryWeightGrams) or 0)
@@ -483,11 +483,13 @@ local function CreateInventory(container)
         Box(0, 0, w, h, C.panel2)
         surface.SetDrawColor(C.edge)
         surface.DrawOutlinedRect(0, 0, w, h, 1)
-        draw.SimpleText("ВЕС", "SLPGridSmall", S(10, scale), h * 0.5, C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText(string.format("%.2f / %.2f кг", grams / 1000, limit / 1000), "SLPGridText", w - S(10, scale), h * 0.5, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-        local barW = w - S(155, scale)
-        Box(S(68, scale), h * 0.5 - S(3, scale), barW, S(6, scale), C.slot)
-        if (ratio > 0) then Box(S(68, scale), h * 0.5 - S(3, scale), barW * ratio, S(6, scale), grams > limit and C.red or C.orange) end
+        draw.SimpleText("НАГРУЗКА", "SLPGridText", S(12, scale), S(12, scale), C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(string.format("%.2f / %.2f кг", grams / 1000, limit / 1000), "SLPGridTitle", S(12, scale), S(43, scale), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        local barW = w - S(24, scale)
+        Box(S(12, scale), S(91, scale), barW, S(9, scale), C.slot)
+        if (ratio > 0) then Box(S(12, scale), S(91, scale), barW * ratio, S(9, scale), grams > limit and C.red or C.orange) end
+        local footer = grams > limit and ("ПЕРЕГРУЗ +" .. string.format("%.2f кг", (grams - limit) / 1000)) or ("СВОБОДНО " .. string.format("%.2f кг", (limit - grams) / 1000))
+        draw.SimpleText(footer, "SLPGridSmall", S(12, scale), S(112, scale), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
     end
 
     -- Character model is deliberately OUTSIDE and directly BELOW the backpack frame.
