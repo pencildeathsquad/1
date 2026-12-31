@@ -417,7 +417,6 @@ local function CreateInventoryLayout(container)
     canvas:SetPos(Scale(gridX, scale), Scale(gridY, scale))
     canvas:SetSize(Scale(gridW, scale), Scale(gridH, scale))
     canvas.Paint = function() end
-    canvas:SetMouseInputEnabled(false)
     ix.gui.menuInventoryContainer = canvas
 
     local panel = canvas:Add("SLP_StalkerInventory")
