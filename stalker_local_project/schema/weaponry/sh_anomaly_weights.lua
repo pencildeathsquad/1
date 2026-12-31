@@ -36,7 +36,7 @@ local PLATFORM_MASS = {
     sr3 = 2000, groza = 3500,
 
     -- Designated marksman and sniper rifles.
-    svt = 3900, svt40 = 3900, mosin = 3900, sks = 3600, kar98 = 3900,
+    svt = 3850, svt40 = 3850, mosin = 3900, sks = 3600, kar98 = 3900,
     remington700 = 4000, m24 = 4500, sv98 = 6000,
     trg = 5500, l96 = 6400, mk14 = 5000, sr25 = 4900,
     svd = 4300, svu = 4000, wa2000 = 6500, vssk = 6000,
@@ -128,7 +128,7 @@ local function GetPlatformMass(shortName)
         end
     end
 
-    return bestMass
+    return bestMass, bestKey
 end
 
 local function GetFallbackMass(className, swep)
@@ -147,7 +147,7 @@ local function GetFallbackMass(className, swep)
         return 450, "estimated_hand_tool"
     end
     if (string.find(combined, "bolt", 1, true) or string.find(combined, "болт", 1, true)) then
-        return 100, "estimated_bolt"
+        return 0, "anomaly_bolt"
     end
     if (string.find(combined, "grenade", 1, true) or string.find(combined, "гранат", 1, true)
         or string.find(combined, "rgd", 1, true) or string.find(combined, "f1", 1, true)
@@ -187,13 +187,14 @@ function A.GetWeaponWeight(className, swep)
     end
 
     local shortName = NormalizePlatformName(className)
-    local mass = GetPlatformMass(shortName)
+    local mass, matchedKey = GetPlatformMass(shortName)
 
-    if (mass) then
-        return mass, "reference_platform"
+    if (mass != nil) then
+        return mass, "catalog", matchedKey
     end
 
-    return GetFallbackMass(className, swep)
+    local fallbackMass, fallbackSource = GetFallbackMass(className, swep)
+    return fallbackMass, fallbackSource, nil
 end
 
 A.PlatformMass = PLATFORM_MASS
