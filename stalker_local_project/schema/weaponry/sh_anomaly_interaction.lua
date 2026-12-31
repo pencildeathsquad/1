@@ -334,6 +334,35 @@ if (SERVER) then
     -- Q-menu Weapons tab gives SWEPs directly to the player instead of
     -- spawning a world entity. Cancel that path and create the Helix item at
     -- the point under the player's crosshair.
+    hook.Add("PlayerSpawnSWEP", "SLP_AnomalySpawnWeaponAsItem", function(client, className)
+        local uniqueID = A.Weapons and A.Weapons[className]
+        if (!uniqueID or !IsValid(client)) then return end
+        local trace = client:GetEyeTraceNoCursor()
+        local position = (trace.Hit and !trace.HitSky) and (trace.HitPos + trace.HitNormal * 32) or (client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12))
+        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(position)
+                itemEntity:SetAngles(Angle(0, client:EyeAngles().y, 0))
+                itemEntity:SetCreator(client)
+            end
+        end, Angle(0, client:EyeAngles().y, 0))
+        return false
+    end)
+
+    hook.Add("PlayerSpawnSENT", "SLP_AnomalySpawnAmmoAsItem", function(client, className)
+        local uniqueID = A.AmmoItems and A.AmmoItems[className]
+        if (!uniqueID or !IsValid(client)) then return end
+        local trace = client:GetEyeTraceNoCursor()
+        local position = (trace.Hit and !trace.HitSky) and (trace.HitPos + trace.HitNormal * 32) or (client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12))
+        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(position)
+                itemEntity:SetAngles(Angle(0, client:EyeAngles().y, 0))
+                itemEntity:SetCreator(client)
+            end
+        end, Angle(0, client:EyeAngles().y, 0))
+        return false
+    end)
     hook.Add("PlayerGiveSWEP", "SLP_AnomalyConvertQMenuWeapon", function(client, className)
         local uniqueID = A.Weapons and A.Weapons[className]
 
@@ -343,7 +372,7 @@ if (SERVER) then
         local position
 
         if (trace.Hit and !trace.HitSky) then
-            position = trace.HitPos + trace.HitNormal * 10
+            position = trace.HitPos + trace.HitNormal * 32
         else
             position = client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12)
         end
