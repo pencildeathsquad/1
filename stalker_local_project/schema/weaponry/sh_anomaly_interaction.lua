@@ -102,6 +102,16 @@ local function InstallDropFunction(item)
 end
 
 local function InstallGroundActions(item, canEquip)
+    -- Helix ix_item:Use directly indexes item.functions.take.OnCanRun().
+    -- Keep the native key present, but disable its automatic pickup path so
+    -- the player gets the explicit ground interaction menu (Take/Equip/Load).
+    item.functions.take = {
+        name = "take",
+        OnCanRun = function(self)
+            return false
+        end
+    }
+
     item.functions.SLP_1_Take = {
         name = "Взять",
         tip = "Поместить предмет в инвентарь",
