@@ -29,7 +29,8 @@ local function PlaySequenceLine(speaker, paths, index, isYell, fadeDistance)
             return
         end
 
-        channel:SetVolume(isYell and 1 or 0.88)
+        -- Yell voice lines receive an additional 15% gain over the previous maximum.
+        channel:SetVolume(isYell and 1.15 or 0.88)
         channel:SetPos(speaker:GetPos())
         channel:Set3DFadeDistance(70, fadeDistance)
         channel:Play()
