@@ -32,11 +32,9 @@ local function PaintWeightPanel(panel, width, height)
     local over = grams > limit
     local free = math.max(0, limit - grams)
 
-    surface.SetDrawColor(8, 9, 8, 255)
+    -- Paint only inside the dedicated lower-right metal frame, below the grid.
+    surface.SetDrawColor(8, 9, 8, 250)
     surface.DrawRect(0, 0, width, height)
-
-    surface.SetDrawColor(112, 103, 87, 150)
-    surface.DrawOutlinedRect(0, 0, width, height, 1)
 
     draw.SimpleText("ОБЩИЙ ВЕС", "DermaDefaultBold",
         8, 5, Color(184, 105, 54), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
@@ -85,8 +83,8 @@ local function EnsureWeightPanel(inventoryPanel)
         end
 
         local scale = root.SLPScale or 1
-        status:SetPos(math.floor(904 * scale), math.floor(1176 * scale))
-        status:SetSize(math.floor(332 * scale), math.floor(56 * scale))
+        status:SetPos(math.floor(883 * scale), math.floor(1170 * scale))
+        status:SetSize(math.floor(349 * scale), math.floor(56 * scale))
         return
     end
 
