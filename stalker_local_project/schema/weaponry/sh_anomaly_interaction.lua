@@ -212,8 +212,10 @@ for className, uniqueID in pairs(A.Weapons or {}) do
 
     if (item and istable(swep)) then
         item.slpAnomaly = true
-        item.ammoType = istable(swep.Primary) and swep.Primary.Ammo or nil
-        item.caliber = GetAmmoLabel(item.ammoType)
+        local shortName = string.lower(string.gsub(className, "^tfa_anomaly_", ""))
+        item.isAnomalyBolt = string.find(shortName, "bolt", 1, true) != nil
+        item.ammoType = !item.isAnomalyBolt and istable(swep.Primary) and swep.Primary.Ammo or nil
+        item.caliber = !item.isAnomalyBolt and GetAmmoLabel(item.ammoType) or nil
 
         if (!isstring(item.description) or item.description == "") then
             item.description = (isstring(swep.Description) and swep.Description != "") and swep.Description or
@@ -224,7 +226,7 @@ for className, uniqueID in pairs(A.Weapons or {}) do
             function item:PopulateTooltip(tooltip)
                 AddItemIcon(tooltip, self)
 
-                if (self.ammoType and self.ammoType != "") then
+                if (self.ammoType and self.ammoType != "" and !self.isAnomalyBolt) then
                     local caliber = tooltip:AddRow("slp_caliber")
                     caliber:SetText("Калибр: " .. tostring(self.caliber))
                     caliber:SizeToContents()
