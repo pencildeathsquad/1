@@ -290,9 +290,15 @@ local function RegisterAmmo(entry)
     end
 
     if (CLIENT) then
-        function item:PaintOver(itemEntity, w, h)
+        function item:PaintOver(panel, itemTable, w, h)
+            local rounds = self.ammoAmount
+
+            if (istable(itemTable) and isfunction(itemTable.GetData)) then
+                rounds = itemTable:GetData("rounds", rounds)
+            end
+
             draw.SimpleText(
-                self:GetData("rounds", self.ammoAmount),
+                tostring(rounds),
                 "DermaDefault",
                 w - 5, h - 5,
                 color_white,
