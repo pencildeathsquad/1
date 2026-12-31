@@ -220,7 +220,7 @@ local function RegisterAmmo(entry)
     }
 
     A.Ammo = A.Ammo or {}
-    A.Ammo[ammoType] = uniqueID
+    A.Ammo[ammoType] = A.Ammo[ammoType] or uniqueID
     A.AmmoItems = A.AmmoItems or {}
     A.AmmoItems[className] = uniqueID
     return true
