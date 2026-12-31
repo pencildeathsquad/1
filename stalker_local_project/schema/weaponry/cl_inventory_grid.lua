@@ -4,34 +4,34 @@
 
 if (!CLIENT) then return end
 
-local DESIGN_W, DESIGN_H = 1248, 1248
+local DESIGN_W, DESIGN_H = 1360, 1160
 local GRID = {
-    x = 490, y = 276,
+    x = 420, y = 170,
     columns = 11, rows = 16,
-    cellW = 42, cellH = 42,
+    cellW = 48, cellH = 48,
     gapX = 3, gapY = 3
 }
 
 local C = {
-    bg = Color(12, 14, 12, 248),
-    panel = Color(22, 25, 21, 245),
-    panel2 = Color(30, 33, 27, 245),
-    edge = Color(87, 87, 72, 255),
-    edgeSoft = Color(58, 61, 50, 255),
-    text = Color(222, 218, 198),
-    muted = Color(145, 145, 126),
-    orange = Color(184, 105, 54),
-    orangeDim = Color(118, 72, 42),
-    green = Color(116, 145, 93),
-    red = Color(176, 75, 58),
-    slot = Color(9, 11, 9, 235),
-    slotHover = Color(184, 105, 54, 35)
+    bg = Color(10, 12, 11, 250),
+    panel = Color(22, 24, 21, 248),
+    panel2 = Color(31, 34, 29, 248),
+    edge = Color(105, 99, 78, 255),
+    edgeSoft = Color(62, 65, 56, 255),
+    text = Color(232, 228, 211),
+    muted = Color(174, 169, 148),
+    orange = Color(205, 126, 65),
+    orangeDim = Color(126, 80, 46),
+    green = Color(126, 158, 101),
+    red = Color(190, 75, 58),
+    slot = Color(8, 10, 9, 245),
+    slotHover = Color(205, 126, 65, 42)
 }
 
-surface.CreateFont("SLPGridTitle", {font="Roboto Condensed", size=22, weight=900, antialias=true, extended=true})
-surface.CreateFont("SLPGridText", {font="Roboto Condensed", size=17, weight=800, antialias=true, extended=true})
-surface.CreateFont("SLPGridSmall", {font="Roboto Condensed", size=13, weight=700, antialias=true, extended=true})
-surface.CreateFont("SLPGridBig", {font="Roboto Condensed", size=29, weight=900, antialias=true, extended=true})
+surface.CreateFont("SLPGridTitle", {font="Roboto Condensed", size=30, weight=900, antialias=true, extended=true})
+surface.CreateFont("SLPGridText", {font="Roboto Condensed", size=22, weight=800, antialias=true, extended=true})
+surface.CreateFont("SLPGridSmall", {font="Roboto Condensed", size=18, weight=700, antialias=true, extended=true})
+surface.CreateFont("SLPGridBig", {font="Roboto Condensed", size=36, weight=900, antialias=true, extended=true})
 
 local function S(v, scale) return math.floor(v * scale + 0.5) end
 local function Box(x, y, w, h, color) draw.RoundedBox(2, x, y, w, h, color) end
@@ -342,11 +342,12 @@ local function CreateInventory(container)
 
     local availableW, availableH = container:GetSize()
     local scale = math.min(availableW / DESIGN_W, availableH / DESIGN_H, 1)
+    local function F(base) return math.max(15, S(base, scale)) end
 
-    surface.CreateFont("SLPGridTitle", {font="Roboto Condensed", size=math.max(15, S(22, scale)), weight=900, antialias=true, extended=true})
-    surface.CreateFont("SLPGridText", {font="Roboto Condensed", size=math.max(12, S(17, scale)), weight=800, antialias=true, extended=true})
-    surface.CreateFont("SLPGridSmall", {font="Roboto Condensed", size=math.max(10, S(13, scale)), weight=700, antialias=true, extended=true})
-    surface.CreateFont("SLPGridBig", {font="Roboto Condensed", size=math.max(18, S(29, scale)), weight=900, antialias=true, extended=true})
+    surface.CreateFont("SLPGridTitle", {font="Roboto Condensed", size=F(30), weight=900, antialias=true, extended=true})
+    surface.CreateFont("SLPGridText", {font="Roboto Condensed", size=F(22), weight=800, antialias=true, extended=true})
+    surface.CreateFont("SLPGridSmall", {font="Roboto Condensed", size=F(18), weight=700, antialias=true, extended=true})
+    surface.CreateFont("SLPGridBig", {font="Roboto Condensed", size=F(36), weight=900, antialias=true, extended=true})
 
     local root = container:Add("DPanel")
     root:SetSize(S(DESIGN_W, scale), S(DESIGN_H, scale))
@@ -358,8 +359,8 @@ local function CreateInventory(container)
         surface.DrawOutlinedRect(0, 0, w, h, 2)
         surface.SetDrawColor(C.edgeSoft)
         surface.DrawOutlinedRect(6, 6, w - 12, h - 12, 1)
-        draw.SimpleText("S.T.A.L.K.E.R.  //  ЛИЧНОЕ СНАРЯЖЕНИЕ", "SLPGridTitle", S(24, scale), S(18, scale), C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.SimpleText("ПОЛЕВОЙ ИНВЕНТАРЬ", "SLPGridSmall", w - S(24, scale), S(24, scale), C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
+        draw.SimpleText("S.T.A.L.K.E.R.  /  СНАРЯЖЕНИЕ", "SLPGridTitle", S(26, scale), S(15, scale), C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText("ПОЛЕВОЙ КОМПЛЕКТ", "SLPGridSmall", w - S(26, scale), S(23, scale), C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
     end
     ix.gui.slpInventoryRoot = root
     root.OnRemove = function()
@@ -368,89 +369,52 @@ local function CreateInventory(container)
         if (root.SLPInventoryCanvas and ix.gui.menuInventoryContainer == root.SLPInventoryCanvas) then ix.gui.menuInventoryContainer = nil end
     end
 
-    -- Equipment area: independent, hand-drawn slots inspired by the previous S.T.A.L.K.E.R. layout.
-    local equipment = AddPanel(root, 28, 72, 420, 890, scale)
+    -- Character status strip: readable, with money kept in its own framed field.
+    local status = AddPanel(root, 28, 62, 1304, 58, scale)
+    status.Paint = function(_, w, h)
+        PaintFrame(status, w, h, nil, scale)
+        local name, faction, rank, factionColor, money = GetCharacterData(client)
+        draw.SimpleText(name, "SLPGridText", S(16, scale), h * 0.5, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(faction, "SLPGridSmall", S(340, scale), h * 0.5, factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText("РАНГ: " .. rank, "SLPGridSmall", S(720, scale), h * 0.5, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        surface.SetDrawColor(C.edgeSoft)
+        surface.DrawRect(w - S(270, scale), S(8, scale), 1, h - S(16, scale))
+        draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLPGridSmall", w - S(250, scale), h * 0.5, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(string.Comma(money) .. " ₽", "SLPGridTitle", w - S(18, scale), h * 0.5, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+    end
+
+    -- Equipment panel. No separate vest/unload slot: only actual planned equipment positions.
+    local equipment = AddPanel(root, 28, 132, 350, 850, scale)
     equipment.Paint = function(_, w, h) PaintFrame(equipment, w, h, "ЭКИПИРОВКА", scale) end
 
     local function EquipmentSlot(x, y, w, h, title, symbol)
         local slot = AddPanel(equipment, x, y, w, h, scale)
-        slot:SetTooltip(title .. ". Слот экипировки будет подключён отдельным этапом.")
+        slot:SetTooltip(title .. ". Слот экипировки.")
         slot.Paint = function(self, sw, sh)
             Box(0, 0, sw, sh, self:IsHovered() and C.panel2 or C.slot)
             surface.SetDrawColor(self:IsHovered() and C.orange or C.edgeSoft)
             surface.DrawOutlinedRect(0, 0, sw, sh, 1)
-            draw.SimpleText(title, "SLPGridSmall", sw * 0.5, S(9, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+            draw.SimpleText(title, "SLPGridSmall", sw * 0.5, S(12, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
             draw.SimpleText(symbol, "SLPGridTitle", sw * 0.5, sh * 0.48, C.edge, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            draw.SimpleText("ПУСТО", "SLPGridSmall", sw * 0.5, sh - S(10, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+            draw.SimpleText("ПУСТО", "SLPGridSmall", sw * 0.5, sh - S(12, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
         end
     end
 
-    EquipmentSlot(16, 48, 185, 210, "ГОЛОВА", "◈")
-    EquipmentSlot(215, 48, 185, 210, "РАЗГРУЗКА", "▤")
-    EquipmentSlot(16, 270, 384, 390, "КОСТЮМ", "▥")
-    EquipmentSlot(16, 672, 185, 190, "ОСНОВНОЕ ОРУЖИЕ", "╱")
-    EquipmentSlot(215, 672, 185, 190, "ВТОРОЕ ОРУЖИЕ", "╲")
+    EquipmentSlot(14, 48, 322, 190, "ГОЛОВА", "◈")
+    EquipmentSlot(14, 250, 322, 300, "ЗАЩИТНЫЙ КОСТЮМ", "▥")
+    EquipmentSlot(14, 562, 155, 260, "ОСНОВНОЕ ОРУЖИЕ", "╱")
+    EquipmentSlot(181, 562, 155, 260, "ВТОРОЕ ОРУЖИЕ", "╲")
 
-    -- Artifact belt row.
-    local artifactFrame = AddPanel(root, 28, 978, 420, 220, scale)
-    artifactFrame.Paint = function(_, w, h) PaintFrame(artifactFrame, w, h, "АРТЕФАКТЫ / ПОЯС", scale) end
-    for i = 1, 5 do
-        local slot = AddPanel(artifactFrame, 12 + (i - 1) * 79, 58, 68, 110, scale)
-        slot:SetTooltip("Ячейка артефакта закрыта до появления системы контейнеров.")
-        slot.Paint = function(self, w, h)
-            Box(0, 0, w, h, self:IsHovered() and C.panel2 or C.slot)
-            surface.SetDrawColor(C.edgeSoft)
-            surface.DrawOutlinedRect(0, 0, w, h, 1)
-            draw.SimpleText("☢", "SLPGridTitle", w * 0.5, h * 0.42, C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            draw.SimpleText("ЗАКРЫТО", "SLPGridSmall", w * 0.5, h - S(9, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
-        end
-    end
-
-    -- Right-side character header and money.
-    local header = AddPanel(root, 470, 72, 750, 145, scale)
-    header.Paint = function(_, w, h)
-        PaintFrame(header, w, h, nil, scale)
-        local name, faction, rank, factionColor, money = GetCharacterData(client)
-        draw.SimpleText(name, "SLPGridBig", S(16, scale), S(16, scale), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.SimpleText(faction, "SLPGridText", S(18, scale), S(57, scale), factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.SimpleText("РАНГ: " .. rank, "SLPGridText", S(18, scale), S(88, scale), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.SimpleText("ЛИЧНЫЕ СРЕДСТВА", "SLPGridSmall", w - S(210, scale), S(23, scale), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.SimpleText(string.Comma(money) .. " ₽", "SLPGridTitle", w - S(210, scale), S(48, scale), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        surface.SetDrawColor(C.edgeSoft)
-        surface.DrawRect(w - S(225, scale), S(16, scale), 1, h - S(32, scale))
-    end
-
-    -- Portrait frame, clipped to its own viewport.
-    local portraitFrame = AddPanel(root, 1050, 235, 170, 205, scale)
-    portraitFrame.Paint = function(_, w, h)
-        PaintFrame(portraitFrame, w, h, "СТАЛКЕР", scale)
-    end
-    local portrait = portraitFrame:Add("DModelPanel")
-    portrait:SetPos(S(8, scale), S(36, scale))
-    portrait:SetSize(S(154, scale), S(160, scale))
-    portrait:SetModel(client:GetModel() or "models/player/kleiner.mdl")
-    portrait:SetFOV(34)
-    portrait:SetLookAt(Vector(0, 0, 64))
-    portrait:SetCamPos(Vector(78, 0, 67))
-    portrait:SetPaintBackgroundEnabled(false)
-    portrait.LayoutEntity = function(_, ent) ent:SetAngles(Angle(0, 35, 0)) end
-    local portraitEntity = portrait:GetEntity()
-    if (IsValid(portraitEntity)) then
-        portraitEntity:SetSkin(client:GetSkin() or 0)
-        for i = 0, client:GetNumBodyGroups() - 1 do
-            portraitEntity:SetBodygroup(i, client:GetBodygroup(i))
-        end
-    end
-
-    -- Grid frame + custom independent cell geometry.
-    local gridFrame = AddPanel(root, 470, 230, 750, 850, scale)
+    -- Backpack frame and enlarged 11x16 grid.
+    local gridFrame = AddPanel(root, 400, 132, 650, 850, scale)
     gridFrame.Paint = function(_, w, h) PaintFrame(gridFrame, w, h, "РЮКЗАК", scale) end
 
     local canvas = AddPanel(root, GRID.x, GRID.y, 0, 0, scale)
-    local canvasW, canvasH = math.max(0, GRID.columns - 1) * S(GRID.gapX, scale), math.max(0, GRID.rows - 1) * S(GRID.gapY, scale)
-    for i = 1, GRID.columns do canvasW = canvasW + S((GRID.columnWidths and GRID.columnWidths[i]) or GRID.cellW, scale) end
-    for i = 1, GRID.rows do canvasH = canvasH + S((GRID.rowHeights and GRID.rowHeights[i]) or GRID.cellH, scale) end
-    canvas:SetSize(math.max(canvasW, S(730, scale)), math.max(canvasH, S(820, scale)))
+    local canvasW = math.max(0, GRID.columns - 1) * S(GRID.gapX, scale)
+    local canvasH = math.max(0, GRID.rows - 1) * S(GRID.gapY, scale)
+    for i = 1, GRID.columns do canvasW = canvasW + S(GRID.cellW, scale) end
+    for i = 1, GRID.rows do canvasH = canvasH + S(GRID.cellH, scale) end
+    canvas:SetSize(math.max(canvasW, S(590, scale)), math.max(canvasH, S(820, scale)))
     canvas:SetMouseInputEnabled(true)
     canvas:SetKeyboardInputEnabled(false)
     canvas.Paint = function() end
@@ -467,8 +431,8 @@ local function CreateInventory(container)
     panel.cellW, panel.cellH = S(GRID.cellW, scale), S(GRID.cellH, scale)
     panel.gapX, panel.gapY = S(GRID.gapX, scale), S(GRID.gapY, scale)
     panel.columnWidths, panel.rowHeights = {}, {}
-    for i = 1, GRID.columns do panel.columnWidths[i] = S((GRID.columnWidths and GRID.columnWidths[i]) or GRID.cellW, scale) end
-    for i = 1, GRID.rows do panel.rowHeights[i] = S((GRID.rowHeights and GRID.rowHeights[i]) or GRID.cellH, scale) end
+    for i = 1, GRID.columns do panel.columnWidths[i] = S(GRID.cellW, scale) end
+    for i = 1, GRID.rows do panel.rowHeights[i] = S(GRID.cellH, scale) end
     panel.iconSize = panel.cellW
     ix.gui.inv1 = panel
     panel:SetInventory(inventory)
@@ -481,10 +445,8 @@ local function CreateInventory(container)
         return icon
     end
 
-    -- Helix bags are still native ixInventory windows. The plain canvas does not
-    -- use DTileLayout, so position bag windows explicitly after their inventory
-    -- dimensions are known. This keeps them from being packed over the main grid.
-    local bagColumnX = panel:GetWide() + S(12, scale)
+    -- Bag inventories remain native Helix windows. Keep their positioning independent.
+    local bagColumnX = panel:GetWide() + S(18, scale)
     local bagCursorY = S(8, scale)
     canvas.OnChildAdded = function(_, child)
         if (child == panel or !isfunction(child.SetInventory)) then return end
@@ -493,10 +455,10 @@ local function CreateInventory(container)
             local result = originalSetInventory(bagPanel, bagInventory, ...)
             bagPanel:SetPos(bagColumnX, bagCursorY)
             bagPanel:SetZPos(1000)
-            bagCursorY = bagCursorY + bagPanel:GetTall() + S(12, scale)
+            bagCursorY = bagCursorY + bagPanel:GetTall() + S(14, scale)
             if (bagCursorY + bagPanel:GetTall() > canvas:GetTall()) then
                 bagCursorY = S(8, scale)
-                bagColumnX = bagColumnX + bagPanel:GetWide() + S(12, scale)
+                bagColumnX = bagColumnX + bagPanel:GetWide() + S(14, scale)
             end
             return result
         end
@@ -511,8 +473,8 @@ local function CreateInventory(container)
         end
     end
 
-    -- Weight panel is a separate sibling under the backpack frame, never part of the grid.
-    local weight = AddPanel(root, 490, 1000, 506, 74, scale)
+    -- Weight is a dedicated strip inside the backpack frame, below the last grid row.
+    local weight = AddPanel(root, 420, 936, 610, 34, scale)
     weight:SetMouseInputEnabled(false)
     weight.Paint = function(_, w, h)
         local grams = math.max(0, tonumber(client.slpCarryWeightGrams) or 0)
@@ -521,18 +483,57 @@ local function CreateInventory(container)
         Box(0, 0, w, h, C.panel2)
         surface.SetDrawColor(C.edge)
         surface.DrawOutlinedRect(0, 0, w, h, 1)
-        draw.SimpleText("ОБЩИЙ ВЕС", "SLPGridSmall", S(12, scale), S(8, scale), C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-        draw.SimpleText(string.format("%.2f / %.2f кг", grams / 1000, limit / 1000), "SLPGridText", w - S(12, scale), S(6, scale), C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)
-        Box(S(12, scale), S(34, scale), w - S(24, scale), S(7, scale), C.slot)
-        if (ratio > 0) then Box(S(12, scale), S(34, scale), (w - S(24, scale)) * ratio, S(7, scale), grams > limit and C.red or C.orange) end
-        local footer = grams > limit and ("ПЕРЕГРУЗ: +" .. string.format("%.2f кг", (grams - limit) / 1000)) or ("СВОБОДНО: " .. string.format("%.2f кг", (limit - grams) / 1000))
-        draw.SimpleText(footer, "SLPGridSmall", w - S(12, scale), h - S(7, scale), C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM)
+        draw.SimpleText("ВЕС", "SLPGridSmall", S(10, scale), h * 0.5, C.orange, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(string.format("%.2f / %.2f кг", grams / 1000, limit / 1000), "SLPGridText", w - S(10, scale), h * 0.5, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        local barW = w - S(155, scale)
+        Box(S(68, scale), h * 0.5 - S(3, scale), barW, S(6, scale), C.slot)
+        if (ratio > 0) then Box(S(68, scale), h * 0.5 - S(3, scale), barW * ratio, S(6, scale), grams > limit and C.red or C.orange) end
+    end
+
+    -- Character model is deliberately OUTSIDE and directly BELOW the backpack frame.
+    local portraitFrame = AddPanel(root, 400, 992, 650, 150, scale)
+    portraitFrame.Paint = function(_, w, h)
+        PaintFrame(portraitFrame, w, h, "ПЕРСОНАЖ", scale)
+        local _, faction, rank, factionColor = GetCharacterData(client)
+        draw.SimpleText(faction, "SLPGridText", S(180, scale), S(50, scale), factionColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText("РАНГ: " .. rank, "SLPGridSmall", S(180, scale), S(88, scale), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+    end
+    local portrait = portraitFrame:Add("DModelPanel")
+    portrait:SetPos(S(12, scale), S(28, scale))
+    portrait:SetSize(S(150, scale), S(112, scale))
+    portrait:SetModel(client:GetModel() or "models/player/kleiner.mdl")
+    portrait:SetFOV(34)
+    portrait:SetLookAt(Vector(0, 0, 64))
+    portrait:SetCamPos(Vector(78, 0, 67))
+    portrait:SetPaintBackgroundEnabled(false)
+    portrait.LayoutEntity = function(_, ent) ent:SetAngles(Angle(0, 35, 0)) end
+    local portraitEntity = portrait:GetEntity()
+    if (IsValid(portraitEntity)) then
+        portraitEntity:SetSkin(client:GetSkin() or 0)
+        for i = 0, client:GetNumBodyGroups() - 1 do
+            portraitEntity:SetBodygroup(i, client:GetBodygroup(i))
+        end
+    end
+
+    -- Artifact belt is a separate lower-left block; it does not occupy backpack cells.
+    local artifactFrame = AddPanel(root, 28, 992, 350, 150, scale)
+    artifactFrame.Paint = function(_, w, h) PaintFrame(artifactFrame, w, h, "ПОЯС АРТЕФАКТОВ", scale) end
+    for i = 1, 5 do
+        local slot = AddPanel(artifactFrame, 12 + (i - 1) * 65, 48, 55, 82, scale)
+        slot:SetTooltip("Ячейка артефакта. Будет подключена вместе с системой артефактов.")
+        slot.Paint = function(self, w, h)
+            Box(0, 0, w, h, self:IsHovered() and C.panel2 or C.slot)
+            surface.SetDrawColor(C.edgeSoft)
+            surface.DrawOutlinedRect(0, 0, w, h, 1)
+            draw.SimpleText("☢", "SLPGridTitle", w * 0.5, h * 0.42, C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw.SimpleText("—", "SLPGridSmall", w * 0.5, h - S(8, scale), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+        end
     end
 
     root.SLPInventoryPanel = panel
     root.SLPInventoryCanvas = canvas
     root.SLPWeightPanel = weight
-    print("[SLP Inventory] Custom independent 11x16 grid loaded.")
+    print("[SLP Inventory] Reworked STALKER inventory loaded: enlarged 11x16 grid.")
 end
 
 hook.Remove("CreateMenuButtons", "ixInventory")
