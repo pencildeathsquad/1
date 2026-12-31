@@ -258,7 +258,7 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
                 "\n\nКалибр / тип: " .. tostring(self.caliber) ..
                 "\nВ упаковке: " .. tostring(rounds) .. " шт." ..
                 "\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
-        endd
+        end
 
         if (ix.ammo and isstring(item.ammo)) then
             ix.ammo.Register(item.ammo)
