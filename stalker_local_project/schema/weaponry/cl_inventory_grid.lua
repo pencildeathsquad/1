@@ -114,33 +114,43 @@ if (ITEM_ICON and !ITEM_ICON.SLPOriginalMove) then
     end
 end
 
+function SLP_INVENTORY:GetColumnWidth(x)
+    return (self.columnWidths and self.columnWidths[x]) or self.cellW
+end
+
+function SLP_INVENTORY:GetRowHeight(y)
+    return (self.rowHeights and self.rowHeights[y]) or self.cellH
+end
+
 function SLP_INVENTORY:GetCellRect(x, y)
     if (x < 1 or y < 1 or x > self.gridW or y > self.gridH) then return end
-    local gx = (x - 1) * (self.cellW + self.gapX)
-    local gy = (y - 1) * (self.cellH + self.gapY)
-    return gx, gy, self.cellW, self.cellH
+    local gx, gy = 0, 0
+    for i = 1, x - 1 do gx = gx + self:GetColumnWidth(i) + self.gapX end
+    for i = 1, y - 1 do gy = gy + self:GetRowHeight(i) + self.gapY end
+    return gx, gy, self:GetColumnWidth(x), self:GetRowHeight(y)
 end
 
 function SLP_INVENTORY:GetItemRect(x, y, w, h)
     local px, py = self:GetCellRect(x, y)
-    if (!px) then return end
-    local width = w * self.cellW + math.max(0, w - 1) * self.gapX
-    local height = h * self.cellH + math.max(0, h - 1) * self.gapY
+    if (!px or x + w - 1 > self.gridW or y + h - 1 > self.gridH) then return end
+    local width, height = math.max(0, w - 1) * self.gapX, math.max(0, h - 1) * self.gapY
+    for i = x, x + w - 1 do width = width + self:GetColumnWidth(i) end
+    for i = y, y + h - 1 do height = height + self:GetRowHeight(i) end
     return px, py, width, height
 end
 
 function SLP_INVENTORY:PixelToCell(px, py)
-    local x, y
-    local stepX, stepY = self.cellW + self.gapX, self.cellH + self.gapY
+    local x, y, cursor = nil, nil, 0
     for i = 1, self.gridW do
-        local left = (i - 1) * stepX
-        if (px >= left and px < left + self.cellW) then x = i break end
-        if (px >= left + self.cellW and px < left + stepX) then x = i break end
+        local cellW = self:GetColumnWidth(i)
+        if (px >= cursor and px < cursor + cellW + self.gapX) then x = i break end
+        cursor = cursor + cellW + self.gapX
     end
+    cursor = 0
     for i = 1, self.gridH do
-        local top = (i - 1) * stepY
-        if (py >= top and py < top + self.cellH) then y = i break end
-        if (py >= top + self.cellH and py < top + stepY) then y = i break end
+        local cellH = self:GetRowHeight(i)
+        if (py >= cursor and py < cursor + cellH + self.gapY) then y = i break end
+        cursor = cursor + cellH + self.gapY
     end
     return x, y
 end
@@ -148,8 +158,9 @@ end
 function SLP_INVENTORY:SetGridSize(w, h)
     self.gridW, self.gridH = w, h
     self.slots = {}
-    local totalW = w * self.cellW + math.max(0, w - 1) * self.gapX
-    local totalH = h * self.cellH + math.max(0, h - 1) * self.gapY
+    local totalW, totalH = math.max(0, w - 1) * self.gapX, math.max(0, h - 1) * self.gapY
+    for x = 1, w do totalW = totalW + self:GetColumnWidth(x) end
+    for y = 1, h do totalH = totalH + self:GetRowHeight(y) end
     self:SetSize(totalW, totalH)
     self:SetMinWidth(totalW)
     self:SetMinHeight(totalH)
@@ -247,6 +258,19 @@ end
 function SLP_INVENTORY:PaintDragPreview(width, height, mouseX, mouseY, itemPanel)
     local item = itemPanel:GetItemTable()
     if (!item) then return end
+
+    local hovered = vgui.GetHoveredPanel()
+    if (IsValid(hovered) and hovered != itemPanel and isfunction(hovered.GetItemTable)) then
+        local other = hovered:GetItemTable()
+        local combine = other and other.functions and other.functions.combine
+        if (combine and combine.OnCanRun and combine.OnCanRun(other, {item.id}) != false) then
+            self.combineItem = other
+            surface.SetDrawColor(Color(95, 155, 205, 75))
+            surface.DrawRect(hovered.x, hovered.y, hovered:GetWide(), hovered:GetTall())
+            return
+        end
+    end
+    self.combineItem = nil
 
     local offsetX = itemPanel.SLPDragOffsetX or itemPanel:GetWide() * 0.5
     local offsetY = itemPanel.SLPDragOffsetY or itemPanel:GetTall() * 0.5
@@ -427,6 +451,9 @@ local function CreateInventory(container)
     panel.SLPBackgroundMode = true
     panel.cellW, panel.cellH = S(GRID.cellW, scale), S(GRID.cellH, scale)
     panel.gapX, panel.gapY = S(GRID.gapX, scale), S(GRID.gapY, scale)
+    panel.columnWidths, panel.rowHeights = {}, {}
+    for i = 1, GRID.columns do panel.columnWidths[i] = S((GRID.columnWidths and GRID.columnWidths[i]) or GRID.cellW, scale) end
+    for i = 1, GRID.rows do panel.rowHeights[i] = S((GRID.rowHeights and GRID.rowHeights[i]) or GRID.cellH, scale) end
     panel.iconSize = panel.cellW
     ix.gui.inv1 = panel
     panel:SetInventory(inventory)
