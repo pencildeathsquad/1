@@ -53,5 +53,7 @@ ix.util.Include("meta/sh_player.lua")
 ix.util.Include("weaponry/sh_anomaly_weights.lua")
 ix.util.Include("weaponry/sh_anomaly_catalog.lua")
 ix.util.Include("weaponry/sh_anomaly_interaction.lua")
+-- Description-only data layer; does not modify arsenal spawning or interactions.
+ix.util.Include("weaponry/sh_anomaly_descriptions.lua")
 ix.util.Include("weaponry/sv_weight.lua")
 ix.util.Include("weaponry/cl_weight.lua")
