@@ -267,6 +267,14 @@ local function CreateInventoryLayout(container)
         if (ix.gui.slpInventoryRoot == root) then
             ix.gui.slpInventoryRoot = nil
         end
+
+        if (root.SLPInventoryPanel and ix.gui.inv1 == root.SLPInventoryPanel) then
+            ix.gui.inv1 = nil
+        end
+
+        if (root.SLPInventoryCanvas and ix.gui.menuInventoryContainer == root.SLPInventoryCanvas) then
+            ix.gui.menuInventoryContainer = nil
+        end
     end
 
     local scale = root.SLPScale
@@ -292,7 +300,7 @@ local function CreateInventoryLayout(container)
     local invWidth, invHeight = inventory:GetSize()
     local gridX, gridY = 555, 184
     local gridW, gridH = 634, 930
-    local iconSize = math.floor(math.min(
+    local iconSize = math.max(20, math.min(
         (Scale(gridW, scale) - 8) / math.max(invWidth, 1),
         (Scale(gridH, scale) - 10) / math.max(invHeight, 1)
     ))
@@ -303,7 +311,7 @@ local function CreateInventoryLayout(container)
     canvas:SetBorder(0)
     canvas:SetSpaceX(0)
     canvas:SetSpaceY(0)
-    canvas.Paint = nil
+    canvas.Paint = function() end
 
     local oldLayout = canvas.PerformLayout
     canvas.PerformLayout = nil
