@@ -216,7 +216,8 @@ for className, uniqueID in pairs(A.Weapons or {}) do
         item.caliber = GetAmmoLabel(item.ammoType)
 
         if (!isstring(item.description) or item.description == "") then
-            item.description = tostring(swep.PrintName or className) .. " — полевой образец вооружения, используемый сталкерами в условиях Зоны."
+            item.description = (isstring(swep.Description) and swep.Description != "") and swep.Description or
+                "Образец стрелкового оружия, встречающийся в Зоне. Подробные сведения о происхождении отсутствуют."
         end
 
         if (CLIENT) then
@@ -228,7 +229,6 @@ for className, uniqueID in pairs(A.Weapons or {}) do
                     caliber:SetText("Калибр: " .. tostring(self.caliber))
                     caliber:SizeToContents()
                 end
-
             end
         end
 
@@ -248,16 +248,8 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
 
         function item:GetDescription()
             local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
-            local history = isstring(self.description) and self.description or ""
-
-            if (history == "") then
-                history = "Боеприпас для " .. tostring(self.caliber) .. ", используемый в оружейных системах Зоны."
-            end
-
-            return history ..
-                "\n\nКалибр / тип: " .. tostring(self.caliber) ..
-                "\nВ упаковке: " .. tostring(rounds) .. " шт." ..
-                "\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
+            return "Боеприпасы для оружия.\nКалибр: " .. tostring(self.caliber) ..
+                "\nВ упаковке: " .. tostring(rounds) .. " шт."
         end
 
         if (ix.ammo and isstring(item.ammo)) then
