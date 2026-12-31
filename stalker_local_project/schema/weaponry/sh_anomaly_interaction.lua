@@ -229,9 +229,6 @@ for className, uniqueID in pairs(A.Weapons or {}) do
                     caliber:SizeToContents()
                 end
 
-                local weight = tooltip:AddRow("slp_weight")
-                weight:SetText("Масса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 0) / 1000))
-                weight:SizeToContents()
             end
         end
 
@@ -263,9 +260,6 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
         if (CLIENT) then
             function item:PopulateTooltip(tooltip)
                 AddItemIcon(tooltip, self)
-                local weight = tooltip:AddRow("slp_weight")
-                weight:SetText("Масса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 0) / 1000))
-                weight:SizeToContents()
             end
         end
 
