@@ -444,6 +444,14 @@ local function CreateInventory(container)
     ix.gui.inv1 = panel
     panel:SetInventory(inventory)
 
+    -- The image itself contains the metal cell borders. Keep Helix's slot panels
+    -- as drop targets only; painting them would create a second, misaligned grid.
+    for _, column in pairs(panel.slots or {}) do
+        for _, slot in pairs(column) do
+            if (IsValid(slot)) then slot.Paint = function() end end
+        end
+    end
+
     local function AttachDragOffset(icon)
         if (!IsValid(icon) or icon.SLPDragOffsetHooked) then return end
         icon.SLPDragOffsetHooked = true
