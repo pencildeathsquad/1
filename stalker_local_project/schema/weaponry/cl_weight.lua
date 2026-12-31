@@ -32,7 +32,7 @@ local function PaintWeightPanel(panel, width, height)
     local over = grams > limit
     local free = math.max(0, limit - grams)
 
-    surface.SetDrawColor(8, 9, 8, 215)
+    surface.SetDrawColor(8, 9, 8, 255)
     surface.DrawRect(0, 0, width, height)
 
     surface.SetDrawColor(112, 103, 87, 150)
@@ -85,8 +85,8 @@ local function EnsureWeightPanel(inventoryPanel)
         end
 
         local scale = root.SLPScale or 1
-        status:SetPos(math.floor(904 * scale), math.floor(1180 * scale))
-        status:SetSize(math.floor(326 * scale), math.floor(48 * scale))
+        status:SetPos(math.floor(900 * scale), math.floor(1174 * scale))
+        status:SetSize(math.floor(336 * scale), math.floor(58 * scale))
         return
     end
 
