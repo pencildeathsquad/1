@@ -72,6 +72,8 @@ local function EnsureWeightPanel(inventoryPanel)
     if (inventoryPanel.SLPBackgroundMode) then
         local root = ix.gui and ix.gui.slpInventoryRoot
         if (!IsValid(root)) then return end
+        -- The new SLP interface paints its own weight panel in a reserved area.
+        if (IsValid(root.SLPWeightPanel)) then return end
 
         local status = inventoryPanel.slpWeightPanel
         if (!IsValid(status)) then
