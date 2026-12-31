@@ -362,7 +362,14 @@ local AMMO_LORE = {
 }
 
 local function GetAmmoDescription(shortName)
-    return AMMO_LORE[shortName] or "Специальный боеприпас, применяемый в оружейных системах Зоны. Его конструкция и назначение определяются совместимым типом оружия и задачами, для которых он был разработан."
+    local description = AMMO_LORE[shortName]
+
+    if (!description) then
+        ErrorNoHalt("[SLP Arsenal] Missing ammunition dossier for: " .. tostring(shortName) .. "\\n")
+        return "ОШИБКА КАТАЛОГА: отсутствует справка для " .. tostring(shortName)
+    end
+
+    return description
 end
 
 local function RegisterAmmo(entry)
