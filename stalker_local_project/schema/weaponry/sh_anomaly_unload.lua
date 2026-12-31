@@ -92,7 +92,15 @@ for _, uniqueID in pairs(A.Weapons or {}) do
                     return false
                 end
 
-                local rounds = GetLiveClip(self, self.player)
+                -- While equipped, the live clip exists on the player's weapon entity.
+                -- The item's saved "ammo" value is normally zero/stale until unequip,
+                -- and the client cannot reliably inspect weapon.ixItem. Show the action
+                -- for equipped items; OnRun performs the authoritative live-clip check.
+                if (self:GetData("equip", false) == true) then
+                    return true
+                end
+
+                local rounds = math.max(0, math.floor(tonumber(self:GetData("ammo", 0)) or 0))
                 return rounds > 0
             end,
 
