@@ -174,9 +174,9 @@ local function CreatePortrait(root, client, scale)
     portrait:SetPos(Scale(1026, scale), Scale(16, scale))
     portrait:SetSize(Scale(210, scale), Scale(155, scale))
     portrait:SetModel(IsValid(client) and client:GetModel() or "models/player/kleiner.mdl")
-    portrait:SetFOV(27)
-    portrait:SetLookAt(Vector(0, 0, 63))
-    portrait:SetCamPos(Vector(78, 0, 67))
+    portrait:SetFOV(42)
+    portrait:SetLookAt(Vector(0, 0, 66))
+    portrait:SetCamPos(Vector(82, 0, 69))
     portrait:SetPaintBackgroundEnabled(false)
     portrait:SetAmbientLight(Color(190, 190, 190))
     portrait.LayoutEntity = function(_, entity)
@@ -403,23 +403,21 @@ local function CreateInventoryLayout(container)
     if (!inventory) then return end
 
     local invWidth, invHeight = inventory:GetSize()
-    local gridX, gridY = 551, 184
+    local gridX, gridY = 555, 188
     local gridW, gridH = 636, 926
     local iconSize = math.max(20, math.min(
         (Scale(gridW, scale) - 8) / math.max(invWidth, 1),
         (Scale(gridH, scale) - 10) / math.max(invHeight, 1)
     ))
 
-    local canvas = root:Add("DTileLayout")
+    -- A plain DPanel is intentional here. DTileLayout uses its own 64px
+    -- tile packing and can reposition/resize the native inventory frame.
+    -- The artwork already defines every cell, so the grid must stay at 0,0.
+    local canvas = root:Add("DPanel")
     canvas:SetPos(Scale(gridX, scale), Scale(gridY, scale))
     canvas:SetSize(Scale(gridW, scale), Scale(gridH, scale))
-    canvas:SetBorder(0)
-    canvas:SetSpaceX(0)
-    canvas:SetSpaceY(0)
     canvas.Paint = function() end
-
-    local oldLayout = canvas.PerformLayout
-    canvas.PerformLayout = nil
+    canvas:SetMouseInputEnabled(false)
     ix.gui.menuInventoryContainer = canvas
 
     local panel = canvas:Add("SLP_StalkerInventory")
@@ -486,9 +484,6 @@ local function CreateInventoryLayout(container)
             end
         end
     end
-
-    canvas.PerformLayout = oldLayout
-    canvas:Layout()
 
     root.SLPInventoryPanel = panel
     root.SLPInventoryCanvas = canvas
