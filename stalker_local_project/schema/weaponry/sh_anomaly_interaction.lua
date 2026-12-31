@@ -277,6 +277,31 @@ for _, uniqueID in pairs(A.AmmoItems or {}) do
     end
 end
 
+if (CLIENT and ix.hud) then
+    -- Helix's pickup arc can produce a two-vertex polygon during the final
+    -- fractions of a second. Skip that degenerate final sliver instead of
+    -- passing it to surface.DrawPoly.
+    ix.hud.DrawItemPickup = function()
+        local pickupTime = ix.config.Get("itemPickupTime", 0.5)
+        if (pickupTime <= 0) then return end
+        local client = LocalPlayer()
+        local entity = client.ixInteractionTarget
+        local startTime = client.ixInteractionStartTime
+        if (!IsValid(entity) or !startTime) then return end
+        local sysTime = SysTime()
+        local endTime = startTime + pickupTime
+        if (sysTime >= endTime or client:GetEyeTrace().Entity != entity) then
+            client.ixInteractionTarget = nil
+            client.ixInteractionStartTime = nil
+            return
+        end
+        local fraction = math.min((endTime - sysTime) / pickupTime, 1)
+        local startAngle = 90
+        local endAngle = startAngle + (1 - fraction) * 360
+        if (endAngle - startAngle < 2) then return end
+        ix.util.DrawArc(ScrW() / 2, ScrH() / 2, 32, 6, startAngle, endAngle, 2, ColorAlpha(color_white, fraction * 255))
+    end
+end
 if (SERVER) then
     -- Q-menu weapons/SENTs become Helix item entities at the exact original spawn transform.
     local function ConvertSpawnedEntity(client, entity, uniqueID)
@@ -305,6 +330,33 @@ if (SERVER) then
         if (uniqueID) then
             ConvertSpawnedEntity(client, entity, uniqueID)
         end
+    end)
+    -- Q-menu Weapons tab gives SWEPs directly to the player instead of
+    -- spawning a world entity. Cancel that path and create the Helix item at
+    -- the point under the player's crosshair.
+    hook.Add("PlayerGiveSWEP", "SLP_AnomalyConvertQMenuWeapon", function(client, className)
+        local uniqueID = A.Weapons and A.Weapons[className]
+
+        if (!uniqueID or !IsValid(client)) then return end
+
+        local trace = client:GetEyeTraceNoCursor()
+        local position
+
+        if (trace.Hit and !trace.HitSky) then
+            position = trace.HitPos + trace.HitNormal * 10
+        else
+            position = client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12)
+        end
+
+        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(position)
+                itemEntity:SetAngles(Angle(0, client:EyeAngles().y, 0))
+                itemEntity:SetCreator(client)
+            end
+        end, Angle(0, client:EyeAngles().y, 0))
+
+        return false
     end)
 
     hook.Add("PlayerSpawnedSENT", "SLP_AnomalyConvertSpawnedAmmo", function(client, entity)
