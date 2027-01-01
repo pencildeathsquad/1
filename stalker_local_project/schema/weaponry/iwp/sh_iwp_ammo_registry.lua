@@ -421,13 +421,31 @@ for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
                 local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
                 if (rounds <= 0) then return false end
 
-                local weapon = client:GetActiveWeapon()
+                local weapon = isfunction(I.GetLoadWeaponForAmmo)
+                    and I.GetLoadWeaponForAmmo(client, itemSpec) or client:GetActiveWeapon()
                 if (!IsValid(weapon) or weapon.SLPAmmoUnloadPending) then return false end
 
                 local info = I.WeaponInfo[weapon:GetClass()]
-                local specialFeed = info and info.feed or nil
-                if (!info or info.kind != "firearm" or (info.launcher and !specialFeed)
-                    or info.calibre != itemSpec.calibre or itemSpec.feed != specialFeed
+                if (!info or info.kind != "firearm") then return false end
+
+                local equippedItem = weapon.ixItem
+                if (!equippedItem or !equippedItem.isIWP
+                    or equippedItem:GetData("equip", false) != true) then return false end
+
+                local underbarrelFeed = isfunction(I.GetUnderbarrelFeed)
+                    and I.GetUnderbarrelFeed(weapon) or nil
+                if (underbarrelFeed and isfunction(I.SupportsAmmoFeed)
+                    and I.SupportsAmmoFeed(itemSpec, underbarrelFeed)) then
+                    if (isfunction(weapon.GetGLMode) and weapon:GetGLMode()) then return false end
+                    if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
+                    if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return false end
+                    if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return false end
+                    return true
+                end
+
+                local specialFeed = info.feed or nil
+                if ((info.launcher and !specialFeed) or info.calibre != itemSpec.calibre
+                    or itemSpec.feed != specialFeed
                     or ((itemSpec.noAttachment == true) != (specialFeed != nil))
                     or (itemSpec.beltOnly and !info.beltFed)) then
                     return false
