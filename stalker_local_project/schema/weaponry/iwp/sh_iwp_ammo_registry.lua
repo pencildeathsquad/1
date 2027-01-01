@@ -100,7 +100,7 @@ local function AddVariant(ammoType, spec, item)
     item.iwpAmmoAttachment = attachmentID
 end
 
-local mappedBoxes = 0
+local mappedBoxes, missingBoxes = 0, {}
 for ammoType, spec in pairs(BOXES) do
     local uniqueID
     for _, candidateID in pairs((Schema.AnomalyArsenal and Schema.AnomalyArsenal.AmmoItems) or {}) do
@@ -115,6 +115,8 @@ for ammoType, spec in pairs(BOXES) do
     if (item) then
         AddVariant(ammoType, table.Copy(spec), item)
         mappedBoxes = mappedBoxes + 1
+    else
+        missingBoxes[#missingBoxes + 1] = ammoType
     end
 end
 
@@ -131,6 +133,11 @@ for _, entry in ipairs(weapons.GetList()) do
         if (istable(swep)) then
             classCount = classCount + 1
             local calibre = GetInheritedField(swep, "Calibre")
+            if (!isstring(calibre)) then
+                local referenceID = GetInheritedField(swep, "AmmoReference")
+                local reference = isstring(referenceID) and SandSwep.Attachments[referenceID]
+                calibre = istable(reference) and reference.Calibre or nil
+            end
             local primary = GetInheritedField(swep, "Primary") or {}
             local ammoVariants = isstring(calibre) and I.CalibreVariants[string.lower(calibre)]
 
@@ -171,8 +178,10 @@ for _, entry in ipairs(weapons.GetList()) do
     end
 end
 
+table.sort(missingBoxes)
 I.AmmoAudit = {
     mappedBoxes = mappedBoxes,
+    missingBoxes = missingBoxes,
     weaponClasses = classCount,
     compatibleWeapons = compatibleCount
 }
