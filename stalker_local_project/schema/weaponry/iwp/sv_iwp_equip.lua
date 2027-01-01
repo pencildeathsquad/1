@@ -1,0 +1,92 @@
+-- SLP IWP Framework — Helix equip/unequip lifecycle.
+if (!SERVER) then return end
+Schema = Schema or {}
+Schema.IWP = Schema.IWP or {}
+local I = Schema.IWP
+
+local function FindWeapon(client, item)
+    if (!IsValid(client)) then return end
+    if (client.carryWeapons and IsValid(client.carryWeapons[item.weaponCategory])) then
+        local candidate = client.carryWeapons[item.weaponCategory]
+        if (candidate.ixItem == item) then return candidate end
+    end
+    local candidate = client:GetWeapon(item.class)
+    if (IsValid(candidate) and candidate.ixItem == item) then return candidate end
+end
+
+function I.UnequipItem(item, client, playSound)
+    if (!item or !IsValid(client)) then return false end
+    local weapon = FindWeapon(client, item)
+
+    if (IsValid(weapon)) then
+        local ok, err = I.SaveItemState(item, weapon)
+        if (!ok) then
+            ErrorNoHalt("[SLP IWP] Refusing to strip " .. tostring(item.class) .. ": " .. tostring(err) .. "\n")
+            return false
+        end
+        weapon.ixItem = nil
+        client:StripWeapon(item.class)
+    end
+
+    client.carryWeapons = client.carryWeapons or {}
+    client.carryWeapons[item.weaponCategory] = nil
+    item:SetData("equip", nil)
+
+    if (playSound) then client:EmitSound(item.useSound or "items/ammo_pickup.wav", 80) end
+    return true
+end
+
+function I.EquipItem(item, client, noSelect, noSound)
+    if (!item or !IsValid(client) or !client:GetCharacter()) then return false end
+
+    client.carryWeapons = client.carryWeapons or {}
+    for _, invItem in client:GetCharacter():GetInventory():Iter() do
+        if (invItem.id != item.id and invItem.isIWP and invItem.weaponCategory == item.weaponCategory
+            and invItem:GetData("equip", false)) then
+            client:Notify("Этот экземпляр оружия уже занят другим предметом.")
+            return false
+        end
+    end
+
+    if (IsValid(client.carryWeapons[item.weaponCategory])) then
+        local oldItem = client.carryWeapons[item.weaponCategory].ixItem
+        if (oldItem and oldItem != item) then
+            if (!I.UnequipItem(oldItem, client, false)) then return false end
+        end
+    end
+
+    local existing = client:GetWeapon(item.class)
+    if (IsValid(existing) and existing.ixItem != item) then
+        -- Never strip a weapon that belongs to another item instance: first
+        -- resolve that item and serialize it, otherwise abort safely.
+        local otherItem = existing.ixItem
+        if (!otherItem or !I.UnequipItem(otherItem, client, false)) then
+            client:Notify("Не удалось безопасно заменить экземпляр оружия.")
+            return false
+        end
+    end
+
+    local weapon = client:Give(item.class, true)
+    if (!IsValid(weapon)) then
+        ErrorNoHalt("[SLP IWP] Give failed for " .. tostring(item.class) .. "\n")
+        return false
+    end
+
+    weapon.ixItem = item
+    local restored, reason = I.RestoreItemState(item, weapon)
+    if (!restored) then
+        weapon.ixItem = nil
+        client:StripWeapon(item.class)
+        ErrorNoHalt("[SLP IWP] State restore failed for " .. tostring(item.class) .. ": " .. tostring(reason) .. "\n")
+        return false
+    end
+
+    item:SetData("equip", true)
+    client.carryWeapons[item.weaponCategory] = weapon
+
+    if (!noSelect) then client:SelectWeapon(item.class) end
+    if (!noSound) then client:EmitSound(item.useSound or "items/ammo_pickup.wav", 80) end
+    return true
+end
+
+print("[SLP IWP] Helix equip lifecycle loaded.")
