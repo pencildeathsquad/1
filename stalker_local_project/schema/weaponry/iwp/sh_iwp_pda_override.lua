@@ -269,8 +269,10 @@ RequestLowerPhysicalPDA = function()
     if IsValid(pda) and pda.SLPCloseRequested then return true end
 
     if IsValid(pda) then
+        -- Do not hide/disable the terminal optimistically. The server owns the
+        -- SandStorm aim transition; the Think hook closes the screen only
+        -- after GetAiming() replicates as false.
         pda.SLPCloseRequested = true
-        SetOpen(false)
     end
 
     net.Start("SLP_IWP_PDA_Close")
@@ -325,7 +327,7 @@ hook.Add("Think", "IWPPda_Open", function()
 
     if held and not pda:IsVisible() then shownAt = CurTime() end
     pda:SetVisible(held)
-    local shouldOpen = held and wep:GetAiming() and wep:GetAimProgress() >= 1 and not pda.SLPCloseRequested
+    local shouldOpen = held and wep:GetAiming() and wep:GetAimProgress() >= 1
     SetOpen(shouldOpen)
     pda.OnScreen = not pda.Open or not ply:ShouldDrawLocalPlayer()
     pda:SetPaintedManually(pda.OnScreen)
