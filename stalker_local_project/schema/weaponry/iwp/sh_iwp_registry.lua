@@ -52,6 +52,9 @@ I.LocalizedCalibreNames = I.LocalizedCalibreNames or {
 }
 
 I.LocalizedCalibres = I.LocalizedCalibres or {
+    weapon_iwp_aa12 = "12 калибр (длина патронника не задана)",
+    weapon_iwp_b725 = "12 калибр (длина патронника не задана)",
+    weapon_iwp_m1014 = "12 калибр (длина патронника не задана)",
     weapon_iwp_m320 = "40×46 мм (однозарядный выстрел)"
 }
 
