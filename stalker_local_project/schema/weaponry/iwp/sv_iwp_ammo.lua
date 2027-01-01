@@ -101,7 +101,7 @@ function I.LoadAmmoBox(boxItem)
     end
 
     if (!spec or spec.calibre != info.calibre or (spec.beltOnly and !info.beltFed)
-        or (spec.noAttachment != singleLauncher)) then
+        or ((spec.noAttachment == true) != singleLauncher)) then
         client:Notify("Калибр или тип подачи коробки не соответствует оружию.")
         return false
     end
