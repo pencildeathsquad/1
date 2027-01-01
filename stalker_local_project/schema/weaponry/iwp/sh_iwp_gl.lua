@@ -6,14 +6,30 @@ if (!ix or !ix.item or !Schema or !Schema.IWP) then return end
 local I = Schema.IWP
 
 function I.GetUnderbarrelFeed(weapon)
-    if (!IsValid(weapon) or !isfunction(weapon.GetGLConfig)) then return nil end
+    if (!IsValid(weapon)) then return nil end
 
-    local cfg = weapon:GetGLConfig()
-    if (!istable(cfg)) then return nil end
+    local cfg = isfunction(weapon.GetGLConfig) and weapon:GetGLConfig() or nil
+    local haystack = ""
 
-    local model = string.lower(tostring(cfg.Model or ""))
-    if (string.find(model, "vog25", 1, true)) then return "underbarrel_vog25" end
-    if (string.find(model, "m433", 1, true)) then return "underbarrel_m433" end
+    if (istable(cfg)) then
+        -- SandStorm forks expose the projectile identity under different keys.
+        -- Serializing the complete config catches Model, Ammo, Projectile and
+        -- nested launcher metadata without depending on one addon revision.
+        local encoded = util.TableToJSON(cfg, false)
+        haystack = string.lower(tostring(encoded or ""))
+    end
+
+    if (isfunction(weapon.GetAttData)) then
+        haystack = haystack .. " " .. string.lower(tostring(weapon:GetAttData() or ""))
+    end
+
+    if (string.find(haystack, "m433", 1, true)) then return "underbarrel_m433" end
+    if (string.find(haystack, "vog25", 1, true) or string.find(haystack, "vog_25", 1, true)
+        or string.find(haystack, "vog-25", 1, true)) then
+        return "underbarrel_vog25"
+    end
+
+    return nil
 end
 
 function I.SupportsAmmoFeed(spec, feed)
