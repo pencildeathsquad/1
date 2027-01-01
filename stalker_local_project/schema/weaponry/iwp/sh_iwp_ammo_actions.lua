@@ -21,13 +21,15 @@ end
 local function GetWeaponAmmoSpec(item, weapon, info)
     local attachmentID = GetAmmoAttachment(weapon)
     if (attachmentID) then
-        return I.AmmoVariants[attachmentID]
+        local attachedSpec = I.AmmoVariants[attachmentID]
+        if (attachedSpec and attachedSpec.beltOnly and !info.beltFed) then return nil end
+        return attachedSpec
     end
 
     local savedVariant = item:GetData("iwpAmmoVariant")
     if (isstring(savedVariant) and savedVariant != "") then
         local savedSpec = FindVariant(info.calibre, savedVariant)
-        if (savedSpec) then return savedSpec end
+        if (savedSpec and (!savedSpec.beltOnly or info.beltFed)) then return savedSpec end
     end
 
     local defaultVariant = I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[info.calibre]
