@@ -241,8 +241,21 @@ local function RegisterIWPWeapon(className, swep)
             return false
         end,
         OnCanRun = function(self)
-            return IsValid(self.player) and !IsValid(self.entity)
-                and self:GetData("equip", false)
+            local client = self.player
+            if (!IsValid(client) or IsValid(self.entity) or !self:GetData("equip", false)) then
+                return false
+            end
+
+            local weapon = client:GetWeapon(self.class)
+            if (IsValid(weapon)) then
+                if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
+                if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return false end
+                if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return false end
+                if (isfunction(weapon.IsUsing) and weapon:IsUsing()) then return false end
+                if (isfunction(weapon.GetSwingEnd) and weapon:GetSwingEnd() > CurTime()) then return false end
+            end
+
+            return true
         end
     }
 
