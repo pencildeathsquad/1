@@ -193,6 +193,46 @@ local function RegisterIWPWeapon(className, swep)
     item.weightSource = massSource
     item.useSound = "items/ammo_pickup.wav"
 
+    -- IWP medical SWEPs remove themselves when their final charge is used.
+    -- Bridge that native lifecycle back to the owning Helix item instance.
+    if (kind == "medical" and !swep.SLP_MedicalLifecycle) then
+        local originalOnRemove = GetInheritedField(swep, "OnRemove")
+        swep.SLP_MedicalLifecycle = true
+        swep.OnRemove = function(weapon)
+            if (SERVER and IsValid(weapon.ixItem) and weapon.ixItem.isIWP
+                and weapon.ixItem.iwpKind == "medical") then
+                local medItem = weapon.ixItem
+                local owner = weapon:GetOwner()
+                local charges = math.max(0, math.floor(tonumber(weapon:Clip1()) or 0))
+                local state = Schema.IWP and Schema.IWP.CaptureWeapon
+                    and Schema.IWP.CaptureWeapon(weapon)
+
+                weapon.ixItem = nil
+                medItem:SetData("equip", nil)
+
+                if (charges > 0 and state) then
+                    medItem:SetData("iwpState", state)
+                elseif (charges <= 0) then
+                    local inventory = ix.item.inventories[medItem.invID]
+                    if (inventory) then
+                        inventory:Remove(medItem.id)
+                    else
+                        ErrorNoHalt("[SLP IWP] Depleted medical item has no inventory: "
+                            .. tostring(medItem.uniqueID) .. "\\n")
+                    end
+                end
+
+                if (IsValid(owner) and owner.carryWeapons) then
+                    owner.carryWeapons[medItem.weaponCategory] = nil
+                end
+            end
+
+            if (isfunction(originalOnRemove)) then
+                originalOnRemove(weapon)
+            end
+        end
+    end
+
     function item:GetDescription()
         return self.description
     end
