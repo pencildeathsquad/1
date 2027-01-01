@@ -753,7 +753,23 @@ local function OpenPDA(parent, embedded)
 end
 
 SLP_OpenPDA=OpenPDA
-net.Receive("SLP_PDA_Open",function() OpenPDA() end)
+
+-- Both /pda and the physical PDA call this one entry point. When the PDA SWEP
+-- is held, refresh its embedded terminal; otherwise open the standard SLP shell.
+function SLP_TogglePDA()
+    local ply = LocalPlayer()
+    local weapon = IsValid(ply) and ply:GetActiveWeapon()
+    if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
+        and IsValid(ix.gui.slpPDAEmbedded)) then
+        if (ix.gui.slpPDAEmbedded.SLPRefresh) then ix.gui.slpPDAEmbedded.SLPRefresh() end
+        return
+    end
+    OpenPDA()
+end
+
+net.Receive("SLP_PDA_Open", function()
+    SLP_TogglePDA()
+end)
 net.Receive("SLP_PDA_Event",function()
     local kind=net.ReadString()
     local title=net.ReadString()
@@ -790,4 +806,4 @@ net.Receive("SLP_PDA_Notify",function()
         chat.AddText(networkColor,"[Единая сталкерская сеть] ",Color(166,190,105),"[Сообщение] ",Color(220,224,207),author,Color(145,158,127)," // ",body or "")
     end
 end)
-concommand.Add("slp_pda",OpenPDA)
+concommand.Add("slp_pda",SLP_TogglePDA)
