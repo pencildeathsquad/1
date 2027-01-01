@@ -216,18 +216,12 @@ local function RegisterWeapon(className, swep)
     end
 
     item.name = swep.PrintName or shortName
-    item.description = GetWeaponDescription(className, swep) .. "\nМасса: " .. string.format("%.2f кг", (A.GetWeaponWeight(className, swep) or 0) / 1000)
-    item.model = swep.WorldModel or "models/weapons/w_pistol.mdl"
-    item.class = className
-    item.weightGrams, item.weightSource = A.GetWeaponWeight(className, swep)
-
-    item.width = GetWeaponSlotSize(className, swep)
-    item.height = 1
-    item.category = "Оружие"
-    item.noBusiness = true
-    item.weaponCategory = "slp_" .. className
-    item.isGrenade = THROWABLES[shortName] == true
-    item.useSound = "items/ammo_pickup.wav"
+    local function BuildAmmoDescription(rounds)
+        local intro = lore or ("Боеприпасы для оружия калибра " .. string.gsub(name, "^Патроны%s*", "") .. ".")
+        return intro .. "\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", item.weightGrams / 1000)
+    end
+    item.description = BuildAmmoDescription(amount)
+    item.useSound = "items/ammo_pickup.wav" = "items/ammo_pickup.wav"
 
     A.Weapons = A.Weapons or {}
     A.Weapons[className] = uniqueID
@@ -306,13 +300,17 @@ local AMMO = {
     {"anomaly_ammo_gauss_cardan", "Самодельные аккумуляторы", "models/flaymi/anomaly/ammo/ammo_gauss_custom.mdl", 6, "ammo_gauss"},
     {"anomaly_ammo_m209", "Граната М209", "models/flaymi/anomaly/ammo/ammo_m209.mdl", 1, "ammo_m209"},
     {"anomaly_ammo_magnum_300", "Патроны .338 Lapua Magnum", "models/flaymi/anomaly/ammo/ammo_338_lapua.mdl", 20, "ammo_magnum_300"},
+    {"anomaly_ammo_300wm", "Патроны .300 Winchester Magnum", "models/flaymi/anomaly/ammo/ammo_338_lapua.mdl", 10, "ammo_300wm", "Патрон .300 Winchester Magnum разработан компанией Winchester и представлен в 1963 году. Мощный винтовочный боеприпас используется в охотничьих и высокоточных системах; в нашем арсенале предназначен для WA 2000."},
+    {"anomaly_ammo_44mag", "Патроны .44 Magnum", "models/flaymi/anomaly/ammo/ammo_357_jhp.mdl", 6, "ammo_44mag", ".44 Remington Magnum появился в 1950-х годах благодаря сотрудничеству энтузиаста Эльмера Кейта и компании Remington. Крупнокалиберный револьверный патрон получил широкое распространение в спортивной стрельбе и охоте; в IWP используется револьвером Raging Bull."},
+    {"anomaly_ammo_50ae", "Патроны .50 Action Express", "models/flaymi/anomaly/ammo/ammo_50_bmg.mdl", 7, "ammo_50ae", ".50 Action Express разработан в конце 1980-х годов для мощных самозарядных пистолетов. Боеприпас получил известность благодаря платформе Desert Eagle; в IWP он совместим с Desert Eagle и Silver Hawk и не взаимозаменяем с .50 BMG."},
+    {"anomaly_ammo_9x21", "Патроны 9×21 мм", "models/flaymi/anomaly/ammo/ammo_9x19_fmj.mdl", 20, "ammo_9x21", "9×21 мм IMI создан в Италии в конце 1980-х годов как самостоятельный пистолетный боеприпас. Несмотря на близкие размеры, он не является 9×19 мм и в арсенале IWP предназначен исключительно для SR-1MP и SR-2M."},
     {"anomaly_ammo_og-7b", "Выстрел ОГ-7В", "models/flaymi/anomaly/ammo/ammo_og_7b.mdl", 1, "ammo_og-7b"},
     {"anomaly_ammo_pkm_100", "Патроны 7,62x54 мм R", "models/flaymi/anomaly/ammo/ammo_pkm.mdl", 50, "ammo_pkm_100"},
     {"anomaly_ammo_vog-25", "Граната ВОГ-25", "models/flaymi/anomaly/ammo/ammo_vog_25.mdl", 1, "ammo_vog-25"}
 }
 
 local function RegisterAmmo(entry)
-    local className, name, model, amount, ammoType = unpack(entry)
+    local className, name, model, amount, ammoType, lore = unpack(entry)
     local shortName = string.gsub(className, "^anomaly_ammo_", "")
     shortName = string.gsub(shortName, "[^%w_]", "_")
     local uniqueID = "slp_anomaly_ammo_" .. shortName
@@ -344,7 +342,8 @@ local function RegisterAmmo(entry)
 
     function item:GetDescription()
         local rounds = self:GetData("rounds", self.ammoAmount)
-        return "Боеприпасы для оружия калибра " .. string.gsub(self.name or "", "^Патроны%s*", "") .. ".\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
+        local intro = lore or ("Боеприпасы для оружия калибра " .. string.gsub(self.name or "", "^Патроны%s*", "") .. ".")
+        return intro .. "\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", (tonumber(self.weightGrams) or 100) / 1000)
     end
 
     if (CLIENT) then
@@ -411,8 +410,8 @@ for _, entry in ipairs(AMMO) do
     end
 end
 
-if (ammoCount != 45) then
-    ErrorNoHalt("[SLP Arsenal] Expected 45 Anomaly ammo items, registered " .. ammoCount .. ".\n")
+if (ammoCount != 49) then
+    ErrorNoHalt("[SLP Arsenal] Expected 49 Anomaly ammo items, registered " .. ammoCount .. ".\n")
 else
     print("[SLP Arsenal] Registered " .. ammoCount .. " Anomaly ammunition items.")
 end
