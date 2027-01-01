@@ -92,7 +92,8 @@ local function GetInheritedField(swep, key)
 end
 
 local function AddVariant(ammoType, spec, item)
-    local attachmentID = "slp_ammo_" .. string.gsub(ammoType, "[^%w_]", "_")
+    local suffix = string.gsub(ammoType, "^ammo_", "")
+    local attachmentID = "slp_ammo_" .. string.gsub(suffix, "[^%w_]", "_")
     spec.ammoType = ammoType
     spec.attachmentID = attachmentID
     spec.itemUniqueID = item.uniqueID
