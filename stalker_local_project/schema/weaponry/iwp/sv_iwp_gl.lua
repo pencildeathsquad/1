@@ -192,7 +192,7 @@ if (istable(base)) then
                     self.SLPGLLoadedFeed = nil
                     local saved, err = I.SaveItemState(item, self)
                     if (!saved) then
-                        ErrorNoHalt("[SLP IWP GL] Fired round state save failed: " .. tostring(err) .. "\\n")
+                        ErrorNoHalt("[SLP IWP GL] Fired round state save failed: " .. tostring(err) .. "\n")
                     end
                 end
             end
