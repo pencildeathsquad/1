@@ -199,7 +199,10 @@ local function CreatePDA()
         surface.DrawRect(0, 0, width, height)
     end
     pda.OnMousePressed = function(_, code)
-        if code == MOUSE_RIGHT then return end
+        if code == MOUSE_RIGHT and IsPhysicalPDACurrentlyHeld() then
+            RequestPhysicalPDAToggle()
+            return true
+        end
     end
 
     -- Keep the physical IWP/Sandstorm device and its native animations.
@@ -251,13 +254,18 @@ local function SetOpen(open)
     pda:SetKeyboardInputEnabled(false)
 end
 
-local rightMouseWasDown = false
+local lastPDAToggleInput = 0
+local function RequestPhysicalPDAToggle()
+    if CurTime() - lastPDAToggleInput < 0.22 then return end
+    lastPDAToggleInput = CurTime()
+    net.Start("SLP_IWP_PDA_Toggle")
+    net.SendToServer()
+end
 
 hook.Add("PlayerBindPress", "IWPPda_SecondaryToggle", function(ply, bind, pressed)
     if ply ~= LocalPlayer() or bind ~= "+attack2" or not pressed then return end
     if not IsPhysicalPDACurrentlyHeld() then return end
-    net.Start("SLP_IWP_PDA_Toggle")
-    net.SendToServer()
+    RequestPhysicalPDAToggle()
     return true
 end)
 
