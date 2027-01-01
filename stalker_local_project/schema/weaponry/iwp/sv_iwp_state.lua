@@ -10,7 +10,9 @@ I.STATE_VERSION = 1
 
 local EXTRA_VARS = {
     "Durability", "Malfunction", "HeatMilli", "OtherTube", "FedShots",
-    "GLMode", "GLGiven", "LaserOn", "LightOn"
+    "GLMode", "GLGiven", "LaserOn", "LightOn", "FireModeIndex",
+    "LastFireModeIndex", "SightIndex", "BipodDeployed", "BipodCrouched",
+    "NeedsCycle", "TubeSwapped", "InsertStop", "EjectLive"
 }
 
 local function SafeCall(entity, method)
