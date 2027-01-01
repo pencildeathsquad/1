@@ -2,12 +2,12 @@ AddCSLuaFile()
 DEFINE_BASECLASS("weapon_sand_base")
 
 SWEP.Base           = "weapon_sand_base"
-SWEP.PrintName      = "PDA"
+SWEP.PrintName      = "ПДА"
 SWEP.Author         = "rtx"
-SWEP.Purpose        = "I.W.P. - Model/Textures/Sounds: GUNSLINGER Mod, anims: GUNSLINGER Mod, SELEVON"
-SWEP.Instructions   = "Right click to look at the screen, right click again to lower it"
-SWEP.Category       = "Sandstorm - IWP"
-SWEP.SubCategory    = "Equipment"
+SWEP.Purpose        = "Персональный полевой информационный терминал сталкера. Служит для связи, получения сводок, просмотра данных и ведения личного архива."
+SWEP.Instructions   = "Нажмите ПКМ, чтобы поднять экран ПДА. Повторное нажатие убирает устройство."
+SWEP.Category       = "S.T.A.L.K.E.R."
+SWEP.SubCategory    = "Снаряжение"
 SWEP.Spawnable      = true
 SWEP.NoMagCheck     = true
 
@@ -210,18 +210,20 @@ local function CreatePDA()
         surface.DrawRect(edge, edge, width - edge * 2, height - edge * 2)
     end
 
-    -- Prefer the SLP field-terminal interface inside the actual IWP PDA
-    -- render target. Keep the original Sandstorm tool browser as a safe fallback.
+    -- Never show the Sandbox context/tool browser on the PDA.
+    -- The Helix schema can finish loading after this SWEP file, so defer
+    -- attaching the real field terminal until SLP_OpenPDA becomes available.
     if (isfunction(SLP_OpenPDA)) then
+        pda.SLPUIBuilt = true
         SLP_OpenPDA(pda, true)
     else
-        local sheet = pda:Add("DPropertySheet")
-        sheet:Dock(FILL)
-        if emissions then sheet:AddSheet("Tasks", CreateTasks(), "icon16/error.png") end
-
-        local startup = IsValid(g_SpawnMenu) and g_SpawnMenu.StartupTool
-        for id, tab in ipairs(spawnmenu.GetTools()) do sheet:AddSheet(tab.Label, CreateTools(id, tab), tab.Icon) end
-        timer.Simple(0, function() if IsValid(g_SpawnMenu) then g_SpawnMenu.StartupTool = startup end end)
+        pda.SLPWaitingForSLP = true
+        pda.Paint = function(_, width, height)
+            surface.SetDrawColor(12, 16, 17)
+            surface.DrawRect(0, 0, width, height)
+            draw.SimpleText("ЗАГРУЗКА ПОЛЕВОГО ТЕРМИНАЛА", "DermaDefaultBold",
+                width / 2, height / 2, Color(150, 150, 142), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        end
     end
 
     target = GetRenderTargetEx("iwp_pda_" .. w .. "x" .. h, w, h, RT_SIZE_LITERAL, MATERIAL_RT_DEPTH_SEPARATE, 4 + 8, 0, IMAGE_FORMAT_BGRA8888)
@@ -261,6 +263,12 @@ hook.Add("Think", "IWPPda_Open", function()
     local held = ply:Alive() and not ply:InVehicle() and IsValid(wep) and wep:GetClass() == "weapon_iwp_pda"
     if held and not IsValid(pda) then CreatePDA() end
     if not IsValid(pda) then return end
+
+    if (held and pda.SLPWaitingForSLP and isfunction(SLP_OpenPDA)) then
+        pda.SLPWaitingForSLP = nil
+        pda.SLPUIBuilt = true
+        SLP_OpenPDA(pda, true)
+    end
 
     if held and not pda:IsVisible() then shownAt = CurTime() end
     pda:SetVisible(held)
