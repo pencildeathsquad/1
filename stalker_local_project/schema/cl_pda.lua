@@ -222,7 +222,11 @@ local function OpenPDA(parent, embedded)
     end
     local frame = embedded and parent or vgui.Create("DFrame")
     frame.SLPEmbedded = embedded
-    ix.gui.slpPDA=frame
+    if (embedded) then
+        ix.gui.slpPDAEmbedded = frame
+    else
+        ix.gui.slpPDA = frame
+    end
     local fw, fh
     if (embedded) then
         fw, fh = frame:GetSize()
@@ -280,7 +284,10 @@ local function OpenPDA(parent, embedded)
     if (!embedded) then
         frame.OnKeyCodePressed=function(_,key) if key==KEY_ESCAPE then ClosePDA() end end
     end
-    frame.OnRemove=function() if ix.gui.slpPDA==frame then ix.gui.slpPDA=nil end end
+    frame.OnRemove=function()
+        if (ix.gui.slpPDA == frame) then ix.gui.slpPDA = nil end
+        if (ix.gui.slpPDAEmbedded == frame) then ix.gui.slpPDAEmbedded = nil end
+    end
 
     if (!embedded) then
         local close=frame:Add("DButton")
@@ -757,6 +764,7 @@ end)
 net.Receive("SLP_PDA_Data",function()
     PDAData=net.ReadTable() or {posts={},guide={},notes={},personalArchive={},canModerate=false}
     if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPRefresh then ix.gui.slpPDA.SLPRefresh() end
+    if IsValid(ix.gui.slpPDAEmbedded) and ix.gui.slpPDAEmbedded.SLPRefresh then ix.gui.slpPDAEmbedded.SLPRefresh() end
 end)
 net.Receive("SLP_PDA_PersonalArchive",function()
     local entry=net.ReadTable() or {}
@@ -765,6 +773,10 @@ net.Receive("SLP_PDA_PersonalArchive",function()
     while #PDAData.personalArchive>50 do table.remove(PDAData.personalArchive,1) end
     if IsValid(ix.gui.slpPDA) and ix.gui.slpPDA.SLPActiveTab=="personal_archive" and ix.gui.slpPDA.SLPRefresh then
         ix.gui.slpPDA.SLPRefresh()
+    end
+    if IsValid(ix.gui.slpPDAEmbedded) and ix.gui.slpPDAEmbedded.SLPActiveTab=="personal_archive"
+        and ix.gui.slpPDAEmbedded.SLPRefresh then
+        ix.gui.slpPDAEmbedded.SLPRefresh()
     end
 end)
 net.Receive("SLP_PDA_Notify",function()
