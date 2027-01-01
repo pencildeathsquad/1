@@ -14,6 +14,7 @@ I.WeaponInfo = I.WeaponInfo or {}
 I.AmmoVariants = I.AmmoVariants or {}
 I.CalibreVariants = I.CalibreVariants or {}
 I.AmmoBoxMap = I.AmmoBoxMap or {}
+I.AmmoBoxByItem = I.AmmoBoxByItem or {}
 I.AmmoItemByVariant = I.AmmoItemByVariant or {}
 
 I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
@@ -34,7 +35,8 @@ I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
     ["9x18"] = "fmj",
     ["9x19"] = "fmj",
     ["9x39"] = "pab9",
-    ["338lapua"] = "lapua"
+    ["338lapua"] = "lapua",
+    ["gauss"] = "battery"
 }
 
 -- The variant identity is authoritative. PenMult remains neutral until the
@@ -81,6 +83,16 @@ local BOXES = {
     ammo_magnum_300 = {calibre = "338lapua", variant = "lapua", label = ".338 Lapua Magnum"}
 }
 
+local CALIBRE_ALIASES = {
+    ["762x54r"] = "762x54"
+}
+
+local function NormalizeCalibre(value)
+    if (!isstring(value)) then return nil end
+    local calibre = string.lower(value)
+    return CALIBRE_ALIASES[calibre] or calibre
+end
+
 local function GetInheritedField(swep, key)
     local current = swep
     for _ = 1, 12 do
@@ -91,15 +103,16 @@ local function GetInheritedField(swep, key)
     end
 end
 
-local function AddVariant(ammoType, spec, item)
-    local suffix = string.gsub(ammoType, "^ammo_", "")
+local function AddVariant(ammoType, spec, item, attachmentSuffix)
+    local suffix = attachmentSuffix or string.gsub(ammoType, "^ammo_", "")
     local attachmentID = "slp_ammo_" .. string.gsub(suffix, "[^%w_]", "_")
     spec.ammoType = ammoType
     spec.attachmentID = attachmentID
     spec.itemUniqueID = item.uniqueID
     spec.roundsPerBox = tonumber(item.ammoAmount) or 0
 
-    I.AmmoBoxMap[ammoType] = spec
+    I.AmmoBoxMap[ammoType] = I.AmmoBoxMap[ammoType] or spec
+    I.AmmoBoxByItem[item.uniqueID] = spec
     I.AmmoVariants[attachmentID] = spec
     I.AmmoItemByVariant[attachmentID] = item.uniqueID
     I.CalibreVariants[spec.calibre] = I.CalibreVariants[spec.calibre] or {}
@@ -110,7 +123,6 @@ local function AddVariant(ammoType, spec, item)
             Name = spec.label,
             Slot = "ammo",
             AmmoType = true,
-            Calibre = spec.calibre,
             Variant = spec.variant,
             PenMult = 1
         })
@@ -142,6 +154,33 @@ for ammoType, spec in pairs(BOXES) do
     end
 end
 
+-- These three items share or specialize internal ammo IDs, so they are mapped
+-- by their exact Helix item uniqueID rather than by the old ammo bucket name.
+local SPECIAL_BOXES = {
+    ["slp_anomaly_ammo_gauss"] = {
+        calibre = "gauss", variant = "battery", label = "Аккумулятор Гаусс",
+        attachmentSuffix = "gauss_battery"
+    },
+    ["slp_anomaly_ammo_gauss_cardan"] = {
+        calibre = "gauss", variant = "cardan", label = "Самодельный аккумулятор Гаусс",
+        attachmentSuffix = "gauss_cardan"
+    },
+    ["slp_anomaly_ammo_pkm_100"] = {
+        calibre = "762x54", variant = "pkm_belt", label = "Лента ПКМ 7,62×54 мм R",
+        beltOnly = true, attachmentSuffix = "pkm_100"
+    }
+}
+
+for uniqueID, spec in pairs(SPECIAL_BOXES) do
+    local item = ix.item.list[uniqueID]
+    if (item) then
+        AddVariant(item.ammo or "ammo_special", table.Copy(spec), item, spec.attachmentSuffix)
+        mappedBoxes = mappedBoxes + 1
+    else
+        missingBoxes[#missingBoxes + 1] = uniqueID
+    end
+end
+
 local function IsBaseClass(className)
     return className == "weapon_iwp_base" or className == "weapon_iwp_med_base"
         or className == "weapon_iwp_knife_base"
@@ -154,17 +193,18 @@ for _, entry in ipairs(weapons.GetList()) do
         local swep = weapons.GetStored(className)
         if (istable(swep)) then
             classCount = classCount + 1
-            local calibre = GetInheritedField(swep, "Calibre")
-            if (!isstring(calibre)) then
+            local weaponCalibre = GetInheritedField(swep, "Calibre")
+            if (!isstring(weaponCalibre)) then
                 local referenceID = GetInheritedField(swep, "AmmoReference")
                 local reference = isstring(referenceID) and SandSwep.Attachments[referenceID]
-                calibre = istable(reference) and reference.Calibre or nil
+                weaponCalibre = istable(reference) and reference.Calibre or nil
             end
+            local calibre = NormalizeCalibre(weaponCalibre)
             local primary = GetInheritedField(swep, "Primary") or {}
-            local ammoVariants = isstring(calibre) and I.CalibreVariants[string.lower(calibre)]
 
-            I.WeaponInfo[className] = {
-                calibre = isstring(calibre) and string.lower(calibre) or nil,
+            local weaponInfo = {
+                calibre = calibre,
+                weaponCalibre = weaponCalibre,
                 internalAmmo = primary.Ammo,
                 clipSize = tonumber(primary.ClipSize) or 0,
                 slot = tonumber(GetInheritedField(swep, "Slot")),
@@ -173,8 +213,17 @@ for _, entry in ipairs(weapons.GetList()) do
                 kind = GetInheritedField(swep, "IsIWPMedical") and "medical"
                     or (GetInheritedField(swep, "HoldType") == "knife" and "melee" or "firearm")
             }
+            I.WeaponInfo[className] = weaponInfo
 
-            if (ammoVariants and #ammoVariants > 0) then
+            local ammoVariants = {}
+            for _, attachmentID in ipairs(I.CalibreVariants[calibre] or {}) do
+                local variantSpec = I.AmmoVariants[attachmentID]
+                if (variantSpec and (!variantSpec.beltOnly or weaponInfo.beltFed)) then
+                    ammoVariants[#ammoVariants + 1] = attachmentID
+                end
+            end
+
+            if (#ammoVariants > 0) then
                 local slots = table.Copy(GetInheritedField(swep, "AttachmentSlots") or {})
                 local ammoSlot = table.Copy(slots.ammo or {})
                 ammoSlot.Name = ammoSlot.Name or "Тип боеприпаса"
@@ -220,9 +269,8 @@ local function IsActiveIWP(client)
     return IsValid(weapon) and I.WeaponInfo[weapon:GetClass()] != nil
 end
 
-for ammoType, spec in pairs(I.AmmoBoxMap) do
-    local boxSpec = spec
-    local item = ix.item.list[boxSpec.itemUniqueID]
+for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
+    local item = ix.item.list[uniqueID]
     if (item and item.functions) then
         for _, functionName in ipairs({"Load", "SLP_2_Load"}) do
             local oldFunction = item.functions[functionName]
@@ -239,9 +287,8 @@ end
 
 -- Client-visible inventory action. The server revalidates every condition in
 -- I.LoadAmmoBox before changing the weapon or consuming any rounds.
-for ammoType, spec in pairs(I.AmmoBoxMap) do
-    local boxSpec = spec
-    local item = ix.item.list[boxSpec.itemUniqueID]
+for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
+    local item = ix.item.list[uniqueID]
     if (item) then
         item.functions = item.functions or {}
         item.functions.LoadIWP = {
@@ -268,7 +315,8 @@ for ammoType, spec in pairs(I.AmmoBoxMap) do
                 if (!IsValid(weapon)) then return false end
 
                 local info = I.WeaponInfo[weapon:GetClass()]
-                if (!info or info.kind != "firearm" or info.launcher or info.calibre != boxSpec.calibre) then
+                if (!info or info.kind != "firearm" or info.launcher or info.calibre != boxSpec.calibre
+                    or (boxSpec.beltOnly and !info.beltFed)) then
                     return false
                 end
                 if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
