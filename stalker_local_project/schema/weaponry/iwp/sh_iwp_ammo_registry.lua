@@ -288,6 +288,7 @@ end
 -- Client-visible inventory action. The server revalidates every condition in
 -- I.LoadAmmoBox before changing the weapon or consuming any rounds.
 for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
+    local itemSpec = boxSpec
     local item = ix.item.list[uniqueID]
     if (item) then
         item.functions = item.functions or {}
@@ -315,8 +316,8 @@ for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
                 if (!IsValid(weapon)) then return false end
 
                 local info = I.WeaponInfo[weapon:GetClass()]
-                if (!info or info.kind != "firearm" or info.launcher or info.calibre != boxSpec.calibre
-                    or (boxSpec.beltOnly and !info.beltFed)) then
+                if (!info or info.kind != "firearm" or info.launcher or info.calibre != itemSpec.calibre
+                    or (itemSpec.beltOnly and !info.beltFed)) then
                     return false
                 end
                 if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
