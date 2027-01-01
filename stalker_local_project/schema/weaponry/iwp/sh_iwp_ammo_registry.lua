@@ -394,67 +394,12 @@ for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
     end
 end
 
--- Client-visible inventory action. The server revalidates every condition in
--- I.LoadAmmoBox before changing the weapon or consuming any rounds.
-for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
-    local itemSpec = boxSpec
+-- The single visible "Зарядить" action is installed by sh_iwp_ammo_actions.lua.
+-- Remove the former parallel "Зарядить IWP" action so inventory never shows
+-- two buttons for the same ammunition box.
+for uniqueID in pairs(I.AmmoBoxByItem or {}) do
     local item = ix.item.list[uniqueID]
-    if (item) then
-        item.functions = item.functions or {}
-        item.functions.LoadIWP = {
-            name = "Зарядить IWP",
-            tip = "Передать патроны в запас оружия Sandstorm",
-            icon = "icon16/add.png",
-            OnRun = function(self)
-                if (Schema.IWP and isfunction(Schema.IWP.LoadAmmoBox)) then
-                    return Schema.IWP.LoadAmmoBox(self)
-                end
-                if (IsValid(self.player)) then
-                    self.player:Notify("Система боеприпасов IWP пока недоступна.")
-                end
-                return false
-            end,
-            OnCanRun = function(self)
-                local client = self.player
-                if (!IsValid(client) or !client:GetCharacter() or IsValid(self.entity)) then return false end
-
-                local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
-                if (rounds <= 0) then return false end
-
-                local weapon = isfunction(I.GetLoadWeaponForAmmo)
-                    and I.GetLoadWeaponForAmmo(client, itemSpec) or client:GetActiveWeapon()
-                if (!IsValid(weapon) or weapon.SLPAmmoUnloadPending) then return false end
-
-                local info = I.WeaponInfo[weapon:GetClass()]
-                if (!info or info.kind != "firearm") then return false end
-
-                local equippedItem = weapon.ixItem
-                if (!equippedItem or !equippedItem.isIWP
-                    or equippedItem:GetData("equip", false) != true) then return false end
-
-                local underbarrelFeed = isfunction(I.GetUnderbarrelFeed)
-                    and I.GetUnderbarrelFeed(weapon) or nil
-                if (underbarrelFeed and isfunction(I.SupportsAmmoFeed)
-                    and I.SupportsAmmoFeed(itemSpec, underbarrelFeed)) then
-                    if (isfunction(weapon.GetGLMode) and weapon:GetGLMode()) then return false end
-                    if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
-                    if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return false end
-                    if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return false end
-                    return true
-                end
-
-                local specialFeed = info.feed or nil
-                if ((info.launcher and !specialFeed) or info.calibre != itemSpec.calibre
-                    or itemSpec.feed != specialFeed
-                    or ((itemSpec.noAttachment == true) != (specialFeed != nil))
-                    or (itemSpec.beltOnly and !info.beltFed)) then
-                    return false
-                end
-                if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
-                if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return false end
-                if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return false end
-                return true
-            end
-        }
+    if (item and item.functions) then
+        item.functions.LoadIWP = nil
     end
 end
