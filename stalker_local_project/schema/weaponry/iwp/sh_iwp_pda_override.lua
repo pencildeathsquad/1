@@ -268,11 +268,15 @@ RequestLowerPhysicalPDA = function()
     if not isfunction(weapon.GetAiming) or not weapon:GetAiming() then return false end
     if IsValid(pda) and pda.SLPCloseRequested then return true end
 
+    -- Lower the SandStorm weapon immediately on the client so the render-target
+    -- UI does not depend on a round-trip before it can react to RMB.
+    -- The server receives the same request and applies the authoritative state.
     if IsValid(pda) then
-        -- Do not hide/disable the terminal optimistically. The server owns the
-        -- SandStorm aim transition; the Think hook closes the screen only
-        -- after GetAiming() replicates as false.
         pda.SLPCloseRequested = true
+    end
+
+    if isfunction(weapon.SetAimState) then
+        weapon:SetAimState(false)
     end
 
     net.Start("SLP_IWP_PDA_Close")
