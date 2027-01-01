@@ -56,8 +56,18 @@ function I.EquipItem(item, client, noSelect, noSound)
     if (!item or !IsValid(client) or !client:GetCharacter()) then return false end
 
     client.carryWeapons = client.carryWeapons or {}
-    for _, invItem in client:GetCharacter():GetInventory():Iter() do
-        if (invItem.id != item.id and invItem.isIWP and invItem.weaponCategory == item.weaponCategory
+
+    -- Helix Inventory:Iter() yields numeric item IDs in this build, not
+    -- item objects. Resolve each entry through ix.item.instances before
+    -- reading item fields; tolerate builds that yield item tables instead.
+    local inventory = client:GetCharacter():GetInventory()
+    local inventoryItems = inventory and inventory:GetItems() or {}
+    for _, inventoryEntry in pairs(inventoryItems) do
+        local invItem = istable(inventoryEntry) and inventoryEntry
+            or ix.item.instances[tonumber(inventoryEntry)]
+
+        if (invItem and invItem.id != item.id and invItem.isIWP
+            and invItem.weaponCategory == item.weaponCategory
             and invItem:GetData("equip", false)) then
             client:Notify("Этот экземпляр оружия уже занят другим предметом.")
             return false
