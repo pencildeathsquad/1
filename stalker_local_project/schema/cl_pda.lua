@@ -216,10 +216,12 @@ local function OpenPDA(parent, embedded)
     embedded = embedded == true and IsValid(parent)
     if (!embedded and IsValid(ix.gui.slpPDA)) then
         local current = ix.gui.slpPDA
+        if (current.SLPEmbedded) then return end
         if current.SLPClose then current:SLPClose() else current:Close() end
         return
     end
     local frame = embedded and parent or vgui.Create("DFrame")
+    frame.SLPEmbedded = embedded
     ix.gui.slpPDA=frame
     local fw, fh
     if (embedded) then
