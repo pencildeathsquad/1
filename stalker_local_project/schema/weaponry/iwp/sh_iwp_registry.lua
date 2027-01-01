@@ -88,8 +88,12 @@ local function GetWeaponCategory(kind, swep)
     if (kind == "melee") then return "slp_iwp_melee" end
 
     local slot = tonumber(GetInheritedField(swep, "Slot"))
-    if (slot == 0) then return "slp_iwp_sidearm" end
-    if (slot == 1) then return "slp_iwp_smg" end
+    local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+
+    if (slot == 0 or slot == 1) then return "slp_iwp_sidearm" end
+    if (slot == 2 and (holdType == "smg" or holdType == "smg1")) then
+        return "slp_iwp_smg"
+    end
     if (slot == 3 or slot == 4 or GetInheritedField(swep, "Launcher")
         or GetInheritedField(swep, "BeltLinkBones")) then
         return "slp_iwp_heavy"
