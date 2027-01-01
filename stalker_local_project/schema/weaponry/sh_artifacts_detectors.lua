@@ -193,6 +193,21 @@ local function GetEntityDefinition(entry)
     return istable(entry.t) and entry.t or entry
 end
 
+local function IsArtifactEntityCandidate(className, modelPath)
+    local class = string.lower(tostring(className or ""))
+    local model = string.lower(tostring(modelPath or ""))
+
+    return string.find(class, "artifact", 1, true) != nil
+        or string.find(class, "artefact", 1, true) != nil
+        or string.find(class, "art_", 1, true) != nil
+        or string.find(class, "art-", 1, true) != nil
+        or string.find(class, "af_", 1, true) != nil
+        or string.find(model, "/artifacts/", 1, true) != nil
+        or string.find(model, "/artefacts/", 1, true) != nil
+        or string.find(model, "/artifact/", 1, true) != nil
+        or string.find(model, "/artefact/", 1, true) != nil
+end
+
 local function MatchArtifactClass(className, modelPath)
     local lower = string.lower(tostring(className or "") .. " " .. tostring(modelPath or ""))
     local bestID, bestLength = nil, 0
@@ -210,7 +225,7 @@ local function ConvertArtifactEntity(entity)
     if (!SERVER or !IsValid(entity) or entity.SLPArtifactConverting) then return end
     local className = entity:GetClass()
     local uniqueID = S.ArtifactEntities[className]
-    if (!uniqueID) then
+    if (!uniqueID and IsArtifactEntityCandidate(className, entity:GetModel())) then
         local artifactID = MatchArtifactClass(className, entity:GetModel())
         uniqueID = artifactID and S.Artifacts[artifactID] or nil
         if (uniqueID) then
@@ -232,7 +247,8 @@ end
 for className, entry in pairs(scripted_ents.GetList() or {}) do
     local definition = GetEntityDefinition(entry)
     local model = definition and (definition.Model or definition.model)
-    local artifactID = MatchArtifactClass(className, model)
+    local artifactID = IsArtifactEntityCandidate(className, model)
+        and MatchArtifactClass(className, model) or nil
     if (artifactID) then
         local uniqueID = S.Artifacts[artifactID]
         S.ArtifactEntities[className] = uniqueID
