@@ -85,7 +85,8 @@ local BOXES = {
 }
 
 local CALIBRE_ALIASES = {
-    ["762x54r"] = "762x54"
+    ["762x54r"] = "762x54",
+    ["45acp"] = "1143x23"
 }
 
 local function NormalizeCalibre(value)
