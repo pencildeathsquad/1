@@ -153,7 +153,7 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                         box.player = client
 
                         local inventory = ix.item.inventories[box.invID]
-                        if (!inventory or inventory:GetItemByID(itemID) == nil) then
+                        if (!inventory or tonumber(box.invID) != tonumber(inventory:GetID())) then
                             if (attempts < 10) then
                                 timer.Simple(0.05, FinishGroundLoad)
                             else
