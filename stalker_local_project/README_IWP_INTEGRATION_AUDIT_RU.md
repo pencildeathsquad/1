@@ -565,3 +565,32 @@ Helix включает файлы schema в последовательности
 - Включён повторный review callback PaintOver: используется Helix dot-style callback с отдельным item instance аргументом, а не ошибочная сигнатура метода.
 
 Проверка синтаксиса и поведения в GMod всё ещё должна быть выполнена в самой игре; GitHub-проверка подтверждает только сохранённый код и структуру файлов.
+
+### Повторный аудит Helix / Sandstorm перед интеграцией боеприпасов
+
+Изучены непосредственно исходники Helix и публичные интеграции:
+- gamemode/items/base/sh_weapons.lua и gamemode/items/base/sh_ammo.lua из NebulousCloud/helix;
+- gamemode/core/libs/sh_item.lua и gamemode/core/meta/sh_item.lua;
+- ARC9 compatibility пример ShadesMars/helix-plugins;
+- TFA Support Taxin2012;
+- исходники Sandstorm core/setup.lua, gameplay/reload.lua, gameplay/magswap.lua, gameplay/firing.lua, а также IWP weapon bases и attachment definitions.
+
+Подтверждённые выводы:
+1. Стандартный Helix base_weapons сохраняет только Clip1 и обычный GMod reserve ammo. Он не сериализует Sandstorm MagData, запасные магазины, pooled ammo, attachment string и специальные IWP NetworkVars. Поэтому IWP намеренно использует собственные методы Equip/Unequip и собственный state adapter.
+2. Helix ix.item.Register(uniqueID, baseID, isBaseItem, path, luaGenerated) действительно поддерживает динамические item definitions. ARC9/TFA примеры подтверждают сам паттерн генерации предметов из реестра SWEP, но не дают готовой Sandstorm-совместимой логики.
+3. В Sandstorm GetMags() возвращает список запасных магазинов; GetSpareRounds() суммирует патроны; AddSpareRounds(rounds) возвращает точное число принятых патронов; PoolsAmmo() меняет семантику SetMags() с отдельных магазинов на общий пул. Это подтверждает выбранную схему: коробка списывает только число, реально принятое AddSpareRounds().
+4. SetMags() нормализует список и сортирует его; поэтому сериализатор дополнительно сохраняет исходную строку MagData. При совпадении режима pooled/non-pooled восстановление использует исходную строку, а при смене режима — безопасный fallback через SetMags().
+5. GetAmmoDef() Sandstorm выбирает активное вложение с AmmoType = true; GetCalibre() берёт калибр из ammo definition, AmmoReference или SWEP.Calibre. В поставленном IWP наборе явно обнаружена модификация iwp_ammo_slug; готовой полной линейки AP/FMJ/HP для Anomaly коробок в исходниках IWP не обнаружено. Следовательно, нельзя считать, что один лишь GMod Ammo ID или поле Calibre уже реализует типы патронов.
+6. AA-12: ClipSize 20, StartingMags 5, Primary.Ammo Buckshot, ChamberRound false, есть ammo slot с iwp_ammo_slug; явного SWEP.Calibre в файле нет.
+7. Browning B725: ClipSize 2, StartingMags 10, OpenChambers true, Primary.Ammo Buckshot, есть iwp_ammo_slug; явного SWEP.Calibre в файле нет. Точный вариант гильзы 12/70 или 12/76 нельзя назначать без отдельной проверки модели/конфигурации.
+8. M249: ClipSize 200, StartingMags 3, Calibre 556x45, ChamberRound false, BeltLinkBones 2. Питание лентой должно сохраняться через нативную MagData, а не превращаться в обычный 30-патронный магазин.
+9. M320: отдельный Launcher с ClipSize 1 и внутренним SMG1_Grenade. Его нельзя автоматически связывать с VOG-25, М209 или ОГ-7В только по совпадению внутреннего Ammo ID: нужен отдельный тип 40-мм выстрела и отдельная коробка.
+
+Исправления после этого review:
+- Исправлена буквальная последовательность backslash+n в условии sv_iwp_state.lua, которая ломала Lua-синтаксис.
+- В сериализатор добавлено сохранение исходной строки MagData и восстановление с учётом pooled режима.
+- В список сохраняемых scalar NetworkVars добавлены поля IWP медицинской базы и ножевой базы (UseEnd/EffectAt/ExoArm, SwingEnd/StrikeAt/HeavySwing), а также дополнительные поля IWP base.
+- Категории экипировки разделены на sidearm, SMG, primary, heavy, melee, medical и device. Разные классы больше не получают уникальную категорию каждый, поэтому не могут обходить ограничение слота.
+- Убрана проверка SERVER из клиентской проверки доступности действия «Снять»; Helix запускает OnCanRun и на клиенте, и на сервере.
+
+Следующий этап боеприпасов должен реализовать отдельный SLP ammo variant adapter: точное соответствие калибра и варианта коробки, серверную загрузку через AddSpareRounds(), сохранение варианта на конкретном экземпляре оружия и полный возврат патронов при разрядке. Подствольные гранатомёты, M320, гаусс-заряды и неизвестные варианты 12-го калибра должны оставаться закрытыми до появления точных соответствий, а не получать приблизительную совместимость.
