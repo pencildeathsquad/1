@@ -54,8 +54,8 @@ local function GetKind(className, swep)
     if (className == "weapon_iwp_pda") then return "device" end
     if (IsDerivedFrom(swep, "weapon_iwp_med_base")) then return "medical" end
     if (IsDerivedFrom(swep, "weapon_iwp_knife_base")) then return "melee" end
-    if (swep.Primary and swep.Primary.Ammo == "none"
-        and (tonumber(swep.Primary.ClipSize) or 0) < 0) then
+    local primary = GetInheritedField(swep, "Primary") or {}
+    if (primary.Ammo == "none" and (tonumber(primary.ClipSize) or 0) < 0) then
         return "melee"
     end
     return "firearm"
@@ -264,7 +264,6 @@ local function RegisterIWPWeapon(className, swep)
     end
 
     I.Weapons[className] = uniqueID
-    I.Weapons[uniqueID] = className
     return true
 end
 
