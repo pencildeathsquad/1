@@ -4,6 +4,16 @@ Schema = Schema or {}
 Schema.IWP = Schema.IWP or {}
 local I = Schema.IWP
 
+local function IsWeaponBusy(weapon)
+    if (!IsValid(weapon)) then return false end
+    if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return true end
+    if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return true end
+    if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return true end
+    if (isfunction(weapon.IsUsing) and weapon:IsUsing()) then return true end
+    if (isfunction(weapon.GetSwingEnd) and weapon:GetSwingEnd() > CurTime()) then return true end
+    return false
+end
+
 local function FindWeapon(client, item)
     if (!IsValid(client)) then return end
     if (client.carryWeapons and IsValid(client.carryWeapons[item.weaponCategory])) then
@@ -17,6 +27,11 @@ end
 function I.UnequipItem(item, client, playSound)
     if (!item or !IsValid(client)) then return false end
     local weapon = FindWeapon(client, item)
+
+    if (IsValid(weapon) and IsWeaponBusy(weapon)) then
+        client:Notify("Нельзя убрать предмет во время перезарядки или использования.")
+        return false
+    end
 
     if (IsValid(weapon)) then
         local ok, err = I.SaveItemState(item, weapon)
