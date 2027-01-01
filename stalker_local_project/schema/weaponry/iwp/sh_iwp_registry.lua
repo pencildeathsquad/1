@@ -811,22 +811,57 @@ if (SERVER and ix.command) then
         adminOnly = true,
         OnRun = function(self, client)
             local total, absent, badMass = 0, {}, {}
+            local missingTake, missingEquip = {}, {}
             for className, uniqueID in pairs(I.Weapons) do
                 if (string.StartWith(className, "weapon_iwp_")) then
                     total = total + 1
                     local item = ix.item.list[uniqueID]
                     if (!item) then
                         absent[#absent + 1] = className
-                    elseif (!isnumber(item.weightGrams) or item.weightGrams < 0) then
-                        badMass[#badMass + 1] = className
+                    else
+                        if (!isnumber(item.weightGrams) or item.weightGrams < 0) then
+                            badMass[#badMass + 1] = className
+                        end
+                        if (!item.functions or !item.functions.SLP_1_Take) then
+                            missingTake[#missingTake + 1] = className
+                        end
+                        if (!item.functions or !item.functions.SLP_2_Equip) then
+                            missingEquip[#missingEquip + 1] = className
+                        end
                     end
                 end
             end
+
+            local missingAmmoLoad = {}
+            for uniqueID in pairs(I.AmmoBoxByItem or {}) do
+                local ammoItem = ix.item.list[uniqueID]
+                if (!ammoItem or !ammoItem.functions or !ammoItem.functions.SLP_2_Load) then
+                    missingAmmoLoad[#missingAmmoLoad + 1] = uniqueID
+                end
+            end
+
+            local hookTable = hook.GetTable()
+            local spawnHookOK = hookTable.PlayerSpawnedSWEP
+                and hookTable.PlayerSpawnedSWEP.SLP_IWPConvertSpawnedSWEP != nil
+            local giveHookOK = hookTable.PlayerGiveSWEP
+                and hookTable.PlayerGiveSWEP.SLP_IWPConvertQMenuWeapon != nil
+
             table.sort(absent)
             table.sort(badMass)
-            client:ChatPrint("[SLP IWP] Предметов: " .. total .. "; без item definition: " .. #absent .. "; без массы: " .. #badMass)
+            table.sort(missingTake)
+            table.sort(missingEquip)
+            table.sort(missingAmmoLoad)
+            client:ChatPrint("[SLP IWP] Предметов: " .. total .. "; без item definition: " .. #absent
+                .. "; без массы: " .. #badMass .. "; без наземного Take: " .. #missingTake
+                .. "; без наземного Equip: " .. #missingEquip)
+            client:ChatPrint("[SLP IWP] Ammo Load actions: " .. (#missingAmmoLoad == 0 and "OK" or ("отсутствуют " .. #missingAmmoLoad))
+                .. "; PlayerSpawnedSWEP: " .. (spawnHookOK and "OK" or "НЕТ")
+                .. "; PlayerGiveSWEP: " .. (giveHookOK and "OK" or "НЕТ"))
             if (#absent > 0) then client:ChatPrint("Не зарегистрированы: " .. table.concat(absent, ", ")) end
             if (#badMass > 0) then client:ChatPrint("Проблемы массы: " .. table.concat(badMass, ", ")) end
+            if (#missingTake > 0) then client:ChatPrint("Без наземного Take: " .. table.concat(missingTake, ", ")) end
+            if (#missingEquip > 0) then client:ChatPrint("Без наземного Equip: " .. table.concat(missingEquip, ", ")) end
+            if (#missingAmmoLoad > 0) then client:ChatPrint("Коробки без Load: " .. table.concat(missingAmmoLoad, ", ")) end
             return "Проверка IWP завершена."
         end
     })
