@@ -67,7 +67,8 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
         action.OnCanRun = function(self, ...)
             local client = self.player
             if (IsValid(client) and client:GetCharacter()) then
-                local weapon = client:GetActiveWeapon()
+                local weapon = isfunction(I.GetLoadWeaponForAmmo)
+                    and I.GetLoadWeaponForAmmo(client, boxSpec) or client:GetActiveWeapon()
                 local feed = I.GetUnderbarrelFeed(weapon)
                 if (feed and I.SupportsAmmoFeed(boxSpec, feed)) then
                     local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
