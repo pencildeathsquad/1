@@ -554,6 +554,35 @@ end
 print("[SLP IWP GL] Server-side per-weapon underbarrel ammunition adapter loaded.")
 
 if (ix.command) then
+    ix.command.Add("SLPIWPGLDebug", {
+        description = "Показать конфигурацию подствольного гранатомёта в руках.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local weapon = client:GetActiveWeapon()
+            if (!IsValid(weapon)) then return "Нет активного оружия." end
+            client:ChatPrint("[SLP GL DEBUG] SWEP: " .. weapon:GetClass())
+            client:ChatPrint("[SLP GL DEBUG] feed: " .. tostring(I.GetUnderbarrelFeed(weapon)))
+            client:ChatPrint("[SLP GL DEBUG] AttData: " .. tostring(isfunction(weapon.GetAttData) and weapon:GetAttData() or "нет метода"))
+            if (isfunction(weapon.GetGLConfig)) then
+                local cfg = weapon:GetGLConfig()
+                client:ChatPrint("[SLP GL DEBUG] GLConfig: " .. string.sub(util.TableToJSON(cfg or {}, false) or tostring(cfg), 1, 900))
+            else
+                client:ChatPrint("[SLP GL DEBUG] GetGLConfig: нет метода")
+            end
+            local attData = isfunction(weapon.GetAttData) and weapon:GetAttData() or ""
+            for token in string.gmatch(tostring(attData or ""), "[^;]+") do
+                local _, attachmentID = string.match(token, "^([%w_]+)=([%w_]+)$")
+                local definition = attachmentID and SandSwep and SandSwep.Attachments and SandSwep.Attachments[attachmentID]
+                if (definition) then
+                    local gl = definition.GL
+                    client:ChatPrint("[SLP GL DEBUG] " .. tostring(attachmentID) .. " GL="
+                        .. string.sub(util.TableToJSON(gl or {}, false) or tostring(gl), 1, 500))
+                end
+            end
+            return "Диагностика GL выведена в чат."
+        end
+    })
+
     ix.command.Add("SLPIWPGLAudit", {
         description = "Проверить коробки и адаптеры подствольных гранатомётов IWP.",
         adminOnly = true,
