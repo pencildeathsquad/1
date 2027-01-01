@@ -6,9 +6,9 @@
 
 В каталоге `NEWGUNPACK/lua/weapons` обнаружено **130 файлов** с префиксом `weapon_iwp_`. Это число включает базовые классы, которые не должны регистрироваться как игровые предметы.
 
-- Самостоятельные классы оружия/оборудования: **110** (список ниже; требует дальнейшей проверки каждого SWEP на предмет специальных устройств и гранатомётных вариантов).
+- Самостоятельные классы оружия/оборудования: **108** (список ниже; требует дальнейшей проверки каждого SWEP на предмет специальных устройств и гранатомётных вариантов).
 - Ножи: **5** классов.
-- Медицинские предметы: **11** классов.
+- Медицинские предметы: **13** классов.
 - ПДА: **1** класс.
 - Базовые классы: **3** файла.
 
@@ -60,8 +60,6 @@
 - `weapon_iwp_m9a1`
 - `weapon_iwp_mdr`
 - `weapon_iwp_mdrdrum`
-- `weapon_iwp_medkit_army`
-- `weapon_iwp_medkit_science`
 - `weapon_iwp_mg36`
 - `weapon_iwp_mosin`
 - `weapon_iwp_mp133`
@@ -140,6 +138,8 @@
 - `weapon_iwp_coagulant`
 - `weapon_iwp_hercules`
 - `weapon_iwp_medkit`
+- `weapon_iwp_medkit_army`
+- `weapon_iwp_medkit_science`
 - `weapon_iwp_psyblock`
 - `weapon_iwp_radioprotector`
 - `weapon_iwp_stimulator`
