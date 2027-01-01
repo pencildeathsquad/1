@@ -95,9 +95,12 @@ local pda, target, shownAt, area, clean, cleanFrame
 local cleanMat = CreateMaterial("iwp_pda_clean", "UnlitGeneric", { ["$basetexture"] = "vgui/white", ["$ignorez"] = 1, ["$vertexcolor"] = 1 })
 
 function SWEP:GetViewModelPosition(pos, ang)
-    local eyePos, eyeAng = Vector(pos), Angle(ang)
+    -- Bring the PDA screen closer to the player's view when RMB raises it.
+    -- Interpolation keeps the transition smooth and avoids a hard snap.
     local raised = self:GetAimProgress()
-    return LerpVector(raised, pos, eyePos), LerpAngle(raised, ang, eyeAng)
+    local aimPos = pos + ang:Forward() * 5 + ang:Right() * -2 + ang:Up() * 2
+    local aimAng = Angle(ang.p - 8, ang.y, ang.r)
+    return LerpVector(raised, pos, aimPos), LerpAngle(raised, ang, aimAng)
 end
 
 function SWEP:PreDrawViewModel(vm)
