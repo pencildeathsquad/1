@@ -337,7 +337,7 @@ local function RegisterAmmo(entry)
         ["ammo_vog-25"] = 278
     }
     item.weightGrams = SPECIAL_ROUND_MASS[ammoType] or 100
-    item.description = "Боеприпасы для оружия калибра " .. string.gsub(name, "^Патроны%s*", "") .. ".\\nВ упаковке: " .. amount .. " шт.\\nМасса: " .. string.format("%.2f кг", item.weightGrams / 1000)
+    item.description = BuildAmmoDescription(amount)
     item.useSound = "items/ammo_pickup.wav"
 
     function item:GetDescription()
