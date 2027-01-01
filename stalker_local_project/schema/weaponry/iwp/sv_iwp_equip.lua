@@ -6,6 +6,7 @@ local I = Schema.IWP
 
 local function IsWeaponBusy(weapon)
     if (!IsValid(weapon)) then return false end
+    if (weapon.SLPAmmoUnloadPending) then return true end
     if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return true end
     if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return true end
     if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return true end
