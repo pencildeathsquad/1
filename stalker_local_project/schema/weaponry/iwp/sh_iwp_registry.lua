@@ -138,6 +138,98 @@ local function RegisterIWPWeapon(className, swep)
         return self.description
     end
 
+    -- Item methods are bound here rather than inheriting base_weapons:
+    -- the stock base serializes Clip1 only and would conflict with Sandstorm.
+    function item:Equip(client, noSelect, noSound)
+        return Schema.IWP.EquipItem(self, client or self.player, noSelect, noSound)
+    end
+
+    function item:Unequip(client, playSound)
+        return Schema.IWP.UnequipItem(self, client or self.player, playSound)
+    end
+
+    function item:CanTransfer(oldInventory, newInventory)
+        -- Equipped instances must pass through our serializer before transfer.
+        return self:GetData("equip", false) != true
+    end
+
+    function item:OnLoadout()
+        if (self:GetData("equip", false) and IsValid(self.player)) then
+            self:Equip(self.player, true, true)
+        end
+    end
+
+    function item:OnSave()
+        if (SERVER and IsValid(self.player)) then
+            local weapon = self.player:GetWeapon(self.class)
+            if (IsValid(weapon) and weapon.ixItem == self) then
+                local ok, err = Schema.IWP.SaveItemState(self, weapon)
+                if (!ok) then
+                    ErrorNoHalt("[SLP IWP] Save failed for " .. self.class .. ": " .. tostring(err) .. "\\n")
+                end
+            end
+        end
+    end
+
+    function item:OnRemoved()
+        if (!SERVER) then return end
+        local inventory = ix.item.inventories[self.invID]
+        local owner = inventory and inventory.GetOwner and inventory:GetOwner()
+        if (!IsValid(owner) or !owner:IsPlayer()) then return end
+        local weapon = owner:GetWeapon(self.class)
+        if (IsValid(weapon) and weapon.ixItem == self) then
+            weapon.ixItem = nil
+            owner:StripWeapon(self.class)
+        end
+        if (owner.carryWeapons) then owner.carryWeapons[self.weaponCategory] = nil end
+    end
+
+    item.functions.Equip = {
+        name = "Экипировать",
+        tip = "Надеть оружие или снаряжение",
+        icon = "icon16/tick.png",
+        OnRun = function(self)
+            self:Equip(self.player)
+            return false
+        end,
+        OnCanRun = function(self)
+            return SERVER and IsValid(self.player) and !IsValid(self.entity)
+                and !self:GetData("equip", false)
+        end
+    }
+
+    item.functions.EquipUn = {
+        name = "Снять",
+        tip = "Убрать оружие в инвентарь",
+        icon = "icon16/cross.png",
+        OnRun = function(self)
+            self:Unequip(self.player, true)
+            return false
+        end,
+        OnCanRun = function(self)
+            return SERVER and IsValid(self.player) and !IsValid(self.entity)
+                and self:GetData("equip", false)
+        end
+    }
+
+    item.functions.drop = {
+        name = "Выбросить",
+        tip = "Оставить предмет на земле",
+        icon = "icon16/world.png",
+        OnRun = function(self)
+            local client = self.player
+            if (self:GetData("equip", false) and !self:Unequip(client, false)) then
+                return false
+            end
+            local ok, err = self:Transfer(nil, nil, nil, client)
+            if (!ok and isstring(err)) then client:NotifyLocalized(err) end
+            return false
+        end,
+        OnCanRun = function(self)
+            return IsValid(self.player) and !IsValid(self.entity)
+        end
+    }
+
     if (CLIENT) then
         function item:PaintOver(panel, w, h)
             if (self:GetData("equip", false)) then
