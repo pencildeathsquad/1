@@ -550,19 +550,40 @@ function I.UnloadWeaponAmmo(item)
     return false
 end
 
+local function PrintAuditList(client, prefix, values, maxLength)
+    maxLength = maxLength or 185
+    local line = prefix
+
+    for _, value in ipairs(values or {}) do
+        value = tostring(value)
+        local candidate = line == "" and value or (line .. ", " .. value)
+
+        if (#candidate > maxLength and line != "") then
+            client:ChatPrint(line)
+            line = prefix .. value
+        else
+            line = candidate
+        end
+    end
+
+    if (line != "") then
+        client:ChatPrint(line)
+    end
+end
+
 if (ix.command) then
     ix.command.Add("SLPIWPAmmoAudit", {
         description = "Проверить сопоставление коробок Anomaly и калибров IWP.",
         adminOnly = true,
         OnRun = function(self, client)
             local audit = I.AmmoAudit or {}
-            client:ChatPrint("[SLP IWP Ammo] Коробок сопоставлено: " .. tostring(audit.mappedBoxes or 0)
+            client:ChatPrint("[SLP IWP Ammo] Коробок: " .. tostring(audit.mappedBoxes or 0)
                 .. "; отсутствует: " .. tostring(audit.missingBoxes and #audit.missingBoxes or 0)
-                .. "; классов IWP: " .. tostring(audit.weaponClasses or 0)
+                .. "; классов: " .. tostring(audit.weaponClasses or 0)
                 .. "; совместимых: " .. tostring(audit.compatibleWeapons or 0))
 
             if (audit.missingBoxes and #audit.missingBoxes > 0) then
-                client:ChatPrint("Не найдены ammo items: " .. table.concat(audit.missingBoxes, ", "))
+                PrintAuditList(client, "Не найдены ammo items: ", audit.missingBoxes)
             end
 
             local byCalibre = {}
@@ -575,16 +596,17 @@ if (ix.command) then
 
             for calibre, classes in SortedPairs(byCalibre) do
                 table.sort(classes)
-                client:ChatPrint(calibre .. ": " .. table.concat(classes, ", "))
+                PrintAuditList(client, calibre .. ": ", classes)
             end
 
             for calibre, classes in SortedPairs(audit.unsupportedCalibres or {}) do
-                client:ChatPrint("НЕТ КОРОБОК ДЛЯ " .. calibre .. ": " .. table.concat(classes, ", "))
+                table.sort(classes)
+                PrintAuditList(client, "НЕТ КОРОБОК ДЛЯ " .. calibre .. ": ", classes)
             end
 
             if (audit.noCalibreClasses and #audit.noCalibreClasses > 0) then
-                client:ChatPrint("НЕТ ЯВНОГО CALIBRE — НУЖЕН ОТДЕЛЬНЫЙ АДАПТЕР: "
-                    .. table.concat(audit.noCalibreClasses, ", "))
+                table.sort(audit.noCalibreClasses)
+                PrintAuditList(client, "НЕТ ЯВНОГО CALIBRE — НУЖЕН АДАПТЕР: ", audit.noCalibreClasses)
             end
 
             return "Проверка сопоставления IWP/Anomaly завершена."
