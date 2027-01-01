@@ -874,7 +874,10 @@ if (SERVER) then
         local uniqueID = I.Weapons and I.Weapons[className]
         if (!uniqueID or !IsValid(client)) then return end
 
-        local alreadyOwned = client:HasWeapon(className)
+        -- Do not mint a second item when the player already owns this SWEP
+        -- through a legitimate equipped Helix item.
+        if (client:HasWeapon(className)) then return false end
+
         local previousWeapon = client:GetActiveWeapon()
         local definition = weapons.GetStored(className)
         local ammoBuckets = {}
@@ -906,7 +909,7 @@ if (SERVER) then
         end, Angle(0, client:EyeAngles().y, 0))
 
         timer.Simple(0, function()
-            if (!IsValid(client) or alreadyOwned or !client:HasWeapon(className)) then return end
+            if (!IsValid(client) or !client:HasWeapon(className)) then return end
             client:StripWeapon(className)
 
             for ammoID, amount in pairs(ammoBuckets) do
