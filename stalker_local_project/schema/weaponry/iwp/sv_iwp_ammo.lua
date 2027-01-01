@@ -198,7 +198,7 @@ local function GetWeaponAmmoSpec(item, weapon, calibre, beltFed)
     local savedVariant = item:GetData("iwpAmmoVariant")
     if (isstring(savedVariant) and savedVariant != "") then
         local savedSpec = FindVariantSpec(calibre, savedVariant)
-        if (savedSpec) then return savedSpec end
+        if (savedSpec and (!savedSpec.beltOnly or beltFed)) then return savedSpec end
     end
 
     local defaultVariant = I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[calibre]
