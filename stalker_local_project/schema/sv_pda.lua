@@ -296,12 +296,11 @@ end)
 local function SendPDAOpen(client)
     if (!IsValid(client) or !client:IsPlayer()) then return end
 
-    -- If the physical IWP PDA is in the player's hands, /pda opens/closes its
-    -- actual screen instead of creating a second floating window.
+    -- The Sandstorm base owns the PDA's aim state and native aim animations.
     local weapon = client:GetActiveWeapon()
-    if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda") then
-        local isOpen = weapon:GetNW2Bool("SLP_PDA_Aiming", false)
-        weapon:SetNW2Bool("SLP_PDA_Aiming", !isOpen)
+    if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
+        and isfunction(weapon.GetAiming) and isfunction(weapon.SetAimState)) then
+        weapon:SetAimState(not weapon:GetAiming())
     end
 
     net.Start("SLP_PDA_Open")
