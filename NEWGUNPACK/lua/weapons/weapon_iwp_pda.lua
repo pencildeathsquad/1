@@ -1,21 +1,19 @@
 AddCSLuaFile()
-DEFINE_BASECLASS("weapon_sand_base")
 
-SWEP.Base           = "weapon_sand_base"
+-- The physical PDA is deliberately independent from SandStorm's weapon/device
+-- base. SandStorm's base supplies its own tools/context interface; this device
+-- must display only the SLP field terminal.
+SWEP.Base           = "weapon_base"
 SWEP.PrintName      = "ПДА"
 SWEP.Author         = "rtx"
 SWEP.Purpose        = "Персональный полевой информационный терминал сталкера. Служит для связи, получения сводок, просмотра данных и ведения личного архива."
-SWEP.Instructions   = "Нажмите ПКМ, чтобы поднять экран ПДА. Повторное нажатие убирает устройство."
+SWEP.Instructions   = "Нажмите ПКМ, чтобы открыть экран ПДА. Повторное нажатие убирает экран."
 SWEP.Category       = "S.T.A.L.K.E.R."
-SWEP.SubCategory    = "Снаряжение"
 SWEP.Spawnable      = true
-SWEP.NoMagCheck     = true
-
+SWEP.AdminOnly      = false
+SWEP.UseHands       = true
 SWEP.ViewModel      = "models/weapons/v_iwp_pda.mdl"
 SWEP.WorldModel     = "models/weapons/w_iwp_pda.mdl"
-SWEP.UseHands       = true
-SWEP.HandScaleMul   = 1
-SWEP.NoHandScale    = true
 SWEP.ViewModelFOV   = 75
 SWEP.HoldType       = "slam"
 SWEP.Slot           = 5
@@ -24,96 +22,70 @@ SWEP.DrawCrosshair  = false
 SWEP.AutoSwitchTo   = false
 SWEP.AutoSwitchFrom = false
 
-SWEP.Primary.ClipSize    = -1
+SWEP.Primary.ClipSize = -1
 SWEP.Primary.DefaultClip = -1
-SWEP.Primary.Automatic   = false
-SWEP.Primary.Ammo        = "none"
+SWEP.Primary.Automatic = false
+SWEP.Primary.Ammo = "none"
+SWEP.Secondary.ClipSize = -1
+SWEP.Secondary.DefaultClip = -1
+SWEP.Secondary.Automatic = false
+SWEP.Secondary.Ammo = "none"
 
-SWEP.FireModes       = { "semi" }
-SWEP.DefaultFireMode = "semi"
-SWEP.ChamberRound    = false
-SWEP.ShellModel      = ""
-SWEP.StartingMags    = 0
-SWEP.IdleFidgetTime  = 0
-SWEP.HolsterSound    = "SandSwep.SS.Holster_Sidearm_1p"
-SWEP.SprintPos       = Vector(1, -2, -3)
-SWEP.SprintAng       = Angle(-12, 20, -8)
-SWEP.CameraAnimScale = 0.5
+sound.Add({ name = "IWP.pda.draw", channel = CHAN_ITEM, volume = 1, level = 65,
+    sound = { "iwp/pda/draw_1.ogg", "iwp/pda/draw_2.ogg", "iwp/pda/draw_3.ogg" } })
 
-SWEP.AimTime         = 0.3
-SWEP.AimInSound      = nil
-SWEP.AimOutSound     = nil
-SWEP.Sights          = { { Name = "SCREEN", Pos = Vector(0, 0, 0), Ang = Angle(0, 0, 0), Zoom = 1, ViewModelFOV = 24.488 } }
-
-sound.Add({ name = "IWP.pda.draw", channel = CHAN_ITEM, volume = 1, level = 65, sound = { "iwp/pda/draw_1.ogg", "iwp/pda/draw_2.ogg", "iwp/pda/draw_3.ogg" } })
-
-function SWEP:GetAnimEntry(name)
-    self.Clips = self.Clips or {}
-    self.Clips[name] = self.Clips[name] or { Seq = name }
-    return self.Clips[name]
+function SWEP:Initialize()
+    self:SetHoldType("slam")
+    if SERVER then self:SetNW2Bool("SLP_PDA_Aiming", false) end
 end
 
-function SWEP:CountCharges() return "" end
-function SWEP:GetMagSize() return 1 end
-function SWEP:GetRoundsInMag() return 1 end
-function SWEP:GetMags() return {} end
-function SWEP:IsChambered() return true end
-function SWEP:IsBoltLocked() return false end
-function SWEP:AbsorbReserveAmmo() end
-function SWEP:EquipAmmo() end
-function SWEP:Resupply() end
-function SWEP:CanStartReload() return false end
-function SWEP:WantsAimToggle() return true end
-function SWEP:TogglePointAim() end
-function SWEP:UpdateFocus() end
+function SWEP:GetAiming()
+    return self:GetNW2Bool("SLP_PDA_Aiming", false)
+end
 
-function SWEP:Deploy()
-    self:EmitSound("IWP.pda.draw")
+function SWEP:GetAimProgress()
+    return self:GetAiming() and 1 or 0
+end
 
-    return BaseClass.Deploy(self)
+function SWEP:SetAiming(value)
+    if SERVER then self:SetNW2Bool("SLP_PDA_Aiming", value == true) end
 end
 
 function SWEP:SetAimState(raised)
-    if (raised == self:GetAiming()) then return end
-
-    -- Do not delegate PDA aiming to SandStorm's generic device/tool UI.
-    -- The PDA display is rendered by the SLP field-terminal panel below.
-    self:SetAimFrom(self:GetAimProgress())
-    self:SetAimChangeTime(CurTime())
     self:SetAiming(raised)
+end
 
-    local name = raised and "aim_in" or "aim_out"
-    self:PlayAnim(name, self:GetAnimLength(name) / self.AimTime)
+function SWEP:Deploy()
+    self:SetHoldType("slam")
+    self:EmitSound("IWP.pda.draw")
+    self:SendWeaponAnim(ACT_VM_DRAW)
+    return true
+end
+
+function SWEP:Holster()
+    self:SetAiming(false)
+    return true
 end
 
 function SWEP:SecondaryAttack()
-    if (CurTime() < self:GetNextSecondaryFire()) then return end
+    if CurTime() < self:GetNextSecondaryFire() then return end
     self:SetNextSecondaryFire(CurTime() + 0.3)
-    self:SetAimState(!self:GetAiming())
-end
-
-function SWEP:PlayIdleAnim()
-    if self:GetAiming() then return self:PlayLoopAnim("aim_idle") end
-
-    BaseClass.PlayIdleAnim(self)
-end
-
-function SWEP:StartHolster(wep)
-    local raised = self:GetAimProgress()
-    BaseClass.StartHolster(self, wep)
-    if raised <= 0 then return end
-
-    self:SetAimFrom(raised)
-    self:SetAimChangeTime(CurTime())
-    self:PlayAnim("aim_holster")
-    self:SetIdleTime(0)
+    self:SetAimState(not self:GetAiming())
+    self:SendWeaponAnim(ACT_VM_IDLE)
 end
 
 function SWEP:PrimaryAttack()
-    if self:GetAimProgress() < 1 or CurTime() < self:GetNextPrimaryFire() then return end
+    if not self:GetAiming() or CurTime() < self:GetNextPrimaryFire() then return end
+    self:SetNextPrimaryFire(CurTime() + 0.25)
+    self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+end
 
-    self:PlayAnim("aim_click")
-    self:SetNextPrimaryFire(CurTime() + self:GetAnimLength("aim_click"))
+function SWEP:Reload()
+    -- No reload, tools, or context-menu action on the PDA.
+end
+
+function SWEP:Think()
+    -- Intentionally empty; no inherited SandStorm device Think routine.
 end
 
 if SERVER then return end
@@ -125,14 +97,10 @@ local cleanMat = CreateMaterial("iwp_pda_clean", "UnlitGeneric", { ["$basetextur
 function SWEP:GetViewModelPosition(pos, ang)
     local eyePos, eyeAng = Vector(pos), Angle(ang)
     local raised = self:GetAimProgress()
-    pos, ang = BaseClass.GetViewModelPosition(self, pos, ang)
-
     return LerpVector(raised, pos, eyePos), LerpAngle(raised, ang, eyeAng)
 end
 
 function SWEP:PreDrawViewModel(vm)
-    BaseClass.PreDrawViewModel(self, vm)
-
     local x, y = input.GetCursorPos()
     local move = Vector(x - (self.CursorX or x), (self.CursorY or y) - y)
     self.CursorX, self.CursorY = x, y
