@@ -146,6 +146,7 @@ function I.LoadAmmoBox(boxItem)
         weapon:SetClip1(oldClip)
         weapon:SetAttData(oldAttData)
         if (isfunction(weapon.UpdateMagSize)) then weapon:UpdateMagSize() end
+        if (isfunction(weapon.UpdateMagSize)) then weapon:UpdateMagSize() end
         ErrorNoHalt("[SLP IWP Ammo] AddSpareRounds failed for " .. weapon:GetClass() .. ": " .. tostring(accepted) .. "\n")
         client:Notify("Ошибка загрузки. Коробка и оружие не изменены.")
         return false
@@ -160,6 +161,7 @@ function I.LoadAmmoBox(boxItem)
         end
         weapon:SetClip1(oldClip)
         weapon:SetAttData(oldAttData)
+        if (isfunction(weapon.UpdateMagSize)) then weapon:UpdateMagSize() end
         client:Notify("В оружии нет свободного места для дополнительных патронов.")
         return false
     end
@@ -174,6 +176,7 @@ function I.LoadAmmoBox(boxItem)
         end
         weapon:SetClip1(oldClip)
         weapon:SetAttData(oldAttData)
+        if (isfunction(weapon.UpdateMagSize)) then weapon:UpdateMagSize() end
         item:SetData("iwpAmmoVariant", oldItemVariant)
         ErrorNoHalt("[SLP IWP Ammo] State save failed; loading rolled back: " .. tostring(saveError) .. "\n")
         client:Notify("Не удалось сохранить состояние оружия. Загрузка отменена.")
