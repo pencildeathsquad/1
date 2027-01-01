@@ -10,11 +10,11 @@ local C = {
 }
 local MAT_CASE=Material("stalker_local_project/pda_case_overlay","smooth")
 local MAT_METAL=Material("stalker_local_project/pda_brushed_olive_metal","smooth")
-surface.CreateFont("SLP_PDA_TITLE",{font="Roboto Condensed",size=27,weight=900,extended=true})
-surface.CreateFont("SLP_PDA_TAB",{font="Roboto Condensed",size=16,weight=800,extended=true})
-surface.CreateFont("SLP_PDA_BODY",{font="Roboto",size=15,weight=500,extended=true})
-surface.CreateFont("SLP_PDA_SMALL",{font="Roboto Mono",size=11,weight=600,extended=true})
-surface.CreateFont("SLP_PDA_BIG",{font="Roboto Condensed",size=31,weight=900,extended=true})
+surface.CreateFont("SLP_PDA_TITLE",{font="Roboto Condensed",size=32,weight=900,extended=true})
+surface.CreateFont("SLP_PDA_TAB",{font="Roboto Condensed",size=19,weight=800,extended=true})
+surface.CreateFont("SLP_PDA_BODY",{font="Roboto",size=17,weight=500,extended=true})
+surface.CreateFont("SLP_PDA_SMALL",{font="Roboto Mono",size=13,weight=600,extended=true})
+surface.CreateFont("SLP_PDA_BIG",{font="Roboto Condensed",size=36,weight=900,extended=true})
 
 local TABS={
     {"КАРТА","map"},{"ОБЪЯВЛЕНИЯ","board"},{"СООБЩЕНИЯ","messages"},{"СТАТИСТИКА","stats"},
@@ -251,8 +251,9 @@ local function OpenPDA(parent, embedded)
     local powerX,powerY=math.floor(fw*0.818),math.floor(fh*0.365)
     local powerW,powerH=math.floor(fw*0.047),math.floor(fh*0.052)
     frame.PaintOver=function(_,w,h)
-        if (embedded) then return end
-        if not MAT_CASE:IsError() then
+        -- The physical shell artwork is drawn only by the standalone PDA.
+        -- On the real IWP screen, render the same status strip inside the embedded display.
+        if (not embedded) and not MAT_CASE:IsError() then
             surface.SetMaterial(MAT_CASE)
             surface.SetDrawColor(255,255,255,255)
             surface.DrawTexturedRect(0,0,w,h)
