@@ -77,7 +77,7 @@ end
 local function IsSidearm(swep)
     local slot = tonumber(GetInheritedField(swep, "Slot"))
     local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
-    return slot == 0 or (slot == 1 and (holdType == "pistol" or holdType == "revolver"))
+    return slot == 0 or holdType == "pistol" or holdType == "revolver"
 end
 
 local function GetMass(className, swep, kind)
