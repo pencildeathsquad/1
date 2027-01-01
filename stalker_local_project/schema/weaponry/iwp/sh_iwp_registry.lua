@@ -73,10 +73,10 @@ local function GetMass(className, swep, kind)
         return 320, "estimated_knife"
     end
 
-    local slot = tonumber(swep.Slot)
+    local slot = tonumber(GetInheritedField(swep, "Slot"))
     if (slot == 0) then return 900, "estimated_pistol" end
     if (slot == 1) then return 2500, "estimated_smg" end
-    if (slot == 3 or swep.Launcher or swep.BeltLinkBones) then
+    if (slot == 3 or GetInheritedField(swep, "Launcher") or GetInheritedField(swep, "BeltLinkBones")) then
         return 6500, "estimated_heavy_weapon"
     end
     return 3600, "estimated_long_gun"
@@ -104,16 +104,16 @@ local function GetDescription(className, swep, kind, mass)
             .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
     end
 
-    local calibre = tostring(swep.Calibre or "не указан в SWEP")
+    local calibre = tostring(GetInheritedField(swep, "Calibre") or "не указан в SWEP")
     local primary = GetInheritedField(swep, "Primary") or {}
     local ammo = tostring(primary.Ammo or "none")
     local clip = tonumber(primary.ClipSize) or 0
     local special = ""
-    if (swep.BeltLinkBones) then
+    if (GetInheritedField(swep, "BeltLinkBones")) then
         special = "\nПитание: ленточное."
-    elseif (swep.OpenChambers) then
+    elseif (GetInheritedField(swep, "OpenChambers")) then
         special = "\nКонструкция: открывающиеся патронники / поштучное снаряжение."
-    elseif (swep.Launcher) then
+    elseif (GetInheritedField(swep, "Launcher")) then
         special = "\nНазначение: отдельный гранатомётный модуль."
     end
 
