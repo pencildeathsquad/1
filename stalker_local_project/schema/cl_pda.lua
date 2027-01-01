@@ -535,6 +535,8 @@ local function OpenPDA(parent, embedded)
                     local titleLines=SLP_WrapText("SLP_PDA_TAB",entry.title or "БЕЗ НАЗВАНИЯ",previewWidth)
                     local bodyLines=selected~="ГРУППИРОВКИ" and SLP_WrapText("SLP_PDA_SMALL",entry.body or "",previewWidth) or {}
                     local shownTitleLines=math.min(#titleLines,2)
+                    local titlePreview={}
+                    for line=1,shownTitleLines do titlePreview[#titlePreview+1]=titleLines[line] end
                     local shownBodyLines=math.min(#bodyLines,7)
                     local titleHeight=shownTitleLines*18
                     local bodyHeight=shownBodyLines*15
