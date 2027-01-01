@@ -109,6 +109,8 @@ end
 local base = weapons.GetStored("weapon_iwp_base")
 if (istable(base)) then
     base.GetGLReserve = function(self)
+        if (CLIENT) then return self:GetNW2Int("SLP_GLReserve", 0) end
+
         local item = self.ixItem
         local feed = I.GetUnderbarrelFeed(self)
         if (!item or !feed) then return 0 end
