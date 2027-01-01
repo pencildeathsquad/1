@@ -49,7 +49,9 @@ local function HasSecondaryAmmo(weapon)
 end
 
 for className, uniqueID in pairs(I.Weapons or {}) do
-    local info = I.WeaponInfo[className]
+    local weaponClass = className
+    local info = I.WeaponInfo[weaponClass]
+    local weaponInfo = info
     local item = ix.item.list[uniqueID]
 
     if (item and info and info.kind == "firearm" and !info.launcher
@@ -74,10 +76,10 @@ for className, uniqueID in pairs(I.Weapons or {}) do
                     or self:GetData("equip", false) != true) then return false end
 
                 local weapon = client:GetWeapon(self.class)
-                if (!IsValid(weapon) or weapon:GetClass() != className or IsBusy(weapon)
+                if (!IsValid(weapon) or weapon:GetClass() != weaponClass or IsBusy(weapon)
                     or HasSecondaryAmmo(weapon)) then return false end
 
-                if (GetWeaponAmmoSpec(self, weapon, info) == nil) then return false end
+                if (GetWeaponAmmoSpec(self, weapon, weaponInfo) == nil) then return false end
 
                 local clip = math.max(0, math.floor(tonumber(weapon:Clip1()) or 0))
                 local spare = isfunction(weapon.GetSpareRounds)
