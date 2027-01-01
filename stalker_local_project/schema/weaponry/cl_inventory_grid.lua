@@ -89,8 +89,18 @@ if (ITEM_ICON and !ITEM_ICON.SLPOriginalMove) then
             return ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
         end
 
+        -- Run Helix's native bookkeeping first. It updates logical grid
+        -- coordinates, slot ownership, inventory IDs and network replication.
         local result = ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
-        if (!IsValid(itemPanel) or itemPanel:GetParent() != targetInventory) then return result end
+        if (!IsValid(itemPanel)) then return result end
+
+        -- OnTransfer can reject a move. Do not visually move the icon unless
+        -- Helix actually accepted the target coordinates; otherwise the icon
+        -- and occupied-slot map diverge and the item becomes un-draggable.
+        if (itemPanel:GetParent() != targetInventory
+            or itemPanel.gridX != newX or itemPanel.gridY != newY) then
+            return result
+        end
 
         local itemWidth = tonumber(itemPanel.gridW) or 1
         local itemHeight = tonumber(itemPanel.gridH) or 1
@@ -98,34 +108,10 @@ if (ITEM_ICON and !ITEM_ICON.SLPOriginalMove) then
         if (px) then
             itemPanel:SetPos(px, py)
             itemPanel:SetSize(width, height)
-            itemPanel:SetMouseInputEnabled(true)
-            itemPanel:InvalidateLayout(true)
         end
 
         return result
     end
-end
-
--- If a custom panel ever errors while processing a drop, always release the
--- drag capture. Otherwise one failed Move can leave the icon unresponsive until
--- the inventory window is rebuilt.
-if (ITEM_ICON and !ITEM_ICON.SLPSafeRelease) then
-    local originalRelease = ITEM_ICON.OnMouseReleased
-    ITEM_ICON.OnMouseReleased = function(itemPanel, code)
-        local ok, err = xpcall(function()
-            if (originalRelease) then originalRelease(itemPanel, code) end
-        end, debug.traceback)
-
-        if (!ok) then
-            if (isfunction(itemPanel.DragMouseRelease)) then
-                pcall(itemPanel.DragMouseRelease, itemPanel, code)
-            end
-            itemPanel:SetZPos(1)
-            itemPanel:MouseCapture(false)
-            ErrorNoHalt("[SLP Inventory] Drag release recovered: " .. tostring(err) .. "\\n")
-        end
-    end
-    ITEM_ICON.SLPSafeRelease = true
 end
 
 function SLP_INVENTORY:GetColumnWidth(x)
