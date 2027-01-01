@@ -304,6 +304,31 @@ else
 end
 
 if (SERVER and ix.command) then
+    ix.command.Add("SLPIWPAudit", {
+        description = "Проверить регистрацию предметов IWP и их базовые данные.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local total, absent, badMass = 0, {}, {}
+            for className, uniqueID in pairs(I.Weapons) do
+                if (string.StartWith(className, "weapon_iwp_")) then
+                    total = total + 1
+                    local item = ix.item.list[uniqueID]
+                    if (!item) then
+                        absent[#absent + 1] = className
+                    elseif (!isnumber(item.weightGrams) or item.weightGrams < 0) then
+                        badMass[#badMass + 1] = className
+                    end
+                end
+            end
+            table.sort(absent)
+            table.sort(badMass)
+            client:ChatPrint("[SLP IWP] Предметов: " .. total .. "; без item definition: " .. #absent .. "; без массы: " .. #badMass)
+            if (#absent > 0) then client:ChatPrint("Не зарегистрированы: " .. table.concat(absent, ", ")) end
+            if (#badMass > 0) then client:ChatPrint("Проблемы массы: " .. table.concat(badMass, ", ")) end
+            return "Проверка IWP завершена."
+        end
+    })
+
     ix.command.Add("SLPSpawnIWP", {
         description = "Создать предмет IWP на земле по его ID или классу.",
         adminOnly = true,
