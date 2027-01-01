@@ -7,6 +7,7 @@ Schema.IWP = Schema.IWP or {}
 local I = Schema.IWP
 
 I.STATE_VERSION = 1
+I.SessionID = I.SessionID or (tostring(os.time()) .. "_" .. tostring(math.floor(SysTime() * 1000)) .. "_" .. tostring(math.random(1, 99999999)))
 
 local EXTRA_VARS = {
     "Durability", "Malfunction", "HeatMilli", "OtherTube", "FedShots",
@@ -15,7 +16,25 @@ local EXTRA_VARS = {
     "NeedsCycle", "TubeSwapped", "InsertStop", "EjectLive",
     "HeatTick", "MalfKnown", "RechamberQueued", "ReloadFrom", "PullShots",
     "StabPhase", "ScreenFolded", "UseEnd", "EffectAt", "ExoArm",
-    "SwingEnd", "StrikeAt", "HeavySwing"
+    "SwingEnd", "StrikeAt", "HeavySwing",
+    "ReloadState", "ReloadEmpty", "ActionStart", "ReloadPressTime",
+    "ReloadChainAt", "ReloadStage", "ReloadSaveTime", "ReloadResumePending",
+    "InsertPhase", "EjectAt", "CycleAt", "ActionUntil", "ActionEvent",
+    "Action", "ShotCount", "TacSelect", "HolsterAt"
+}
+
+local TIME_VARS = {
+    ActionStart = true, ReloadChainAt = true, EjectAt = true, CycleAt = true,
+    ActionUntil = true, ActionEvent = true, UseEnd = true, EffectAt = true,
+    SwingEnd = true, StrikeAt = true, HeatTick = true, HolsterAt = true
+}
+
+local RESET_ON_NEW_SESSION = {
+    ReloadState = 0, ReloadEmpty = false, ActionStart = 0, ReloadPressTime = 0,
+    ReloadChainAt = 0, ReloadStage = 0, ReloadSaveTime = 0, ReloadResumePending = false,
+    InsertPhase = 0, EjectAt = 0, CycleAt = 0, ActionUntil = 0, ActionEvent = 0,
+    Action = 0, ReloadFrom = 0, PullShots = 0, UseEnd = 0, EffectAt = 0,
+    SwingEnd = 0, StrikeAt = 0, HeatTick = 0, HolsterAt = 0, HeavySwing = false
 }
 
 local function SafeCall(entity, method)
@@ -35,7 +54,9 @@ function I.CaptureWeapon(weapon)
         class = weapon:GetClass(),
         clip1 = weapon:Clip1(),
         clip2 = weapon:Clip2(),
-        capturedAt = os.time()
+        capturedAt = os.time(),
+        session = I.SessionID,
+        savedAt = CurTime()
     }
 
     if (isfunction(weapon.GetMags)) then
@@ -43,10 +64,10 @@ function I.CaptureWeapon(weapon)
         if (ok and istable(mags)) then
             state.mags = table.Copy(mags)
             state.pooled = isfunction(weapon.PoolsAmmo) and weapon:PoolsAmmo() or false
-        if (isfunction(weapon.GetMagData)) then
-            local okData, rawData = pcall(weapon.GetMagData, weapon)
-            if (okData and isstring(rawData)) then state.magData = rawData end
-        end
+            if (isfunction(weapon.GetMagData)) then
+                local okData, rawData = pcall(weapon.GetMagData, weapon)
+                if (okData and isstring(rawData)) then state.magData = rawData end
+            end
         end
     end
 
@@ -96,11 +117,26 @@ function I.RestoreWeapon(weapon, state)
     if (isnumber(state.clip2)) then weapon:SetClip2(state.clip2) end
 
     if (istable(state.extra)) then
+        local sameSession = state.session != nil and state.session == I.SessionID
+        local elapsed = sameSession and math.max(0, CurTime() - (tonumber(state.savedAt) or CurTime())) or 0
+
         for _, name in ipairs(EXTRA_VARS) do
             local value = state.extra[name]
             local setter = "Set" .. name
-            if (value != nil and isfunction(weapon[setter])) then
-                pcall(weapon[setter], weapon, value)
+
+            if (value != nil) then
+                if (TIME_VARS[name]) then
+                    value = sameSession and (tonumber(value) or 0) + elapsed or 0
+                elseif (!sameSession and RESET_ON_NEW_SESSION[name] != nil) then
+                    value = RESET_ON_NEW_SESSION[name]
+                end
+
+                -- A held reload key cannot survive death, holstering or reconnect.
+                if (name == "ReloadPressTime") then value = 0 end
+
+                if (isfunction(weapon[setter])) then
+                    pcall(weapon[setter], weapon, value)
+                end
             end
         end
     end
