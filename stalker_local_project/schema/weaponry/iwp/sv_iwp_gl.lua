@@ -180,9 +180,26 @@ if (istable(base)) then
     -- FireGL decrements Clip2 directly. Persist that transition immediately so
     -- a fired round cannot reappear after a weapon strip or server restart.
     local sandBase = weapons.GetStored(base.Base or "weapon_sand_base")
+    local originalStartGLReload = base.StartGLReload or (istable(sandBase) and sandBase.StartGLReload)
+    if (isfunction(originalStartGLReload)) then
+        base.StartGLReload = function(self, ...)
+            if (self.SLPAmmoUnloadPending) then return end
+            return originalStartGLReload(self, ...)
+        end
+    end
+
+    local originalToggleGLMode = base.ToggleGLMode or (istable(sandBase) and sandBase.ToggleGLMode)
+    if (isfunction(originalToggleGLMode)) then
+        base.ToggleGLMode = function(self, ...)
+            if (self.SLPAmmoUnloadPending) then return end
+            return originalToggleGLMode(self, ...)
+        end
+    end
+
     local originalFireGL = base.FireGL or (istable(sandBase) and sandBase.FireGL)
     if (isfunction(originalFireGL)) then
         base.FireGL = function(self, ...)
+            if (self.SLPAmmoUnloadPending) then return end
             local before = math.max(0, math.floor(tonumber(self:Clip2()) or 0))
             local resultA, resultB, resultC = originalFireGL(self, ...)
             if (before > self:Clip2() and SERVER) then
