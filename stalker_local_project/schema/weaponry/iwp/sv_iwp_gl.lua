@@ -222,7 +222,9 @@ function I.LoadUnderbarrelAmmoBox(boxItem, client)
     client = client or (boxItem and boxItem.player)
     if (!IsValid(client) or !client:GetCharacter() or IsValid(boxItem.entity)) then return false end
 
-    local weapon = client:GetActiveWeapon()
+    local weapon = isfunction(I.GetLoadWeaponForAmmo)
+        and I.GetLoadWeaponForAmmo(client, boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID])
+        or client:GetActiveWeapon()
     local info = IsValid(weapon) and I.WeaponInfo[weapon:GetClass()]
     local item = IsValid(weapon) and weapon.ixItem
     local feed = IsValid(weapon) and I.GetUnderbarrelFeed(weapon)
@@ -277,9 +279,10 @@ local oldLoadAmmoBox = I.LoadAmmoBox
 if (isfunction(oldLoadAmmoBox)) then
     I.LoadAmmoBox = function(boxItem, client)
         client = client or (boxItem and boxItem.player)
-        local weapon = IsValid(client) and client:GetActiveWeapon()
-        local feed = IsValid(weapon) and I.GetUnderbarrelFeed(weapon)
         local spec = boxItem and (boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID])
+        local weapon = IsValid(client) and (isfunction(I.GetLoadWeaponForAmmo)
+            and I.GetLoadWeaponForAmmo(client, spec) or client:GetActiveWeapon())
+        local feed = IsValid(weapon) and I.GetUnderbarrelFeed(weapon)
 
         if (feed and spec and I.SupportsAmmoFeed(spec, feed)) then
             return I.LoadUnderbarrelAmmoBox(boxItem, client)
