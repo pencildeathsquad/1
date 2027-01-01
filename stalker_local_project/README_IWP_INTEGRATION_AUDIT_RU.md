@@ -772,11 +772,11 @@ Helix включает файлы schema в последовательности
 
 ## Дополнение: четыре недостающих калибра IWP
 
-По результатам игрового \`/SLPIWPAmmoAudit\` добавлены четыре отдельных профиля боеприпасов:
-- \`.300 Winchester Magnum\` — \`weapon_iwp_wa2000\`;
-- \`.44 Magnum\` — \`weapon_iwp_ragingbull\`;
-- \`.50 Action Express\` — \`weapon_iwp_deagle\` и \`weapon_iwp_silverhawk\`;
-- \`9×21 мм IMI\` — \`weapon_iwp_sr1mp\` и \`weapon_iwp_sr2m\`.
+По результатам игрового `/SLPIWPAmmoAudit` добавлены четыре отдельных профиля боеприпасов:
+- `.300 Winchester Magnum` — `weapon_iwp_wa2000`;
+- `.44 Magnum` — `weapon_iwp_ragingbull`;
+- `.50 Action Express` — `weapon_iwp_deagle` и `weapon_iwp_silverhawk`;
+- `9×21 мм IMI` — `weapon_iwp_sr1mp` и `weapon_iwp_sr2m`.
 
 Каждый профиль имеет отдельный ammo ID, уникальный Helix item и точное сравнение калибра. Эти профили не объединяются с .338 Lapua, .357 Magnum, .50 BMG или 9×19 мм. Новые коробки используют уже имеющиеся Anomaly-модели упаковки как визуальные контейнеры, поскольку отдельные модели для этих четырёх калибров в текущем каталоге не обнаружены; игровая совместимость определяется данными, а не моделью.
 
