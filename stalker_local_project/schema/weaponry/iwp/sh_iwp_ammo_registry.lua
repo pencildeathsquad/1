@@ -189,8 +189,7 @@ local function IsActiveIWP(client)
     return IsValid(weapon) and I.WeaponInfo[weapon:GetClass()] != nil
 end
 
-for _, ammoType in ipairs(table.GetKeys(I.AmmoBoxMap)) do
-    local spec = I.AmmoBoxMap[ammoType]
+for ammoType, spec in pairs(I.AmmoBoxMap) do
     local item = ix.item.list[spec.itemUniqueID]
     if (item and item.functions) then
         for _, functionName in ipairs({"Load", "SLP_2_Load"}) do
