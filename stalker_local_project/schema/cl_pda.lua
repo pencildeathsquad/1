@@ -260,17 +260,17 @@ local function OpenPDA(parent, embedded)
         end
 
         -- GAMMA-style monochrome status strip: local clock and permanently full battery.
-        surface.SetDrawColor(13,13,13,238)
-        surface.DrawRect(screenX+4,screenY+4,screenW-8,25)
-        draw.SimpleText("SLP // FIELD TERMINAL","SLP_PDA_SMALL",screenX+13,screenY+16,Color(145,143,136),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-        local batteryX=screenX+screenW-91
-        local batteryY=screenY+9
+        surface.SetDrawColor(13,13,13,245)
+        surface.DrawRect(screenX+6,screenY+5,screenW-12,31)
+        local batteryX=screenX+screenW-99
+        local batteryY=screenY+14
+        draw.SimpleText("SLP // FIELD TERMINAL","SLP_PDA_SMALL",screenX+13,screenY+21,Color(145,143,136),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         surface.SetDrawColor(157,155,148,220)
-        surface.DrawOutlinedRect(batteryX,batteryY,23,12,1)
-        surface.DrawRect(batteryX+23,batteryY+3,3,6)
+        surface.DrawOutlinedRect(batteryX,batteryY,22,12,1)
+        surface.DrawRect(batteryX+22,batteryY+3,3,6)
         surface.SetDrawColor(190,188,181,245)
-        surface.DrawRect(batteryX+3,batteryY+3,17,6)
-        draw.SimpleText(os.date("%H:%M"),"SLP_PDA_SMALL",screenX+screenW-15,screenY+16,C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+        surface.DrawRect(batteryX+3,batteryY+3,16,6)
+        draw.SimpleText(os.date("%H:%M"),"SLP_PDA_SMALL",screenX+screenW-13,screenY+21,C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
 
         -- The physical shell artwork stays untouched; only an invisible hitbox is clickable.
     end
@@ -300,8 +300,8 @@ local function OpenPDA(parent, embedded)
     end
 
     -- GAMMA-style top navigation: horizontal tabs with native horizontal scrolling.
-    local navX,navY=screenX+12,screenY+34
-    local navW,navH=screenW-24,40
+    local navX,navY=screenX+12,screenY+42
+    local navW,navH=screenW-24,38
     local nav=frame:Add("DHorizontalScroller")
     nav:SetPos(navX,navY); nav:SetSize(navW,navH)
     nav:SetOverlap(-5)
@@ -574,14 +574,17 @@ local function OpenPDA(parent, embedded)
                     end
                 end
                 for _,entry in ipairs(items) do
-                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(78); card:SetText("")
+                    local wrapped = selected ~= "ГРУППИРОВКИ"
+                        and SLP_WrapText("SLP_PDA_SMALL", entry.body or "", math.max(80, list:GetWide()-28))
+                        or {}
+                    local cardHeight = math.max(78, 44 + #wrapped * 17 + 10)
+                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(cardHeight); card:SetText("")
                     card.Paint=function(self,cw,ch)
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
                         draw.SimpleText(entry.title or "БЕЗ НАЗВАНИЯ","SLP_PDA_TAB",12,17,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
                         if selected~="ГРУППИРОВКИ" then
-                            local wrapped=SLP_WrapText("SLP_PDA_SMALL",entry.body or "",cw-28)
-                            draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_SMALL",12,34,C.muted,TEXT_ALIGN_LEFT)
+                            draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_SMALL",12,36,C.muted,TEXT_ALIGN_LEFT)
                         end
                     end
                     card.DoClick=SLP_Click(function()
@@ -616,10 +619,12 @@ local function OpenPDA(parent, embedded)
             local add
             local tabScroller=page:Add("DHorizontalScroller")
             tabScroller:SetPos(22,80); tabScroller:SetSize(w-44,38)
-            tabScroller:SetOverlap(-4)
+            tabScroller:SetOverlap(0)
             for _,category in ipairs(categories) do
+                surface.SetFont("SLP_PDA_SMALL")
+                local categoryWidth = math.Clamp(surface.GetTextSize(category) + 26, 96, 156)
                 local btn=vgui.Create("DButton")
-                btn:SetSize(124,34)
+                btn:SetSize(categoryWidth,34)
                 tabScroller:AddPanel(btn)
                 btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
                 btn.Paint=function(self,cw,ch)
@@ -628,6 +633,7 @@ local function OpenPDA(parent, embedded)
                 end
                 btn.DoClick=SLP_Click(function()
                     selected=category; FillGuide()
+                    if IsValid(tabScroller) then tabScroller:ScrollToChild(btn) end
                     if IsValid(add) then
                         add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ")
                         add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ")
@@ -732,7 +738,7 @@ local function OpenPDA(parent, embedded)
     for i,t in ipairs(TABS) do
         surface.SetFont("SLP_PDA_TAB")
         local labelW=surface.GetTextSize(t[1])
-        local tabW=math.Clamp(labelW+42,112,190)
+        local tabW=math.Clamp(labelW+28,88,166)
         local btn=vgui.Create("DButton")
         btn:SetText("")
         btn:SetSize(tabW,navH-6)
@@ -746,7 +752,10 @@ local function OpenPDA(parent, embedded)
             if on then surface.DrawRect(4,h-3,w-8,2) end
             draw.SimpleText(t[1],"SLP_PDA_TAB",w/2,h/2,on and C.accent or C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
         end
-        btn.DoClick=SLP_Click(function() Populate(t[2]) end)
+        btn.DoClick=SLP_Click(function()
+            Populate(t[2])
+            if IsValid(nav) then nav:ScrollToChild(btn) end
+        end)
     end
     Populate("map")
     frame.SLPRefresh=function() Populate(active) end
