@@ -100,8 +100,8 @@ local function GetLoadWeapon(client, spec)
         if (!item or !info or info.kind != "firearm" or IsBusy(weapon)) then return end
         local feed = isfunction(I.GetUnderbarrelFeed) and I.GetUnderbarrelFeed(weapon) or nil
         local compatible = false
-        if (feed and (spec.feed == "underbarrel_m433" or (istable(spec.feeds) and spec.feeds.underbarrel_vog25))) then
-            compatible = I.SupportsAmmoFeed(spec, feed) and !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
+        if (feed and I.SupportsAmmoFeed(spec, feed)) then
+            compatible = !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
         elseif (spec.feed != nil) then
             compatible = info.calibre == spec.calibre and info.feed == spec.feed and spec.noAttachment == true
         else
@@ -135,10 +135,8 @@ local function CanLoadIWP(boxItem, client, spec)
 
     -- Underbarrel feeds are distinct from the host rifle's primary calibre.
     local underbarrelFeed = isfunction(I.GetUnderbarrelFeed) and I.GetUnderbarrelFeed(weapon) or nil
-    if (underbarrelFeed and (spec.feed == "underbarrel_m433" or (istable(spec.feeds) and spec.feeds.underbarrel_vog25))) then
-        return underbarrelFeed != nil and isfunction(I.SupportsAmmoFeed)
-            and I.SupportsAmmoFeed(spec, underbarrelFeed)
-            and !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
+    if (underbarrelFeed and isfunction(I.SupportsAmmoFeed) and I.SupportsAmmoFeed(spec, underbarrelFeed)) then
+        return !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
     end
 
     -- Standalone launchers (M320, RG-6/RGM-40, RPG-7) have explicit feeds.
