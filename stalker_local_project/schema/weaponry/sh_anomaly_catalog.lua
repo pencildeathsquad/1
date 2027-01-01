@@ -295,6 +295,7 @@ local AMMO = {
     {"anomaly_ammo_gauss", "Аккумуляторы", "models/flaymi/anomaly/ammo/ammo_gauss.mdl", 8, "ammo_gauss"},
     {"anomaly_ammo_gauss_cardan", "Самодельные аккумуляторы", "models/flaymi/anomaly/ammo/ammo_gauss_custom.mdl", 6, "ammo_gauss"},
     {"anomaly_ammo_m209", "Граната М209", "models/flaymi/anomaly/ammo/ammo_m209.mdl", 1, "ammo_m209"},
+    {"anomaly_ammo_m433", "Граната M433 HEDP", "models/flaymi/anomaly/ammo/ammo_m209.mdl", 1, "ammo_m433", "M433 — американский 40×46 мм выстрел типа HEDP (осколочно-фугасный с кумулятивным действием), разработанный для подствольных и отдельных гранатомётов. В проекте он выделен в самостоятельный боеприпас для подствольных модулей IWP и не взаимозаменяется с предметом М209."},
     {"anomaly_ammo_magnum_300", "Патроны .338 Lapua Magnum", "models/flaymi/anomaly/ammo/ammo_338_lapua.mdl", 20, "ammo_magnum_300"},
     {"anomaly_ammo_300wm", "Патроны .300 Winchester Magnum", "models/flaymi/anomaly/ammo/ammo_338_lapua.mdl", 10, "ammo_300wm", "Патрон .300 Winchester Magnum разработан компанией Winchester и представлен в 1963 году. Мощный винтовочный боеприпас используется в охотничьих и высокоточных системах; в нашем арсенале предназначен для WA 2000."},
     {"anomaly_ammo_44mag", "Патроны .44 Magnum", "models/flaymi/anomaly/ammo/ammo_357_jhp.mdl", 6, "ammo_44mag", ".44 Remington Magnum появился в 1950-х годах благодаря сотрудничеству энтузиаста Эльмера Кейта и компании Remington. Крупнокалиберный револьверный патрон получил широкое распространение в спортивной стрельбе и охоте; в IWP используется револьвером Raging Bull."},
@@ -329,6 +330,7 @@ local function RegisterAmmo(entry)
     -- approximate individual projectile mass where a single round is packed.
     local SPECIAL_ROUND_MASS = {
         ammo_m209 = 230,
+        ammo_m433 = 230,
         ["ammo_og-7b"] = 2000,
         ["ammo_vog-25"] = 278
     }
@@ -412,7 +414,7 @@ for _, entry in ipairs(AMMO) do
     end
 end
 
-if (ammoCount != 49) then
+if (ammoCount != 50) then
     ErrorNoHalt("[SLP Arsenal] Expected 49 Anomaly ammo items, registered " .. ammoCount .. ".\n")
 else
     print("[SLP Arsenal] Registered " .. ammoCount .. " Anomaly ammunition items.")
