@@ -265,8 +265,13 @@ for ammoType, spec in pairs(I.AmmoBoxMap) do
                 if (!IsValid(weapon)) then return false end
 
                 local info = I.WeaponInfo[weapon:GetClass()]
-                return info != nil and info.kind == "firearm" and !info.launcher
-                    and info.calibre == spec.calibre
+                if (!info or info.kind != "firearm" or info.launcher or info.calibre != spec.calibre) then
+                    return false
+                end
+                if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return false end
+                if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return false end
+                if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return false end
+                return true
             end
         }
     end
