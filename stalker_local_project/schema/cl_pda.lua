@@ -299,12 +299,23 @@ local function OpenPDA(parent, embedded)
         close.DoClick=ClosePDA
     end
 
-    -- GAMMA-style top navigation: horizontal tabs with native horizontal scrolling.
+    -- Right-aligned category tabs; the current-section status remains on the left.
     local navX,navY=screenX+12,screenY+42
     local navW,navH=screenW-24,38
+    local openedW=math.Clamp(math.floor(navW*0.29),190,270)
+    local openedCategory="КАРТА"
+    local openedStatus=frame:Add("DPanel")
+    openedStatus:SetPos(navX,navY)
+    openedStatus:SetSize(openedW,navH)
+    openedStatus.Paint=function(_,w,h)
+        surface.SetDrawColor(C.panel2); surface.DrawRect(0,0,w,h)
+        surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
+        draw.SimpleText("ОТКРЫТО: "..openedCategory,"SLP_PDA_SMALL",
+            10,h/2,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+    end
     local nav=frame:Add("DHorizontalScroller")
-    nav:SetPos(navX,navY); nav:SetSize(navW,navH)
-    nav:SetOverlap(-5)
+    nav:SetPos(navX+openedW+8,navY); nav:SetSize(navW-openedW-8,navH)
+    nav:SetOverlap(-2)
     nav.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
@@ -336,6 +347,7 @@ local function OpenPDA(parent, embedded)
         local mapName=game.GetMap() or "UNKNOWN"
         local title="МОДУЛЬ"
         for _,t in ipairs(TABS) do if t[2]==id then title=t[1] break end end
+        openedCategory=title
         Header(title,id)
 
         if id=="map" then
