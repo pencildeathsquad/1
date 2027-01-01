@@ -195,13 +195,15 @@ end
 
 local function MatchArtifactClass(className)
     local lower = string.lower(className or "")
+    local bestID, bestLength = nil, 0
     for artifactID, tokens in pairs(ARTIFACT_CLASS_TOKENS) do
         for _, token in ipairs(tokens) do
-            if (string.find(lower, token, 1, true)) then
-                return artifactID
+            if (#token > bestLength and string.find(lower, token, 1, true)) then
+                bestID, bestLength = artifactID, #token
             end
         end
     end
+    return bestID
 end
 
 local function ConvertArtifactEntity(entity)
@@ -251,14 +253,24 @@ local DETECTOR_SPECS = {
     {id="veles",name="Детектор «Велес»",weight=1100,description="Продвинутый детектор с экранной индикацией обнаруженных артефактов."}
 }
 
+local function GetInheritedSWEPField(swep, key)
+    local current = swep
+    for _ = 1, 12 do
+        if (!istable(current)) then return nil end
+        if (current[key] != nil) then return current[key] end
+        current = weapons.GetStored(current.Base or "")
+    end
+end
+
 local function ResolveDetectorClass(detectorID)
     local candidates = {}
     for _, entry in ipairs(weapons.GetList() or {}) do
         local className = entry.ClassName
         if (isstring(className)) then
             local lower = string.lower(className)
-            if (string.find(lower, "detector", 1, true)
-                and string.find(lower, detectorID, 1, true)) then
+            if (string.find(lower, detectorID, 1, true)
+                and (string.find(lower, "detector", 1, true)
+                    or string.StartWith(lower, "weapon_"))) then
                 candidates[#candidates + 1] = className
             end
         end
@@ -277,7 +289,7 @@ for _, spec in ipairs(DETECTOR_SPECS) do
             item.name = spec.name
             item.description = spec.description .. "\n\nМасса: " .. string.format("%.2f", spec.weight / 1000)
                 .. " кг.\nДля работы требуется экипировка детектора."
-            item.model = swep.WorldModel or swep.ViewModel or "models/weapons/w_pistol.mdl"
+            item.model = GetInheritedSWEPField(swep, "WorldModel") or GetInheritedSWEPField(swep, "ViewModel") or "models/weapons/w_pistol.mdl"
             item.class = className
             item.isWeapon = true
             item.slpDetector = true
@@ -299,19 +311,27 @@ for _, spec in ipairs(DETECTOR_SPECS) do
 end
 
 if (SERVER) then
-    hook.Add("PlayerSpawnedSWEP", "SLP_DetectorSpawnedAsItem", function(client, entity)
-        if (!IsValid(entity)) then return end
+    local function ConvertDetectorEntity(client, entity)
+        if (!IsValid(entity) or entity.SLPDetectorConverting or IsValid(entity:GetOwner())) then return end
         local uniqueID = S.Detectors[entity:GetClass()]
         if (!uniqueID) then return end
+        entity.SLPDetectorConverting = true
         local pos, ang = entity:GetPos(), entity:GetAngles()
         ix.item.Spawn(uniqueID, pos, function(item, itemEntity)
             if (IsValid(itemEntity)) then
                 itemEntity:SetPos(pos)
                 itemEntity:SetAngles(ang)
-                itemEntity:SetCreator(client)
+                if (IsValid(client)) then itemEntity:SetCreator(client) end
             end
             if (IsValid(entity)) then entity:Remove() end
         end, ang)
+    end
+
+    hook.Add("OnEntityCreated", "SLP_DetectorWorldEntityToItem", function(entity)
+        timer.Simple(0.1, function() ConvertDetectorEntity(nil, entity) end)
+    end)
+    hook.Add("PlayerSpawnedSWEP", "SLP_DetectorSpawnedAsItem", function(client, entity)
+        timer.Simple(0, function() ConvertDetectorEntity(client, entity) end)
     end)
     hook.Add("PlayerGiveSWEP", "SLP_DetectorGivenAsItem", function(client, className)
         local uniqueID = S.Detectors[className]
