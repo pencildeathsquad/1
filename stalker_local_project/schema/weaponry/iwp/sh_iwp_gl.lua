@@ -23,9 +23,16 @@ function I.GetUnderbarrelFeed(weapon)
         haystack = haystack .. " " .. string.lower(tostring(weapon:GetAttData() or ""))
     end
 
-    if (string.find(haystack, "m433", 1, true)) then return "underbarrel_m433" end
+    -- Launcher models are sometimes named after the mounting system,
+    -- not the projectile. M203-family launchers use M433; GP-25-family
+    -- launchers use VOG-25 in this project.
+    if (string.find(haystack, "m433", 1, true) or string.find(haystack, "m203", 1, true)) then
+        return "underbarrel_m433"
+    end
     if (string.find(haystack, "vog25", 1, true) or string.find(haystack, "vog_25", 1, true)
-        or string.find(haystack, "vog-25", 1, true)) then
+        or string.find(haystack, "vog-25", 1, true)
+        or string.find(haystack, "gp25", 1, true) or string.find(haystack, "gp_25", 1, true)
+        or string.find(haystack, "gp-25", 1, true)) then
         return "underbarrel_vog25"
     end
 
