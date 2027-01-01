@@ -340,64 +340,180 @@ function I.UnloadWeaponAmmo(item)
         return false
     end
 
-    local insertedRounds = 0
-    for index, boxRounds in ipairs(boxPlan) do
-        local slot = freeSlots[index]
-        local addedX, addedY = slot.inventory:Add(
-            spec.itemUniqueID,
-            1,
-            {rounds = boxRounds},
-            slot.x,
-            slot.y
-        )
-
-        if (!addedX or !addedY) then
-            -- Preserve the exact remaining count if a later inventory insertion
-            -- is rejected after earlier boxes have already been created.
-            local removeFromSpare = math.min(insertedRounds, spare)
-            local removeFromClip = insertedRounds - removeFromSpare
-            local remainingClip = math.max(0, clip - removeFromClip)
-            local leftToRemove = removeFromSpare
-            local remainingMags = {}
-
-            for indexMag = #oldMags, 1, -1 do
-                local magRounds = oldMags[indexMag]
-                local remove = math.min(magRounds, leftToRemove)
-                local left = magRounds - remove
-                if (left > 0) then remainingMags[#remainingMags + 1] = left end
-                leftToRemove = leftToRemove - remove
-            end
-
-            weapon:SetClip1(remainingClip)
-            weapon:SetMags(remainingMags)
-            item:SetData("iwpAmmoVariant", spec.variant)
-            I.SaveItemState(item, weapon)
-
-            local remaining = total - insertedRounds
-            client:Notify("Разрядка остановлена: в коробки перенесено " .. insertedRounds
-                .. " патронов; " .. remaining .. " осталось в оружии. Потери и дублирование исключены.")
-            return false
-        end
-
-        insertedRounds = insertedRounds + boxRounds
-    end
-
-    weapon:SetClip1(0)
-    weapon:SetMags({})
-    ClearAmmoAttachment(weapon)
-    item:SetData("iwpAmmoVariant", nil)
-
-    local saved, saveError = I.SaveItemState(item, weapon)
-    if (!saved) then
-        -- The live weapon is already empty and the boxes have been created.
-        -- Keep this state visible and report the persistence error for diagnosis.
-        ErrorNoHalt("[SLP IWP Ammo] Unload state save failed: " .. tostring(saveError) .. "\n")
-        client:Notify("Патроны извлечены, но не удалось записать состояние предмета. Сообщите администратору.")
+    if (weapon.SLPAmmoUnloadPending) then
+        client:Notify("Разрядка уже выполняется.")
         return false
     end
 
-    client:EmitSound("items/ammo_pickup.wav", 75, 100, 0.8)
-    client:Notify("Извлечено " .. total .. " патронов в " .. #boxPlan .. " коробок.")
+    -- Helix's Inventory:Add returns slot coordinates immediately, while the
+    -- actual item instance is created asynchronously by ix.item.Instance.
+    -- Create boxes sequentially so a failed insert can roll back all earlier
+    -- boxes before the weapon state is committed.
+    local reservedSlots = {}
+    for _, slot in ipairs(freeSlots) do
+        local target = slot.inventory
+        target.slots[slot.x] = target.slots[slot.x] or {}
+        if (target.slots[slot.x][slot.y] != nil) then
+            for _, reserved in ipairs(reservedSlots) do
+                reserved.inventory.slots[reserved.x][reserved.y] = nil
+            end
+            client:Notify("Инвентарь изменился. Повторите разрядку.")
+            return false
+        end
+        target.slots[slot.x][slot.y] = true
+        reservedSlots[#reservedSlots + 1] = slot
+    end
+
+    local transaction = {
+        created = {},
+        nextIndex = 1,
+        finished = false
+    }
+    local oldVariant = item:GetData("iwpAmmoVariant")
+
+    weapon.SLPAmmoUnloadPending = true
+
+    local function ReleaseUnusedReservations()
+        for index = transaction.nextIndex, #reservedSlots do
+            local slot = reservedSlots[index]
+            local target = slot.inventory
+            if (target.slots[slot.x] and target.slots[slot.x][slot.y] == true) then
+                target.slots[slot.x][slot.y] = nil
+            end
+        end
+    end
+
+    local function RollbackCreated()
+        for index = #transaction.created, 1, -1 do
+            local entry = transaction.created[index]
+            if (entry.item and entry.inventory) then
+                entry.inventory:Remove(entry.item:GetID())
+            end
+        end
+        transaction.created = {}
+    end
+
+    local function RestoreOriginalWeapon()
+        if (IsValid(weapon) and weapon.ixItem == item) then
+            local restored, restoreError = I.RestoreWeapon(weapon, beforeState)
+            item:SetData("iwpAmmoVariant", oldVariant)
+            if (restored) then
+                I.SaveItemState(item, weapon)
+            else
+                item:SetData("iwpState", beforeState)
+                ErrorNoHalt("[SLP IWP Ammo] Weapon rollback failed: " .. tostring(restoreError) .. "\\n")
+            end
+        else
+            item:SetData("iwpState", beforeState)
+            item:SetData("iwpAmmoVariant", oldVariant)
+        end
+    end
+
+    local function AbortTransaction(reason)
+        if (transaction.finished) then return end
+        transaction.finished = true
+        ReleaseUnusedReservations()
+        RollbackCreated()
+        RestoreOriginalWeapon()
+        if (IsValid(weapon)) then weapon.SLPAmmoUnloadPending = nil end
+        if (IsValid(client)) then
+            client:Notify("Разрядка отменена: " .. tostring(reason) .. ". Состояние оружия восстановлено.")
+        end
+        ErrorNoHalt("[SLP IWP Ammo] Unload transaction aborted: " .. tostring(reason) .. "\\n")
+    end
+
+    local function CommitTransaction()
+        if (transaction.finished) then return end
+        if (!IsValid(client) or !IsValid(weapon) or weapon.ixItem != item
+            or item:GetData("equip", false) != true) then
+            AbortTransaction("оружие или владелец больше недоступны")
+            return
+        end
+
+        weapon:SetClip1(0)
+        weapon:SetMags({})
+        ClearAmmoAttachment(weapon)
+        item:SetData("iwpAmmoVariant", nil)
+
+        local saved, saveError = I.SaveItemState(item, weapon)
+        if (!saved) then
+            AbortTransaction("не удалось сохранить пустое состояние оружия: " .. tostring(saveError))
+            return
+        end
+
+        transaction.finished = true
+        weapon.SLPAmmoUnloadPending = nil
+        client:EmitSound("items/ammo_pickup.wav", 75, 100, 0.8)
+        client:Notify("Извлечено " .. total .. " патронов в " .. #boxPlan .. " коробок.")
+    end
+
+    local function CreateNextBox()
+        if (transaction.finished) then return end
+
+        local index = transaction.nextIndex
+        if (index > #boxPlan) then
+            CommitTransaction()
+            return
+        end
+
+        local slot = reservedSlots[index]
+        local boxRounds = boxPlan[index]
+        local target = slot.inventory
+        local targetID = target:GetID()
+        local x, y = slot.x, slot.y
+        transaction.nextIndex = index + 1
+
+        local function OnBoxCreated(newItem)
+            if (transaction.finished) then
+                if (newItem and newItem.GetID) then
+                    local createdInventory = ix.item.inventories[targetID]
+                    if (createdInventory) then createdInventory:Remove(newItem:GetID()) end
+                end
+                return
+            end
+
+            if (!newItem) then
+                AbortTransaction("Helix не создал предмет коробки")
+                return
+            end
+
+            newItem.gridX = x
+            newItem.gridY = y
+            for xOffset = 0, newItem.width - 1 do
+                local gridX = x + xOffset
+                target.slots[gridX] = target.slots[gridX] or {}
+                for yOffset = 0, newItem.height - 1 do
+                    target.slots[gridX][y + yOffset] = newItem
+                end
+            end
+
+            target:SendSlot(x, y, newItem)
+            hook.Run("InventoryItemAdded", nil, target, newItem)
+            transaction.created[#transaction.created + 1] = {
+                inventory = target,
+                item = newItem
+            }
+
+            CreateNextBox()
+        end
+
+        local ok, err = pcall(ix.item.Instance,
+            targetID,
+            spec.itemUniqueID,
+            {rounds = boxRounds},
+            x,
+            y,
+            OnBoxCreated,
+            character:GetID(),
+            client:SteamID64()
+        )
+
+        if (!ok) then
+            AbortTransaction("ошибка создания коробки: " .. tostring(err))
+        end
+    end
+
+    CreateNextBox()
     return false
 end
 
