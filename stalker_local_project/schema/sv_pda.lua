@@ -297,21 +297,21 @@ net.Receive("SLP_IWP_PDA_Close", function(_, client)
     if (!IsValid(client) or !client:IsPlayer()) then return end
     local weapon = client:GetActiveWeapon()
     if (!IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda") then return end
-    if isfunction(weapon.GetAiming) and isfunction(weapon.SetAimState) and weapon:GetAiming() then
-        weapon:SetAimState(false)
+    if (!isfunction(weapon.GetAiming) or !isfunction(weapon.SetAimState) or !weapon:GetAiming()) then return end
 
-        -- Verify that SandStorm's replicated aim state actually lowered.
-        -- Retry once if the first state transition was swallowed during input capture.
-        timer.Simple(0.12, function()
-            if (!IsValid(client)) then return end
-            local active = client:GetActiveWeapon()
-            if (IsValid(active) and active == weapon and active:GetClass() == "weapon_iwp_pda"
-                and isfunction(active.GetAiming) and isfunction(active.SetAimState)
-                and active:GetAiming()) then
-                active:SetAimState(false)
-            end
-        end)
-    end
+    weapon:SetAimState(false)
+
+    -- SandStorm owns the physical animation state. Retry the same lower command
+    -- once if its first transition was swallowed while the PDA clicker was active.
+    timer.Simple(0.12, function()
+        if (!IsValid(client)) then return end
+        local active = client:GetActiveWeapon()
+        if (IsValid(active) and active == weapon and active:GetClass() == "weapon_iwp_pda"
+            and isfunction(active.GetAiming) and isfunction(active.SetAimState)
+            and active:GetAiming()) then
+            active:SetAimState(false)
+        end
+    end)
 end)
 
 -- Register as a native Helix command as well as a chat fallback. This avoids
