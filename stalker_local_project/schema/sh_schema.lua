@@ -65,3 +65,8 @@ ix.util.Include("weaponry/sh_inventory_setup.lua")
 -- Replaced the artwork-aligned Helix grid with the independent SLP inventory renderer.
 ix.util.Include("weaponry/cl_inventory_grid.lua")
 ix.util.Include("weaponry/cl_weight.lua")
+
+-- Additive IWP/Sandstorm item framework. The legacy Anomaly arsenal remains active.
+ix.util.Include("weaponry/iwp/sh_iwp_registry.lua")
+ix.util.Include("weaponry/iwp/sv_iwp_state.lua")
+ix.util.Include("weaponry/iwp/sv_iwp_equip.lua")
