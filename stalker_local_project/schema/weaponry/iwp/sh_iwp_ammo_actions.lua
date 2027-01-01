@@ -29,11 +29,14 @@ local function GetWeaponAmmoSpec(item, weapon, info)
     local savedVariant = item:GetData("iwpAmmoVariant")
     if (isstring(savedVariant) and savedVariant != "") then
         local savedSpec = FindVariant(info.calibre, savedVariant)
-        if (savedSpec and (!savedSpec.beltOnly or info.beltFed)) then return savedSpec end
+        if (savedSpec and (!savedSpec.beltOnly or info.beltFed)
+        and (!savedSpec.noAttachment or info.feed == "single_launcher")) then return savedSpec end
     end
 
     local defaultVariant = I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[info.calibre]
-    return defaultVariant and FindVariant(info.calibre, defaultVariant) or nil
+    local defaultSpec = defaultVariant and FindVariant(info.calibre, defaultVariant)
+    if (defaultSpec and defaultSpec.noAttachment and info.feed != "single_launcher") then return nil end
+    return defaultSpec
 end
 
 local function IsBusy(weapon)
@@ -57,7 +60,8 @@ for className, uniqueID in pairs(I.Weapons or {}) do
     local weaponInfo = info
     local item = ix.item.list[uniqueID]
 
-    if (item and info and info.kind == "firearm" and !info.launcher
+    if (item and info and info.kind == "firearm"
+        and (!info.launcher or info.feed == "single_launcher")
         and isstring(info.calibre) and I.CalibreVariants[info.calibre]) then
         item.functions = item.functions or {}
         item.functions.UnloadIWP = {
