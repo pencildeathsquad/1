@@ -125,9 +125,9 @@ local DETECTORS = {
     {class="detector_bear",id="bear",name="Детектор «Медведь»",model="models/tnb/weapons/w_detector_bear.mdl",weight=700,
         description="Ранний серийный детектор артефактов. Подаёт звуковые сигналы, частота которых меняется в зависимости от близости обнаруженного объекта."},
     {class="detector_echo",id="echo",name="Детектор «Отклик»",model="models/tnb/weapons/w_detector_echo.mdl",weight=850,
-        description="Детектор с более точной индикацией расстояния до аномальных объектов."},
+        description="Детектор с направленным поиском. Звуковая индикация помогает определить направление на ближайший артефакт; экран и световой индикатор реагируют на сигнал."},
     {class="detector_veles",id="veles",name="Детектор «Велес»",model="models/tnb/weapons/w_detector_veles.mdl",weight=1100,
-        description="Продвинутый детектор, способный отображать положение нескольких аномальных объектов."}
+        description="Современный детектор с экранной индикацией. Отображает обнаруженные артефакты в пределах рабочей зоны и сопровождает поиск звуковым сигналом."}
 }
 for _, spec in ipairs(DETECTORS) do
     if (istable(weapons.GetStored(spec.class))) then
