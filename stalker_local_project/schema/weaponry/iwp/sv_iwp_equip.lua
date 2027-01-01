@@ -71,7 +71,17 @@ function I.EquipItem(item, client, noSelect, noSound)
         end
     end
 
+    -- SandSwep:Equip absorbs the owner's ordinary GMod reserve ammo into
+    -- its private magazine pool. Temporarily isolate that shared ammo bucket
+    -- so one calibre's IWP SWEP cannot consume another weapon's reserve.
+    local definition = weapons.GetStored(item.class)
+    local ammoName = definition and definition.Primary and definition.Primary.Ammo
+    local ammoID = isstring(ammoName) and game.GetAmmoID(ammoName) or -1
+    local savedReserve = ammoID and ammoID >= 0 and client:GetAmmoCount(ammoID) or nil
+    if (savedReserve and savedReserve > 0) then client:SetAmmo(0, ammoID) end
+
     local weapon = client:Give(item.class, true)
+    if (savedReserve and savedReserve > 0) then client:SetAmmo(savedReserve, ammoID) end
     if (!IsValid(weapon)) then
         ErrorNoHalt("[SLP IWP] Give failed for " .. tostring(item.class) .. "\n")
         return false
