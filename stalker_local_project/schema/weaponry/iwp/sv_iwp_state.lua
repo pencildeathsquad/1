@@ -110,7 +110,15 @@ end
 function I.RestoreItemState(item, weapon)
     local state = item:GetData("iwpState")
     if (!istable(state)) then
-        -- First equip only: persist the one-time Sandstorm StartingMags state.
+        -- SLP policy: a newly acquired firearm is empty. Sandstorm StartingMags
+        -- and DefaultClip are initialization defaults, not free player ammo.
+        -- Medical SWEPs keep their own use-count semantics.
+        if (item.iwpKind == "firearm") then
+            if (isfunction(weapon.SetMags)) then weapon:SetMags({}) end
+            if (weapon:GetMaxClip1() >= 0) then weapon:SetClip1(0) end
+            if (weapon:GetMaxClip2() >= 0) then weapon:SetClip2(0) end
+        end
+
         local fresh, err = I.CaptureWeapon(weapon)
         if (!fresh) then return false, err end
         item:SetData("iwpState", fresh)
