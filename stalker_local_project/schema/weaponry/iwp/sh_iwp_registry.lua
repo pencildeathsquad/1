@@ -30,6 +30,16 @@ local EXCLUDED = {
     weapon_iwp_knife_base = true
 }
 
+local function GetInheritedField(swep, key)
+    local current = swep
+    for _ = 1, 12 do
+        if (!istable(current)) then return nil end
+        local value = current[key]
+        if (value != nil) then return value end
+        current = weapons.GetStored(current.Base or "")
+    end
+end
+
 local function IsDerivedFrom(swep, baseName)
     local current = swep
     for _ = 1, 12 do
@@ -95,8 +105,8 @@ local function GetDescription(className, swep, kind, mass)
     end
 
     local calibre = tostring(swep.Calibre or "не указан в SWEP")
-    local ammo = tostring(swep.Primary and swep.Primary.Ammo or "none")
-    local clip = tonumber(swep.Primary and swep.Primary.ClipSize) or 0
+    local primary = GetInheritedField(swep, "Primary") or {}\n    local ammo = tostring(primary.Ammo or "none")
+    local clip = tonumber(primary.ClipSize) or 0
     local special = ""
     if (swep.BeltLinkBones) then
         special = "\nПитание: ленточное."
@@ -126,7 +136,7 @@ local function RegisterIWPWeapon(className, swep)
     local mass, massSource = GetMass(className, swep, kind)
     item.name = swep.PrintName or shortName
     item.description = GetDescription(className, swep, kind, mass)
-    item.model = swep.WorldModel or "models/weapons/w_pistol.mdl"
+    item.model = GetInheritedField(swep, "WorldModel") or "models/weapons/w_pistol.mdl"
     item.class = className
     item.isWeapon = true
     item.isGrenade = false
@@ -274,7 +284,7 @@ end
 local registered, missing = 0, {}
 for className in pairs(classes) do
     local swep = weapons.GetStored(className)
-    if (istable(swep) and isstring(swep.WorldModel)) then
+    if (istable(swep) and isstring(GetInheritedField(swep, "WorldModel"))) then
         if (RegisterIWPWeapon(className, swep)) then registered = registered + 1 end
     else
         missing[#missing + 1] = className
