@@ -199,7 +199,7 @@ local function RegisterIWPWeapon(className, swep)
         local originalOnRemove = GetInheritedField(swep, "OnRemove")
         swep.SLP_MedicalLifecycle = true
         swep.OnRemove = function(weapon)
-            if (SERVER and IsValid(weapon.ixItem) and weapon.ixItem.isIWP
+            if (SERVER and istable(weapon.ixItem) and weapon.ixItem.isIWP
                 and weapon.ixItem.iwpKind == "medical") then
                 local medItem = weapon.ixItem
                 local owner = weapon:GetOwner()
