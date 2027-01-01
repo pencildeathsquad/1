@@ -135,24 +135,31 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                         return false
                     end
 
-                    -- Helix removes the world entity and clears item.entity after
-                    -- this OnRun returns. Defer the load until that cleanup is complete.
-                    timer.Simple(0, function()
+                    -- Transfer is synchronous in stock Helix, but several forks
+                    -- finish world-entity teardown / inventory registration on the
+                    -- next tick. Retry briefly instead of silently losing the load.
+                    local attempts = 0
+                    local function FinishGroundLoad()
                         if (!IsValid(client) or !client:GetCharacter()) then return end
+                        attempts = attempts + 1
 
                         local box = ix.item.instances[itemID]
-                        if (!box) then return end
+                        if (!box) then
+                            if (attempts < 10) then timer.Simple(0.05, FinishGroundLoad) end
+                            return
+                        end
 
-                        -- Some Helix forks leave the old entity reference on the
-                        -- instance for the remainder of the action tick. The item
-                        -- has already been transferred, so explicitly detach it.
                         box.entity = nil
                         box.player = client
 
                         local inventory = ix.item.inventories[box.invID]
-                        if (!inventory) then
-                            box.player = nil
-                            client:Notify("Коробка не была помещена в инвентарь. Зарядка отменена.")
+                        if (!inventory or inventory:GetItemByID(itemID) == nil) then
+                            if (attempts < 10) then
+                                timer.Simple(0.05, FinishGroundLoad)
+                            else
+                                box.player = nil
+                                client:Notify("Коробка перемещена, но Helix не подтвердил её в инвентаре. Зарядка отменена.")
+                            end
                             return
                         end
 
@@ -160,9 +167,9 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                         if (consumed == true) then
                             inventory:Remove(itemID)
                         end
-
                         box.player = nil
-                    end)
+                    end
+                    timer.Simple(0.05, FinishGroundLoad)
                     return true
                 end
 
