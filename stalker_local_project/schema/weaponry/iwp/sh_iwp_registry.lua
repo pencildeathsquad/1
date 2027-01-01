@@ -1,0 +1,192 @@
+-- SLP IWP Framework — dynamic Helix item registration for IWP SWEPs.
+-- Loaded only after Sandstorm/IWP addon content has registered its weapon classes.
+if (!ix or !ix.item or !ix.item.Register) then
+    ErrorNoHalt("[SLP IWP] Helix item registry is unavailable.\n")
+    return
+end
+
+Schema = Schema or {}
+Schema.IWP = Schema.IWP or {}
+local I = Schema.IWP
+
+I.Weapons = I.Weapons or {}
+I.Categories = I.Categories or {
+    firearm = "Оружие",
+    melee = "Холодное оружие",
+    medical = "Медицинские средства",
+    device = "Снаряжение"
+}
+
+local EXCLUDED = {
+    weapon_iwp_base = true,
+    weapon_iwp_med_base = true,
+    weapon_iwp_knife_base = true
+}
+
+local function IsDerivedFrom(swep, baseName)
+    local current = swep
+    for _ = 1, 12 do
+        if (!istable(current)) then return false end
+        if (current.Base == baseName) then return true end
+        current = weapons.GetStored(current.Base or "")
+    end
+    return false
+end
+
+local function GetKind(className, swep)
+    if (className == "weapon_iwp_pda") then return "device" end
+    if (IsDerivedFrom(swep, "weapon_iwp_med_base")) then return "medical" end
+    if (IsDerivedFrom(swep, "weapon_iwp_knife_base")) then return "melee" end
+    if (swep.Primary and swep.Primary.Ammo == "none"
+        and (tonumber(swep.Primary.ClipSize) or 0) < 0) then
+        return "melee"
+    end
+    return "firearm"
+end
+
+local function GetMass(className, swep, kind)
+    -- These are conservative first-pass estimates, not the final named mass
+    -- catalogue. All entries will be replaced by verified platform values.
+    if (kind == "medical") then return 100, "estimated_medical" end
+    if (kind == "device") then return 450, "estimated_pda" end
+    if (kind == "melee") then
+        if (string.find(className, "axe", 1, true) or string.find(className, "hatchet", 1, true)) then
+            return 450, "estimated_hand_tool"
+        end
+        return 320, "estimated_knife"
+    end
+
+    local slot = tonumber(swep.Slot)
+    if (slot == 0) then return 900, "estimated_pistol" end
+    if (slot == 1) then return 2500, "estimated_smg" end
+    if (slot == 3 or swep.Launcher or swep.BeltLinkBones) then
+        return 6500, "estimated_heavy_weapon"
+    end
+    return 3600, "estimated_long_gun"
+end
+
+local function GetWidth(kind, swep)
+    if (kind == "medical" or kind == "device" or kind == "melee") then return 1 end
+    local slot = tonumber(swep.Slot)
+    if (slot == 0) then return 1 end
+    if (slot == 1) then return 2 end
+    if (slot == 3 or swep.Launcher or swep.BeltLinkBones) then return 4 end
+    return 3
+end
+
+local function GetDescription(className, swep, kind, mass)
+    local name = tostring(swep.PrintName or className)
+    if (kind == "medical") then
+        return name .. " — медицинское средство полевого применения. Предназначено для оказания помощи в условиях Зоны. Точный лечебный эффект определяется исходной реализацией IWP."
+            .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
+    elseif (kind == "melee") then
+        return name .. " — клинковый инструмент для ближнего боя и полевых задач. Не требует огнестрельных боеприпасов."
+            .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
+    elseif (kind == "device") then
+        return "Персональный электронный терминал IWP. В проекте S.T.A.L.K.E.R. его экран будет использовать существующую систему ПДА, а не инструменты Sandbox."
+            .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
+    end
+
+    local calibre = tostring(swep.Calibre or "не указан в SWEP")
+    local ammo = tostring(swep.Primary and swep.Primary.Ammo or "none")
+    local clip = tonumber(swep.Primary and swep.Primary.ClipSize) or 0
+    local special = ""
+    if (swep.BeltLinkBones) then
+        special = "\nПитание: ленточное."
+    elseif (swep.OpenChambers) then
+        special = "\nКонструкция: открывающиеся патронники / поштучное снаряжение."
+    elseif (swep.Launcher) then
+        special = "\nНазначение: отдельный гранатомётный модуль."
+    end
+
+    return name .. " — огнестрельное оружие из комплекта IWP.\nКалибр по конфигурации SWEP: "
+        .. calibre .. ".\nВнутренний тип боеприпаса GMod: " .. ammo
+        .. ".\nЁмкость по конфигурации: " .. tostring(clip) .. "."
+        .. special .. "\nМасса без боеприпасов: " .. string.format("%.2f кг", mass / 1000)
+end
+
+local function RegisterIWPWeapon(className, swep)
+    local kind = GetKind(className, swep)
+    local shortName = string.gsub(className, "^weapon_iwp_", "")
+    local uniqueID = "slp_iwp_" .. shortName
+    local item = ix.item.Register(uniqueID, nil, false, nil, true)
+
+    if (!item) then
+        ErrorNoHalt("[SLP IWP] Failed to register item: " .. className .. "\n")
+        return false
+    end
+
+    local mass, massSource = GetMass(className, swep, kind)
+    item.name = swep.PrintName or shortName
+    item.description = GetDescription(className, swep, kind, mass)
+    item.model = swep.WorldModel or "models/weapons/w_pistol.mdl"
+    item.class = className
+    item.isWeapon = true
+    item.isGrenade = false
+    item.isIWP = true
+    item.iwpKind = kind
+    item.weaponCategory = "slp_iwp_" .. className
+    item.width = GetWidth(kind, swep)
+    item.height = 1
+    item.category = I.Categories[kind] or I.Categories.firearm
+    item.noBusiness = true
+    item.weightGrams = mass
+    item.weightSource = massSource
+    item.useSound = "items/ammo_pickup.wav"
+
+    function item:GetDescription()
+        return self.description
+    end
+
+    if (CLIENT) then
+        function item:PaintOver(panel, w, h)
+            if (self:GetData("equip", false)) then
+                surface.SetDrawColor(170, 190, 145, 210)
+                surface.DrawOutlinedRect(2, 2, w - 4, h - 4, 2)
+            end
+        end
+
+        function item:PopulateTooltip(tooltip)
+            if (self:GetData("equip", false)) then
+                local row = tooltip:GetRow("name")
+                if (row) then row:SetBackgroundColor(Color(92, 112, 76)) end
+            end
+        end
+    end
+
+    I.Weapons[className] = uniqueID
+    I.Weapons[uniqueID] = className
+    return true
+end
+
+function I.GetItemID(className)
+    return I.Weapons[className]
+end
+
+local classes = {}
+for _, entry in ipairs(weapons.GetList()) do
+    local className = entry.ClassName
+    if (isstring(className) and string.StartWith(className, "weapon_iwp_")
+        and !EXCLUDED[className]) then
+        classes[className] = true
+    end
+end
+
+local registered, missing = 0, {}
+for className in pairs(classes) do
+    local swep = weapons.GetStored(className)
+    if (istable(swep) and isstring(swep.WorldModel)) then
+        if (RegisterIWPWeapon(className, swep)) then registered = registered + 1 end
+    else
+        missing[#missing + 1] = className
+    end
+end
+
+table.sort(missing)
+I.RegistryAudit = {registered = registered, missing = missing}
+
+if (#missing > 0) then
+    ErrorNoHalt("[SLP IWP] Classes without registered WorldModel: " .. table.concat(missing, ", ") .. "\n")
+end
+
+print("[SLP IWP] Registered " .. registered .. " IWP item definitions; base classes excluded.")
