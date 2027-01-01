@@ -349,7 +349,7 @@ for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
                 if (rounds <= 0) then return false end
 
                 local weapon = client:GetActiveWeapon()
-                if (!IsValid(weapon)) then return false end
+                if (!IsValid(weapon) or weapon.SLPAmmoUnloadPending) then return false end
 
                 local info = I.WeaponInfo[weapon:GetClass()]
                 if (!info or info.kind != "firearm" or info.launcher or info.calibre != itemSpec.calibre
