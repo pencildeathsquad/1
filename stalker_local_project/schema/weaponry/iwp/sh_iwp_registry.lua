@@ -31,6 +31,13 @@ I.LocalizedNames = I.LocalizedNames or {
     weapon_iwp_medkit_army = "Армейская аптечка",
     weapon_iwp_medkit_science = "Научная аптечка",
     weapon_iwp_stimulator = "Стимулятор",
+    weapon_iwp_antidote = "Антидот",
+    weapon_iwp_antirad = "Антирад",
+    weapon_iwp_biotik = "Анабиотик",
+    weapon_iwp_coagulant = "Барвинок",
+    weapon_iwp_hercules = "Геркулес",
+    weapon_iwp_psyblock = "Пси-блок",
+    weapon_iwp_radioprotector = "Радиопротектор",
     weapon_iwp_knife = "Нож «Барс А-2607»",
     weapon_iwp_knife_extreme = "MTech USA Xtreme",
     weapon_iwp_knife_km2000 = "KM2000",
@@ -168,7 +175,19 @@ local function GetDescription(className, swep, kind, mass)
         if (effect.Protect) then
             local protectTime = tonumber(effect.ProtectTime) or 0
             local protectScale = tonumber(effect.ProtectScale) or 1
-            local protectName = effect.Protect == DMG_RADIATION and "радиационного урона" or "указанного типа урона"
+            local protectName = "указанного типа урона"
+            if (effect.Protect == -1) then
+                protectName = "всего входящего урона"
+            elseif (effect.Protect == DMG_RADIATION) then
+                protectName = "радиационного урона"
+            elseif (bit.band(effect.Protect, bit.bor(DMG_POISON, DMG_NERVEGAS, DMG_ACID, DMG_PARALYZE))
+                == effect.Protect) then
+                protectName = "урона от яда, нервно-паралитического газа, кислоты и парализующих воздействий"
+            elseif (bit.band(effect.Protect, bit.bor(DMG_SONIC, DMG_SHOCK, DMG_ENERGYBEAM, DMG_DISSOLVE))
+                == effect.Protect) then
+                protectName = "звукового, электрического, энергетического и растворяющего урона"
+            end
+
             if (protectScale <= 0) then
                 details[#details + 1] = "Полностью блокирует " .. protectName .. " на "
                     .. string.format("%.0f", protectTime) .. " сек."
@@ -177,6 +196,21 @@ local function GetDescription(className, swep, kind, mass)
                     .. string.format("%.0f", (1 - protectScale) * 100) .. "% на "
                     .. string.format("%.0f", protectTime) .. " сек."
             end
+        end
+
+        if (tonumber(effect.Melee) and tonumber(effect.MeleeTime)) then
+            if (effect.Melee >= 2) then
+                details[#details + 1] = "Удваивает урон холодного оружия на "
+                    .. string.format("%.0f", effect.MeleeTime) .. " сек."
+            else
+                details[#details + 1] = "Множитель урона холодного оружия: x"
+                    .. tostring(effect.Melee) .. " на " .. string.format("%.0f", effect.MeleeTime) .. " сек."
+            end
+        end
+
+        if (tonumber(effect.Blackout) and effect.Blackout > 0) then
+            details[#details + 1] = "Вызывает полное затемнение экрана на "
+                .. string.format("%.1f", effect.Blackout) .. " сек."
         end
 
         if (tonumber(effect.Speed) and tonumber(effect.SpeedTime)) then
