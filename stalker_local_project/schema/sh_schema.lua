@@ -67,6 +67,9 @@ ix.util.Include("weaponry/cl_inventory_grid.lua")
 ix.util.Include("weaponry/cl_weight.lua")
 
 -- Additive IWP/Sandstorm item framework. The legacy Anomaly arsenal remains active.
+-- Register exact Anomaly calibre/variant mappings before generating IWP item definitions.
+ix.util.Include("weaponry/iwp/sh_iwp_ammo_registry.lua")
 ix.util.Include("weaponry/iwp/sh_iwp_registry.lua")
 ix.util.Include("weaponry/iwp/sv_iwp_state.lua")
 ix.util.Include("weaponry/iwp/sv_iwp_equip.lua")
+ix.util.Include("weaponry/iwp/sv_iwp_ammo.lua")
