@@ -181,6 +181,31 @@ print("[SLP IWP Ammo] Registered " .. mappedBoxes .. " Anomaly box variants; "
     .. compatibleCount .. " IWP classes have exact calibre matches.")
 
 
+-- Prevent the legacy GiveAmmo actions from consuming Anomaly boxes while
+-- an IWP weapon is active. The old actions remain available for the old arsenal.
+local function IsActiveIWP(client)
+    if (!IsValid(client)) then return false end
+    local weapon = client:GetActiveWeapon()
+    return IsValid(weapon) and I.WeaponInfo[weapon:GetClass()] != nil
+end
+
+for _, ammoType in ipairs(table.GetKeys(I.AmmoBoxMap)) do
+    local spec = I.AmmoBoxMap[ammoType]
+    local item = ix.item.list[spec.itemUniqueID]
+    if (item and item.functions) then
+        for _, functionName in ipairs({"Load", "SLP_2_Load"}) do
+            local oldFunction = item.functions[functionName]
+            if (oldFunction and isfunction(oldFunction.OnCanRun)) then
+                local oldCanRun = oldFunction.OnCanRun
+                oldFunction.OnCanRun = function(self, ...)
+                    if (IsActiveIWP(self.player)) then return false end
+                    return oldCanRun(self, ...)
+                end
+            end
+        end
+    end
+end
+
 -- Client-visible inventory action. The server revalidates every condition in
 -- I.LoadAmmoBox before changing the weapon or consuming any rounds.
 for ammoType, spec in pairs(I.AmmoBoxMap) do
