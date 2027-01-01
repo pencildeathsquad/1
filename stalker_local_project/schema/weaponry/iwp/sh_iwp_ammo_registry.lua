@@ -36,6 +36,7 @@ I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
     ["9x19"] = "fmj",
     ["9x39"] = "pab9",
     ["338lapua"] = "lapua",
+    ["40x46"] = "he",
     ["gauss"] = "battery"
 }
 
@@ -128,7 +129,7 @@ local function AddVariant(ammoType, spec, item, attachmentSuffix)
     I.CalibreVariants[spec.calibre] = I.CalibreVariants[spec.calibre] or {}
     I.CalibreVariants[spec.calibre][#I.CalibreVariants[spec.calibre] + 1] = attachmentID
 
-    if (!SandSwep.Attachments[attachmentID]) then
+    if (!spec.noAttachment and !SandSwep.Attachments[attachmentID]) then
         SandSwep.RegisterAttachment(attachmentID, {
             Name = spec.label,
             Slot = "ammo",
@@ -178,6 +179,10 @@ local SPECIAL_BOXES = {
     ["slp_anomaly_ammo_pkm_100"] = {
         calibre = "762x54", variant = "pkm_belt", label = "Лента ПКМ 7,62×54 мм R",
         beltOnly = true, attachmentSuffix = "pkm_100"
+    },
+    ["slp_anomaly_ammo_m209"] = {
+        calibre = "40x46", variant = "he", label = "40×46 мм HE (M433)",
+        noAttachment = true, attachmentSuffix = "m209_he"
     }
 }
 
@@ -196,6 +201,12 @@ local function IsBaseClass(className)
         or className == "weapon_iwp_knife_base"
 end
 
+local SPECIAL_WEAPONS = {
+    -- The M320 is a standalone 40×46 mm low-velocity launcher.
+    -- Its projectile definition is supplied by the IWP SWEP itself.
+    ["weapon_iwp_m320"] = {calibre = "40x46", feed = "single_launcher"}
+}
+
 local classCount, compatibleCount = 0, 0
 for _, entry in ipairs(weapons.GetList()) do
     local className = entry.ClassName
@@ -209,7 +220,8 @@ for _, entry in ipairs(weapons.GetList()) do
                 local reference = isstring(referenceID) and SandSwep.Attachments[referenceID]
                 weaponCalibre = istable(reference) and reference.Calibre or nil
             end
-            local calibre = NormalizeCalibre(weaponCalibre)
+            local specialWeapon = SPECIAL_WEAPONS[className]
+            local calibre = NormalizeCalibre(weaponCalibre) or (specialWeapon and specialWeapon.calibre)
             local primary = GetInheritedField(swep, "Primary") or {}
 
             local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
@@ -230,6 +242,7 @@ for _, entry in ipairs(weapons.GetList()) do
                 slot = tonumber(GetInheritedField(swep, "Slot")),
                 launcher = GetInheritedField(swep, "Launcher") == true,
                 beltFed = GetInheritedField(swep, "BeltLinkBones") != nil,
+                feed = specialWeapon and specialWeapon.feed or nil,
                 kind = kind
             }
             I.WeaponInfo[className] = weaponInfo
@@ -237,7 +250,8 @@ for _, entry in ipairs(weapons.GetList()) do
             local ammoVariants = {}
             for _, attachmentID in ipairs(I.CalibreVariants[calibre] or {}) do
                 local variantSpec = I.AmmoVariants[attachmentID]
-                if (variantSpec and (!variantSpec.beltOnly or weaponInfo.beltFed)) then
+                if (variantSpec and !variantSpec.noAttachment
+                    and (!variantSpec.beltOnly or weaponInfo.beltFed)) then
                     ammoVariants[#ammoVariants + 1] = attachmentID
                 end
             end
@@ -262,6 +276,8 @@ for _, entry in ipairs(weapons.GetList()) do
                 ammoSlot.Hidden = true
                 slots.ammo = ammoSlot
                 swep.AttachmentSlots = slots
+                compatibleCount = compatibleCount + 1
+            elseif (specialWeapon and I.CalibreVariants[calibre]) then
                 compatibleCount = compatibleCount + 1
             end
         end
