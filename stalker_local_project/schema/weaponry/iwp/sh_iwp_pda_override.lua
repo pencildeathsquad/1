@@ -121,6 +121,23 @@ local screen = Material("models/weapons/iwp/shared/pda_screen")
 local pda, target, shownAt, area, clean, cleanFrame
 local cleanMat = CreateMaterial("iwp_pda_clean", "UnlitGeneric", { ["$basetexture"] = "vgui/white", ["$ignorez"] = 1, ["$vertexcolor"] = 1 })
 
+concommand.Add("slp_iwp_pda_diag", function()
+    local definition = weapons.GetStored("weapon_iwp_pda")
+    local ply = LocalPlayer()
+    local active = IsValid(ply) and ply:GetActiveWeapon() or NULL
+    local embedded = ix and ix.gui and ix.gui.slpPDAEmbedded
+
+    print("[SLP PDA DIAG] ----------")
+    print("[SLP PDA DIAG] Stored PrintName: " .. tostring(definition and definition.PrintName))
+    print("[SLP PDA DIAG] Stored Base: " .. tostring(definition and definition.Base))
+    print("[SLP PDA DIAG] Active weapon: " .. (IsValid(active) and active:GetClass() or "none"))
+    print("[SLP PDA DIAG] SLP_OpenPDA: " .. tostring(isfunction(SLP_OpenPDA)))
+    print("[SLP PDA DIAG] Embedded SLP panel: " .. tostring(IsValid(embedded)))
+    print("[SLP PDA DIAG] Sandbox context menu visible: " .. tostring(IsValid(g_ContextMenu) and g_ContextMenu:IsVisible()))
+    print("[SLP PDA DIAG] ----------")
+end)
+
+
 
 
 local function IsPhysicalPDACurrentlyHeld()
@@ -242,6 +259,15 @@ hook.Add("Think", "IWPPda_Open", function()
     local held = ply:Alive() and not ply:InVehicle() and IsValid(wep) and wep:GetClass() == "weapon_iwp_pda"
     if held and not IsValid(pda) then CreatePDA() end
     if not IsValid(pda) then return end
+
+    -- The schema client file may finish loading after the SWEP is first equipped.
+    -- Build the SLP terminal once the shared opener becomes available.
+    if held and pda.SLPWaitingForSLP and isfunction(SLP_OpenPDA) then
+        pda.SLPWaitingForSLP = nil
+        pda.SLPUIBuilt = true
+        pda:Clear()
+        SLP_OpenPDA(pda, true)
+    end
 
     if held and not pda:IsVisible() then shownAt = CurTime() end
     pda:SetVisible(held)
