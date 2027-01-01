@@ -13,6 +13,87 @@ S.Artifacts = S.Artifacts or {}
 S.ArtifactEntities = S.ArtifactEntities or {}
 S.Detectors = S.Detectors or {}
 
+-- Ground actions mirror the already-working SLP IWP interaction flow.
+local function InstallWorldActions(item, canEquip)
+    item.functions = item.functions or {}
+    item.functions.take = {
+        name = "take",
+        OnCanRun = function(self) return false end
+    }
+
+    item.functions.SLP_1_Take = {
+        name = "Взять",
+        tip = "Поместить предмет в инвентарь",
+        icon = "icon16/box.png",
+        OnRun = function(self)
+            local client = self.player
+            local character = IsValid(client) and client:GetCharacter()
+            if (!character) then return false end
+
+            local success, err = self:Transfer(character:GetInventory():GetID(), nil, nil, client)
+            if (!success) then
+                client:NotifyLocalized(err or "unknownError")
+                return false
+            end
+            client:EmitSound("npc/zombie/foot_slide" .. math.random(1, 3) .. ".wav", 75, math.random(90, 120), 1)
+            return true
+        end,
+        OnCanRun = function(self)
+            return IsValid(self.entity) and IsValid(self.player) and self.player:GetCharacter() != nil
+        end
+    }
+
+    if (!canEquip) then return end
+
+    item.functions.SLP_2_Equip = {
+        name = "Экипировать",
+        tip = "Сразу взять детектор в руки",
+        icon = "icon16/gun.png",
+        OnRun = function(self)
+            local client = self.player
+            local character = IsValid(client) and client:GetCharacter()
+            if (!character) then return false end
+
+            local inventory = character:GetInventory()
+            for other, _ in inventory:Iter() do
+                if (other.id != self.id and other.isWeapon and other.weaponCategory == self.weaponCategory
+                    and other:GetData("equip", false)) then
+                    client:Notify("Слот детектора уже занят.")
+                    return false
+                end
+            end
+
+            local itemID = self.id
+            local success, err = self:Transfer(inventory:GetID(), nil, nil, client)
+            if (!success) then
+                client:NotifyLocalized(err or "unknownError")
+                return false
+            end
+
+            timer.Simple(0, function()
+                if (!IsValid(client) or !client:GetCharacter()) then return end
+                local inventoryItem = ix.item.instances[itemID]
+                if (!inventoryItem) then
+                    client:Notify("Детектор перемещён в инвентарь, но экземпляр не найден.")
+                    return
+                end
+                if (hook.Run("CanPlayerEquipItem", client, inventoryItem) == false) then
+                    client:Notify("Экипировка детектора запрещена текущими правилами.")
+                    return
+                end
+                inventoryItem:Equip(client)
+                if (inventoryItem:GetData("equip", false) != true) then
+                    client:Notify("Не удалось экипировать детектор.")
+                end
+            end)
+            return true
+        end,
+        OnCanRun = function(self)
+            return IsValid(self.entity) and IsValid(self.player) and self.player:GetCharacter() != nil
+        end
+    }
+end
+
 -- id, display name, model basename, lore, beneficial properties, drawbacks
 local ARTIFACTS = {
     {"soul","Артефакт «Душа»","soul","Органический артефакт, ускоряющий восстановление организма.", "Восстановление здоровья: +2","Радиация: +2"},
@@ -84,96 +165,206 @@ for _, entry in ipairs(ARTIFACTS) do
         item.isArtifact=true; item.artifactID=id
         item.artifactEffects=table.Copy(EFFECTS[id] or {})
         item.weightGrams=500; item.weightSource="artifact_standard_500g"
+        InstallWorldActions(item, false)
         S.Artifacts[id]=uniqueID
     else
         ErrorNoHalt("[SLP Artifacts] Failed to register item: "..uniqueID.."\n")
     end
 end
 
--- Original entity class names supplied by the Workshop addon.
-local ENTITY_TO_ARTIFACT = {
-    soul="soul", blood="blood", mincer_meat="mincer_meat", eye="eye", fire="fire",
-    fireball="fireball", crystal="crystal", electra_sparkler="electra_sparkler",
-    electra_flash="electra_flash", electra_moonlight="electra_moonlight",
-    crystal_flower="crystal_flower", medusa="medusa", vyvert="vyvert", ballon="ballon",
-    fuzz_kolobok="fuzz_kolobok", nightstar="nightstar", gravi="gravi", goldfish="goldfish",
-    dummy_battery="dummy_battery", dummy_dummy="dummy_dummy", ice="ice", compass="compass",
-    crystal_plant="crystal_plant", psi_field="psi_field", control="control",
-    dummy_glassbeads="dummy_glassbeads", glass="glass"
+-- Resolve the Workshop pack's actual scripted-entity classes instead of
+-- assuming guessed class names. The entity definition supplies the real model.
+local ARTIFACT_CLASS_TOKENS = {
+    soul={"soul"}, blood={"blood"}, mincer_meat={"mincer_meat","mincer"},
+    fuzz_kolobok={"fuzz_kolobok","kolobok"}, eye={"eye"}, fireball={"fireball"},
+    fire={"fire"}, crystal={"crystal"}, electra_sparkler={"sparkler"},
+    electra_flash={"electra_flash","flash"}, electra_moonlight={"moonlight"},
+    crystal_flower={"crystal_flower","flower"}, medusa={"medusa"},
+    vyvert={"vyvert","whirligig"}, ballon={"ballon","bubble"},
+    nightstar={"nightstar"}, gravi={"gravi"}, goldfish={"goldfish","gold_fish"},
+    dummy_battery={"dummy_battery","battery"}, dummy_dummy={"dummy_dummy"},
+    ice={"ice","snowflake"}, compass={"compass"}, crystal_plant={"crystal_plant","oasis"},
+    psi_field={"psi_field"}, control={"control"}, dummy_glassbeads={"glassbeads","beads"},
+    glass={"glass","jellyfish"}
 }
-for entityClass, artifactID in pairs(ENTITY_TO_ARTIFACT) do
-    S.ArtifactEntities[entityClass]=S.Artifacts[artifactID]
+
+local function GetEntityDefinition(entry)
+    if (!istable(entry)) then return nil end
+    return istable(entry.t) and entry.t or entry
 end
 
--- Convert map-placed addon artifacts into Helix world items when the player uses them.
-if (SERVER) then
-    hook.Add("PlayerUse","SLP_ArtifactToHelixItem",function(client,entity)
-        if (!IsValid(client) or !client:IsPlayer() or !IsValid(entity)) then return end
-        local uniqueID=S.ArtifactEntities[entity:GetClass()]
-        if (!uniqueID or entity.SLPArtifactConverting) then return end
-        entity.SLPArtifactConverting=true
-        local pos,ang=entity:GetPos(),entity:GetAngles()
-        ix.item.Spawn(uniqueID,pos,function(item,itemEntity)
-            if (IsValid(itemEntity)) then itemEntity:SetPos(pos); itemEntity:SetAngles(ang) end
-            if (IsValid(entity)) then entity:Remove() end
-        end,ang)
-        return false
-    end)
-end
-
-local DETECTORS = {
-    {class="detector_bear",id="bear",name="Детектор «Медведь»",model="models/tnb/weapons/w_detector_bear.mdl",weight=700,
-        description="Ранний серийный детектор артефактов. Подаёт звуковые сигналы, частота которых меняется в зависимости от близости обнаруженного объекта."},
-    {class="detector_echo",id="echo",name="Детектор «Отклик»",model="models/tnb/weapons/w_detector_echo.mdl",weight=850,
-        description="Детектор с направленным поиском. Звуковая индикация помогает определить направление на ближайший артефакт; экран и световой индикатор реагируют на сигнал."},
-    {class="detector_veles",id="veles",name="Детектор «Велес»",model="models/tnb/weapons/w_detector_veles.mdl",weight=1100,
-        description="Современный детектор с экранной индикацией. Отображает обнаруженные артефакты в пределах рабочей зоны и сопровождает поиск звуковым сигналом."}
-}
-for _, spec in ipairs(DETECTORS) do
-    if (istable(weapons.GetStored(spec.class))) then
-        local uniqueID="slp_detector_"..spec.id
-        local item=ix.item.Register(uniqueID,"base_weapons",false,nil,true)
-        if (item) then
-            item.name=spec.name
-            item.description=spec.description.."\n\nМасса: "..string.format("%.2f",spec.weight/1000).." кг.\nДля работы требуется экипировка детектора."
-            item.model=spec.model; item.class=spec.class; item.isWeapon=true
-            item.slpDetector=true; item.slpAnomaly=true; item.slpWorldItem=true
-            item.weaponCategory="detector"; item.width=2; item.height=2
-            item.category="Детекторы"; item.noBusiness=true
-            item.weightGrams=spec.weight; item.weightSource="estimated_detector_mass"
-            item.useSound="items/ammo_pickup.wav"
-            S.Detectors[spec.class]=uniqueID
+local function MatchArtifactClass(className)
+    local lower = string.lower(className or "")
+    for artifactID, tokens in pairs(ARTIFACT_CLASS_TOKENS) do
+        for _, token in ipairs(tokens) do
+            if (string.find(lower, token, 1, true)) then
+                return artifactID
+            end
         end
-    else
-        ErrorNoHalt("[SLP Detectors] SWEP unavailable: "..spec.class.."\n")
     end
 end
 
--- Sandbox-spawned detectors are represented by inventory item entities, not loose SWEPs.
+local function ConvertArtifactEntity(entity)
+    if (!SERVER or !IsValid(entity) or entity.SLPArtifactConverting) then return end
+    local uniqueID = S.ArtifactEntities[entity:GetClass()]
+    if (!uniqueID) then return end
+    entity.SLPArtifactConverting = true
+    local pos, ang = entity:GetPos(), entity:GetAngles()
+    ix.item.Spawn(uniqueID, pos, function(item, itemEntity)
+        if (IsValid(itemEntity)) then
+            itemEntity:SetPos(pos)
+            itemEntity:SetAngles(ang)
+        end
+        if (IsValid(entity)) then entity:Remove() end
+    end, ang)
+end
+
+for className, entry in pairs(scripted_ents.GetList() or {}) do
+    local definition = GetEntityDefinition(entry)
+    local artifactID = MatchArtifactClass(className)
+    local lower = string.lower(className)
+    if (artifactID and (string.find(lower, "artifact", 1, true)
+        or string.find(lower, "artefact", 1, true)
+        or string.find(lower, "art_", 1, true)
+        or string.find(lower, "art-", 1, true))) then
+        local uniqueID = S.Artifacts[artifactID]
+        S.ArtifactEntities[className] = uniqueID
+        local item = uniqueID and ix.item.list[uniqueID]
+        local model = definition and (definition.Model or definition.model)
+        if (item and isstring(model) and model != "") then item.model = model end
+    end
+end
+
 if (SERVER) then
-    hook.Add("PlayerSpawnedSWEP","SLP_DetectorSpawnedAsItem",function(client,entity)
-        if (!IsValid(entity)) then return end
-        local uniqueID=S.Detectors[entity:GetClass()]
-        if (!uniqueID) then return end
-        local pos,ang=entity:GetPos(),entity:GetAngles()
-        ix.item.Spawn(uniqueID,pos,function(item,itemEntity)
-            if (IsValid(itemEntity)) then itemEntity:SetPos(pos); itemEntity:SetAngles(ang); itemEntity:SetCreator(client) end
-            if (IsValid(entity)) then entity:Remove() end
-        end,ang)
+    hook.Add("OnEntityCreated", "SLP_ArtifactToHelixItem", function(entity)
+        timer.Simple(0, function() ConvertArtifactEntity(entity) end)
     end)
-    hook.Add("PlayerGiveSWEP","SLP_DetectorGivenAsItem",function(client,className)
-        local uniqueID=S.Detectors[className]
-        if (!uniqueID or !IsValid(client)) then return end
-        local alreadyOwned=client:HasWeapon(className)
-        local pos=client:GetPos()+client:GetForward()*48+Vector(0,0,12)
-        local ang=Angle(0,client:EyeAngles().y,0)
-        ix.item.Spawn(uniqueID,pos,function(item,itemEntity)
-            if (IsValid(itemEntity)) then itemEntity:SetPos(pos); itemEntity:SetAngles(ang); itemEntity:SetCreator(client) end
-        end,ang)
-        timer.Simple(0,function()
-            if (IsValid(client) and !alreadyOwned and client:HasWeapon(className)) then client:StripWeapon(className) end
+    -- Map entities may have spawned before the schema installed its hooks.
+    timer.Simple(0, function()
+        for _, entity in ipairs(ents.GetAll()) do ConvertArtifactEntity(entity) end
+    end)
+end
+
+local DETECTOR_SPECS = {
+    {id="bear",name="Детектор «Медведь»",weight=700,description="Серийный детектор артефактов. Частота звуковых сигналов меняется в зависимости от близости находки."},
+    {id="echo",name="Детектор «Отклик»",weight=850,description="Детектор с направленной звуковой индикацией, помогающей определить направление на артефакт."},
+    {id="veles",name="Детектор «Велес»",weight=1100,description="Продвинутый детектор с экранной индикацией обнаруженных артефактов."}
+}
+
+local function ResolveDetectorClass(detectorID)
+    local candidates = {}
+    for _, entry in ipairs(weapons.GetList() or {}) do
+        local className = entry.ClassName
+        if (isstring(className)) then
+            local lower = string.lower(className)
+            if (string.find(lower, "detector", 1, true)
+                and string.find(lower, detectorID, 1, true)) then
+                candidates[#candidates + 1] = className
+            end
+        end
+    end
+    table.sort(candidates)
+    return candidates[1]
+end
+
+for _, spec in ipairs(DETECTOR_SPECS) do
+    local className = ResolveDetectorClass(spec.id)
+    local swep = className and weapons.GetStored(className)
+    if (className and istable(swep)) then
+        local uniqueID = "slp_detector_" .. spec.id
+        local item = ix.item.Register(uniqueID, "base_weapons", false, nil, true)
+        if (item) then
+            item.name = spec.name
+            item.description = spec.description .. "\n\nМасса: " .. string.format("%.2f", spec.weight / 1000)
+                .. " кг.\nДля работы требуется экипировка детектора."
+            item.model = swep.WorldModel or swep.ViewModel or "models/weapons/w_pistol.mdl"
+            item.class = className
+            item.isWeapon = true
+            item.slpDetector = true
+            item.slpAnomaly = true
+            item.weaponCategory = "detector"
+            item.width = 2
+            item.height = 2
+            item.category = "Детекторы"
+            item.noBusiness = true
+            item.weightGrams = spec.weight
+            item.weightSource = "estimated_detector_mass"
+            item.useSound = "items/ammo_pickup.wav"
+            InstallWorldActions(item, true)
+            S.Detectors[className] = uniqueID
+        end
+    else
+        ErrorNoHalt("[SLP Detectors] Could not resolve Workshop SWEP class for detector: " .. spec.id .. "\n")
+    end
+end
+
+if (SERVER) then
+    hook.Add("PlayerSpawnedSWEP", "SLP_DetectorSpawnedAsItem", function(client, entity)
+        if (!IsValid(entity)) then return end
+        local uniqueID = S.Detectors[entity:GetClass()]
+        if (!uniqueID) then return end
+        local pos, ang = entity:GetPos(), entity:GetAngles()
+        ix.item.Spawn(uniqueID, pos, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(pos)
+                itemEntity:SetAngles(ang)
+                itemEntity:SetCreator(client)
+            end
+            if (IsValid(entity)) then entity:Remove() end
+        end, ang)
+    end)
+    hook.Add("PlayerGiveSWEP", "SLP_DetectorGivenAsItem", function(client, className)
+        local uniqueID = S.Detectors[className]
+        if (!uniqueID or !IsValid(client) or client:HasWeapon(className)) then return end
+        local pos = client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12)
+        local ang = Angle(0, client:EyeAngles().y, 0)
+        ix.item.Spawn(uniqueID, pos, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(pos)
+                itemEntity:SetAngles(ang)
+                itemEntity:SetCreator(client)
+            end
+        end, ang)
+        timer.Simple(0, function()
+            if (IsValid(client) and client:HasWeapon(className)) then client:StripWeapon(className) end
         end)
     end)
+end
+
+if (SERVER and ix.command) then
+    ix.command.Add("SLPArtifactAudit", {
+        description = "Проверить регистрацию артефактов и детекторов.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local missingActions, artifactCount, detectorCount = {}, 0, 0
+            for id, uniqueID in pairs(S.Artifacts) do
+                artifactCount = artifactCount + 1
+                local item = ix.item.list[uniqueID]
+                if (!item or !item.functions or !item.functions.SLP_1_Take) then
+                    missingActions[#missingActions + 1] = id
+                end
+            end
+            for className, uniqueID in pairs(S.Detectors) do
+                detectorCount = detectorCount + 1
+                local item = ix.item.list[uniqueID]
+                if (!item or !item.functions or !item.functions.SLP_1_Take
+                    or !item.functions.SLP_2_Equip) then
+                    missingActions[#missingActions + 1] = className
+                end
+            end
+            table.sort(missingActions)
+            client:ChatPrint("[SLP Artifacts] Предметов: " .. artifactCount
+                .. "; классов энтити: " .. table.Count(S.ArtifactEntities)
+                .. "; детекторов: " .. detectorCount
+                .. "; ошибок действий: " .. #missingActions)
+            if (#missingActions > 0) then
+                client:ChatPrint("Нет действий Take/Equip: " .. table.concat(missingActions, ", "))
+            end
+            for className in pairs(S.Detectors) do client:ChatPrint("Детектор SWEP: " .. className) end
+            for className in pairs(S.ArtifactEntities) do client:ChatPrint("Энтити артефакта: " .. className) end
+            return "Проверка артефактов и детекторов завершена."
+        end
+    })
 end
 
 S.RegistryAudit={artifacts=table.Count(S.Artifacts),detectors=table.Count(S.Detectors),artifactEntities=table.Count(S.ArtifactEntities)}
