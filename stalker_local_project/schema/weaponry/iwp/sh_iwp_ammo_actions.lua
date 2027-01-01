@@ -69,15 +69,63 @@ local function IsIWPWeapon(weapon)
     return IsValid(weapon) and string.StartWith(weapon:GetClass(), "weapon_iwp_")
 end
 
+local function ResolveEquippedItem(client, weapon)
+    if (!IsValid(client) or !IsValid(weapon) or !IsIWPWeapon(weapon)) then return nil end
+    local item = weapon.ixItem
+    if (item and item.isIWP and item:GetData("equip", false) == true) then return item end
+
+    -- Recover the exact equipped Helix item when a Sandstorm weapon switch
+    -- drops the ixItem reference from the live SWEP.
+    local character = client:GetCharacter()
+    local inventory = character and character:GetInventory()
+    if (!inventory) then return nil end
+    for _, entry in pairs(inventory:GetItems() or {}) do
+        local candidate = istable(entry) and entry or ix.item.instances[tonumber(entry)]
+        if (candidate and candidate.isIWP and candidate.class == weapon:GetClass()
+            and candidate:GetData("equip", false) == true) then
+            weapon.ixItem = candidate
+            return candidate
+        end
+    end
+end
+
+local function GetLoadWeapon(client, spec)
+    if (!IsValid(client) or !spec) then return nil end
+    local candidates, seen = {}, {}
+    local function consider(weapon)
+        if (!IsValid(weapon) or seen[weapon] or !IsIWPWeapon(weapon)) then return end
+        seen[weapon] = true
+        local item = ResolveEquippedItem(client, weapon)
+        local info = I.WeaponInfo[weapon:GetClass()]
+        if (!item or !info or info.kind != "firearm" or IsBusy(weapon)) then return end
+        local feed = isfunction(I.GetUnderbarrelFeed) and I.GetUnderbarrelFeed(weapon) or nil
+        local compatible = false
+        if (feed and (spec.feed == "underbarrel_m433" or (istable(spec.feeds) and spec.feeds.underbarrel_vog25))) then
+            compatible = I.SupportsAmmoFeed(spec, feed) and !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
+        elseif (spec.feed != nil) then
+            compatible = info.calibre == spec.calibre and info.feed == spec.feed and spec.noAttachment == true
+        else
+            compatible = info.calibre == spec.calibre and !info.launcher and spec.feed == nil
+                and spec.noAttachment != true and (!spec.beltOnly or info.beltFed)
+        end
+        if (compatible) then candidates[#candidates + 1] = weapon end
+    end
+    consider(client:GetActiveWeapon())
+    if (#candidates > 0) then return candidates[1] end
+    for _, weapon in pairs(client.carryWeapons or {}) do consider(weapon) end
+    if (#candidates == 1) then return candidates[1] end
+    return nil
+end
+
 local function CanLoadIWP(boxItem, client, spec)
     if (!IsValid(client) or !client:GetCharacter() or !spec) then return false end
 
-    local weapon = client:GetActiveWeapon()
-    if (!IsIWPWeapon(weapon)) then return false end
+    local weapon = GetLoadWeapon(client, spec)
+    if (!IsValid(weapon)) then return false end
 
     local info = I.WeaponInfo[weapon:GetClass()]
-    local item = weapon.ixItem
-    if (!info or info.kind != "firearm" or !item or !item.isIWP
+    local item = ResolveEquippedItem(client, weapon)
+    if (!info or info.kind != "firearm" or !item
         or item:GetData("equip", false) != true or IsBusy(weapon)) then return false end
 
     local rounds = math.max(0, math.floor(tonumber(boxItem:GetData("rounds", boxItem.ammoAmount)) or 0))
@@ -117,8 +165,8 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                 local client = self.player
                 if (!IsValid(client) or !client:GetCharacter()) then return false end
 
-                local weapon = client:GetActiveWeapon()
-                if (!IsIWPWeapon(weapon)) then
+                local weapon = GetLoadWeapon(client, spec)
+                if (!IsValid(weapon)) then
                     if (legacyAction and isfunction(legacyAction.OnRun)) then
                         return legacyAction.OnRun(self)
                     end
