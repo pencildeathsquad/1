@@ -51,7 +51,16 @@ end
 
 local function HasSecondaryAmmo(weapon)
     if (weapon:Clip2() > 0) then return true end
-    return isfunction(weapon.GetGLMode) and weapon:GetGLMode()
+    if (isfunction(weapon.GetGLMode) and weapon:GetGLMode()) then return true end
+
+    local owner = weapon:GetOwner()
+    local ammoType = isfunction(weapon.GetSecondaryAmmoType) and weapon:GetSecondaryAmmoType() or -1
+    if (IsValid(owner) and owner:IsPlayer() and isnumber(ammoType) and ammoType >= 0
+        and owner:GetAmmoCount(ammoType) > 0) then
+        return true
+    end
+
+    return false
 end
 
 for className, uniqueID in pairs(I.Weapons or {}) do
