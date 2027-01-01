@@ -429,6 +429,15 @@ if (ix.command) then
                 client:ChatPrint(calibre .. ": " .. table.concat(classes, ", "))
             end
 
+            for calibre, classes in SortedPairs(audit.unsupportedCalibres or {}) do
+                client:ChatPrint("НЕТ КОРОБОК ДЛЯ " .. calibre .. ": " .. table.concat(classes, ", "))
+            end
+
+            if (audit.noCalibreClasses and #audit.noCalibreClasses > 0) then
+                client:ChatPrint("НЕТ ЯВНОГО CALIBRE — НУЖЕН ОТДЕЛЬНЫЙ АДАПТЕР: "
+                    .. table.concat(audit.noCalibreClasses, ", "))
+            end
+
             return "Проверка сопоставления IWP/Anomaly завершена."
         end
     })
