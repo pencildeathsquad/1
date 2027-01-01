@@ -218,7 +218,7 @@ local function RegisterIWPWeapon(className, swep)
                         inventory:Remove(medItem.id)
                     else
                         ErrorNoHalt("[SLP IWP] Depleted medical item has no inventory: "
-                            .. tostring(medItem.uniqueID) .. "\\n")
+                            .. tostring(medItem.uniqueID) .. "\n")
                     end
                 end
 
