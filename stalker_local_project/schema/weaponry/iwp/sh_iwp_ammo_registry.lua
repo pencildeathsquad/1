@@ -37,6 +37,8 @@ I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
     ["9x39"] = "pab9",
     ["338lapua"] = "lapua",
     ["40x46"] = "he",
+    ["launcher_vog25"] = "vog25",
+    ["launcher_og7b"] = "og7b",
     ["gauss"] = "battery"
 }
 
@@ -183,7 +185,15 @@ local SPECIAL_BOXES = {
     },
     ["slp_anomaly_ammo_m209"] = {
         calibre = "40x46", variant = "he", label = "40×46 мм HE (M433)",
-        noAttachment = true, attachmentSuffix = "m209_he"
+        noAttachment = true, feed = "single_launcher", attachmentSuffix = "m209_he"
+    },
+    ["slp_anomaly_ammo_vog-25"] = {
+        calibre = "launcher_vog25", variant = "vog25", label = "ВОГ-25",
+        noAttachment = true, feed = "vog25_launcher", attachmentSuffix = "vog25_feed"
+    },
+    ["slp_anomaly_ammo_og-7b"] = {
+        calibre = "launcher_og7b", variant = "og7b", label = "ОГ-7В",
+        noAttachment = true, feed = "og7b_rocket", attachmentSuffix = "og7b_feed"
     }
 }
 
@@ -205,7 +215,10 @@ end
 local SPECIAL_WEAPONS = {
     -- The M320 is a standalone 40×46 mm low-velocity launcher.
     -- Its projectile definition is supplied by the IWP SWEP itself.
-    ["weapon_iwp_m320"] = {calibre = "40x46", feed = "single_launcher"}
+    ["weapon_iwp_m320"] = {calibre = "40x46", feed = "single_launcher"},
+    ["weapon_iwp_rg6"] = {calibre = "launcher_vog25", feed = "vog25_launcher"},
+    ["weapon_iwp_rgm40"] = {calibre = "launcher_vog25", feed = "vog25_launcher"},
+    ["weapon_iwp_rpg7"] = {calibre = "launcher_og7b", feed = "og7b_rocket"}
 }
 
 local classCount, compatibleCount = 0, 0
@@ -369,9 +382,10 @@ for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
                 if (!IsValid(weapon) or weapon.SLPAmmoUnloadPending) then return false end
 
                 local info = I.WeaponInfo[weapon:GetClass()]
-                local singleLauncher = info and info.feed == "single_launcher"
-                if (!info or info.kind != "firearm" or (info.launcher and !singleLauncher)
-                    or info.calibre != itemSpec.calibre or ((itemSpec.noAttachment == true) != singleLauncher)
+                local specialFeed = info and info.feed or nil
+                if (!info or info.kind != "firearm" or (info.launcher and !specialFeed)
+                    or info.calibre != itemSpec.calibre or itemSpec.feed != specialFeed
+                    or ((itemSpec.noAttachment == true) != (specialFeed != nil))
                     or (itemSpec.beltOnly and !info.beltFed)) then
                     return false
                 end
