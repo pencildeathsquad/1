@@ -145,6 +145,7 @@ function I.LoadAmmoBox(boxItem)
         end
         weapon:SetClip1(oldClip)
         weapon:SetAttData(oldAttData)
+        if (isfunction(weapon.UpdateMagSize)) then weapon:UpdateMagSize() end
         ErrorNoHalt("[SLP IWP Ammo] AddSpareRounds failed for " .. weapon:GetClass() .. ": " .. tostring(accepted) .. "\n")
         client:Notify("Ошибка загрузки. Коробка и оружие не изменены.")
         return false
