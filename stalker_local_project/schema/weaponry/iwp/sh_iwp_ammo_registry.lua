@@ -165,7 +165,7 @@ for ammoType, spec in pairs(BOXES) do
     end
 end
 
--- These three items share or specialize internal ammo IDs, so they are mapped
+-- These special items share or specialize internal ammo IDs, so they are mapped
 -- by their exact Helix item uniqueID rather than by the old ammo bucket name.
 local SPECIAL_BOXES = {
     ["slp_anomaly_ammo_gauss"] = {
