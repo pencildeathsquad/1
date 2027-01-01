@@ -78,57 +78,31 @@ end
 -- Grid geometry: all drawing, hit-testing, preview and item movement use these methods.
 local SLP_INVENTORY = {}
 
--- Keep Helix's network/validation path, but use the exact custom cell geometry
--- whenever the destination is the artwork-aligned SLP grid.
+-- Keep Helix's native move implementation as the single source of truth for
+-- slot bookkeeping, inventory IDs, network transfer and icon ownership.
+-- Only correct the final pixel rectangle for the non-uniform artwork grid.
 local ITEM_ICON = vgui.GetControlTable("ixItemIcon")
 if (ITEM_ICON and !ITEM_ICON.SLPOriginalMove) then
     ITEM_ICON.SLPOriginalMove = ITEM_ICON.Move
-
     ITEM_ICON.Move = function(itemPanel, newX, newY, targetInventory, noSend)
         if (!IsValid(targetInventory) or !isfunction(targetInventory.GetItemRect)) then
             return ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
         end
 
-        local item = itemPanel:GetItemTable()
-        local oldX, oldY = itemPanel.gridX, itemPanel.gridY
-        local oldParent = itemPanel:GetParent()
-        local itemWidth, itemHeight = itemPanel.gridW, itemPanel.gridH
-        local nx, ny, nw, nh = targetInventory:GetItemRect(newX, newY, itemWidth, itemHeight)
+        local result = ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
+        if (!IsValid(itemPanel) or itemPanel:GetParent() != targetInventory) then return result end
 
-        -- Validate geometry before OnTransfer mutates the client inventory cache.
-        if (!item or !IsValid(oldParent) or !oldParent.invID or !nx) then return end
-        if (targetInventory:OnTransfer(oldX, oldY, newX, newY, oldParent, noSend) == false) then return end
-
-        if (oldParent != targetInventory and oldParent.panels) then
-            oldParent.panels[item.id] = nil
+        local itemWidth = tonumber(itemPanel.gridW) or 1
+        local itemHeight = tonumber(itemPanel.gridH) or 1
+        local px, py, width, height = targetInventory:GetItemRect(newX, newY, itemWidth, itemHeight)
+        if (px) then
+            itemPanel:SetPos(px, py)
+            itemPanel:SetSize(width, height)
+            itemPanel:SetMouseInputEnabled(true)
+            itemPanel:InvalidateLayout(true)
         end
 
-        itemPanel.gridX, itemPanel.gridY = newX, newY
-        itemPanel:SetParent(targetInventory)
-        itemPanel:SetInventoryID(targetInventory.invID)
-        itemPanel:SetPos(nx, ny)
-        itemPanel:SetSize(nw, nh)
-
-        for _, slot in ipairs(itemPanel.slots or {}) do
-            if (IsValid(slot) and slot.item == itemPanel) then slot.item = nil end
-        end
-
-        itemPanel.slots = {}
-        for cx = 0, itemWidth - 1 do
-            for cy = 0, itemHeight - 1 do
-                local slot = targetInventory.slots[newX + cx] and targetInventory.slots[newX + cx][newY + cy]
-                if (IsValid(slot)) then
-                    slot.item = itemPanel
-                    itemPanel.slots[#itemPanel.slots + 1] = slot
-                end
-            end
-        end
-
-        targetInventory.panels = targetInventory.panels or {}
-        targetInventory.panels[item.id] = itemPanel
-        itemPanel:SetZPos(999)
-        itemPanel:SetMouseInputEnabled(true)
-        itemPanel:InvalidateLayout(true)
+        return result
     end
 end
 
@@ -146,7 +120,7 @@ if (ITEM_ICON and !ITEM_ICON.SLPSafeRelease) then
             if (isfunction(itemPanel.DragMouseRelease)) then
                 pcall(itemPanel.DragMouseRelease, itemPanel, code)
             end
-            itemPanel:SetZPos(99)
+            itemPanel:SetZPos(1)
             itemPanel:MouseCapture(false)
             ErrorNoHalt("[SLP Inventory] Drag release recovered: " .. tostring(err) .. "\\n")
         end
