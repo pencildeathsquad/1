@@ -385,6 +385,45 @@ if (SERVER and ix.command) then
             return "Проверка артефактов и детекторов завершена."
         end
     })
+
+    ix.command.Add("SLPSpawnArtifact", {
+        description = "Создать артефакт на земле по его ID.",
+        adminOnly = true,
+        arguments = {ix.type.string},
+        OnRun = function(self, client, artifactID)
+            local uniqueID = S.Artifacts[string.lower(artifactID or "")]
+            if (!uniqueID or !ix.item.list[uniqueID]) then
+                return "Артефакт не найден. Используй ID из реестра SLP.ArtifactSystem.Artifacts."
+            end
+            local trace = client:GetEyeTraceNoCursor()
+            ix.item.Spawn(uniqueID, trace.HitPos + trace.HitNormal * 12, nil,
+                Angle(0, client:EyeAngles().y, 0))
+            return "Артефакт создан: " .. uniqueID
+        end
+    })
+
+    ix.command.Add("SLPSpawnDetector", {
+        description = "Создать детектор на земле по названию: bear, echo или veles.",
+        adminOnly = true,
+        arguments = {ix.type.string},
+        OnRun = function(self, client, detectorID)
+            local requested = string.lower(detectorID or "")
+            local uniqueID
+            for className, itemID in pairs(S.Detectors) do
+                if (string.find(string.lower(className), requested, 1, true)) then
+                    uniqueID = itemID
+                    break
+                end
+            end
+            if (!uniqueID or !ix.item.list[uniqueID]) then
+                return "Детектор не найден. Выполни /slpartifactaudit и проверь список классов."
+            end
+            local trace = client:GetEyeTraceNoCursor()
+            ix.item.Spawn(uniqueID, trace.HitPos + trace.HitNormal * 12, nil,
+                Angle(0, client:EyeAngles().y, 0))
+            return "Детектор создан: " .. uniqueID
+        end
+    })
 end
 
 S.RegistryAudit={artifacts=table.Count(S.Artifacts),detectors=table.Count(S.Detectors),artifactEntities=table.Count(S.ArtifactEntities)}
