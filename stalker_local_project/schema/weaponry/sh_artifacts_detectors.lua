@@ -193,8 +193,8 @@ local function GetEntityDefinition(entry)
     return istable(entry.t) and entry.t or entry
 end
 
-local function MatchArtifactClass(className)
-    local lower = string.lower(className or "")
+local function MatchArtifactClass(className, modelPath)
+    local lower = string.lower(tostring(className or "") .. " " .. tostring(modelPath or ""))
     local bestID, bestLength = nil, 0
     for artifactID, tokens in pairs(ARTIFACT_CLASS_TOKENS) do
         for _, token in ipairs(tokens) do
@@ -208,7 +208,15 @@ end
 
 local function ConvertArtifactEntity(entity)
     if (!SERVER or !IsValid(entity) or entity.SLPArtifactConverting) then return end
-    local uniqueID = S.ArtifactEntities[entity:GetClass()]
+    local className = entity:GetClass()
+    local uniqueID = S.ArtifactEntities[className]
+    if (!uniqueID) then
+        local artifactID = MatchArtifactClass(className, entity:GetModel())
+        uniqueID = artifactID and S.Artifacts[artifactID] or nil
+        if (uniqueID) then
+            S.ArtifactEntities[className] = uniqueID
+        end
+    end
     if (!uniqueID) then return end
     entity.SLPArtifactConverting = true
     local pos, ang = entity:GetPos(), entity:GetAngles()
@@ -223,16 +231,12 @@ end
 
 for className, entry in pairs(scripted_ents.GetList() or {}) do
     local definition = GetEntityDefinition(entry)
-    local artifactID = MatchArtifactClass(className)
-    local lower = string.lower(className)
-    if (artifactID and (string.find(lower, "artifact", 1, true)
-        or string.find(lower, "artefact", 1, true)
-        or string.find(lower, "art_", 1, true)
-        or string.find(lower, "art-", 1, true))) then
+    local model = definition and (definition.Model or definition.model)
+    local artifactID = MatchArtifactClass(className, model)
+    if (artifactID) then
         local uniqueID = S.Artifacts[artifactID]
         S.ArtifactEntities[className] = uniqueID
         local item = uniqueID and ix.item.list[uniqueID]
-        local model = definition and (definition.Model or definition.model)
         if (item and isstring(model) and model != "") then item.model = model end
     end
 end
@@ -295,8 +299,8 @@ for _, spec in ipairs(DETECTOR_SPECS) do
             item.slpDetector = true
             item.slpAnomaly = true
             item.weaponCategory = "detector"
-            item.width = 2
-            item.height = 2
+            item.width = 1
+            item.height = 1
             item.category = "Детекторы"
             item.noBusiness = true
             item.weightGrams = spec.weight
