@@ -142,6 +142,15 @@ hook.Add("PlayerDeath", "SLP_IWP_SaveAndStrip", function(client)
         if (item.isIWP) then
             local weapon = client:GetWeapon(item.class)
             if (IsValid(weapon) and weapon.ixItem == item) then
+                -- Death cancels active medical use and melee wind-up, but staged
+                -- reload data is deliberately preserved by the state serializer.
+                for _, setterName in ipairs({"SetUseEnd", "SetEffectAt", "SetSwingEnd", "SetStrikeAt"}) do
+                    if (isfunction(weapon[setterName])) then
+                        weapon[setterName](weapon, 0)
+                    end
+                end
+                if (isfunction(weapon.SetHeavySwing)) then weapon:SetHeavySwing(false) end
+
                 local ok, err = I.SaveItemState(item, weapon)
                 if (!ok) then
                     ErrorNoHalt("[SLP IWP] Death save failed for " .. tostring(item.class) .. ": " .. tostring(err) .. "\n")
