@@ -617,15 +617,15 @@ local function OpenPDA(parent, embedded)
                 if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
             end
             local add
-            local tabScroller=page:Add("DHorizontalScroller")
-            tabScroller:SetPos(22,80); tabScroller:SetSize(w-44,38)
-            tabScroller:SetOverlap(0)
+            local categoryNav=page:Add("DPanel")
+            categoryNav:SetPos(22,80); categoryNav:SetSize(w-44,68)
+            categoryNav.Paint=function() end
+            local categoryButtons={}
             for _,category in ipairs(categories) do
                 surface.SetFont("SLP_PDA_SMALL")
-                local categoryWidth = math.Clamp(surface.GetTextSize(category) + 26, 96, 156)
-                local btn=vgui.Create("DButton")
-                btn:SetSize(categoryWidth,34)
-                tabScroller:AddPanel(btn)
+                local categoryWidth=math.Clamp(surface.GetTextSize(category)+20,88,150)
+                local btn=categoryNav:Add("DButton")
+                btn:SetSize(categoryWidth,30)
                 btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
                 btn.Paint=function(self,cw,ch)
                     surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
@@ -633,13 +633,40 @@ local function OpenPDA(parent, embedded)
                 end
                 btn.DoClick=SLP_Click(function()
                     selected=category; FillGuide()
-                    if IsValid(tabScroller) then tabScroller:ScrollToChild(btn) end
                     if IsValid(add) then
                         add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ")
                         add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ")
                     end
+                    for _,button in ipairs(categoryButtons) do button:InvalidateLayout() end
+                    categoryNav:InvalidateLayout(true)
                 end)
+                categoryButtons[#categoryButtons+1]=btn
             end
+            categoryNav.PerformLayout=function(self)
+                local available=self:GetWide()
+                local rows={{width=0,buttons={}}}
+                local gap=5
+                for _,btn in ipairs(categoryButtons) do
+                    local bw=btn:GetWide()
+                    local row=rows[#rows]
+                    if row.width>0 and row.width+gap+bw>available then
+                        rows[#rows+1]={width=0,buttons={}}
+                        row=rows[#rows]
+                    end
+                    row.buttons[#row.buttons+1]=btn
+                    row.width=row.width+(#row.buttons>1 and gap or 0)+bw
+                end
+                for rowIndex,row in ipairs(rows) do
+                    local x=math.max(0,(available-row.width)*0.5)
+                    local y=(rowIndex-1)*34
+                    for _,btn in ipairs(row.buttons) do
+                        btn:SetPos(x,y)
+                        x=x+btn:GetWide()+gap
+                    end
+                end
+            end
+            categoryNav:InvalidateLayout(true)
+            list:SetPos(22,156); list:SetSize(w-44,h-175)
             FillGuide()
             add=page:Add("DButton"); add:SetText(selected=="ЗАМЕТКИ" and "НОВАЯ ЗАМЕТКА" or "ДОБАВИТЬ ЗАПИСЬ"); add:SetPos(w-180,12); add:SetSize(150,28); add:SetVisible(PDAData.canModerate or selected=="ЗАМЕТКИ"); SLP_StyleButton(add)
             add.DoClick=SLP_Click(function()
