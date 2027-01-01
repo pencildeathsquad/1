@@ -9,6 +9,13 @@ Schema = Schema or {}
 Schema.IWP = Schema.IWP or {}
 local I = Schema.IWP
 
+-- Fail closed if addon bases have not registered; legacy Anomaly stays active.
+if (!weapons.GetStored("weapon_sand_base") or !weapons.GetStored("weapon_iwp_base")) then
+    I.RegistryAudit = {registered = 0, missing = {"weapon_sand_base", "weapon_iwp_base"}, disabled = true}
+    ErrorNoHalt("[SLP IWP] Sandstorm/IWP bases unavailable; new IWP items disabled.\\n")
+    return
+end
+
 I.Weapons = I.Weapons or {}
 I.Categories = I.Categories or {
     firearm = "Оружие",
@@ -281,4 +288,23 @@ if (#missing > 0) then
     ErrorNoHalt("[SLP IWP] Classes without registered WorldModel: " .. table.concat(missing, ", ") .. "\n")
 end
 
-print("[SLP IWP] Registered " .. registered .. " IWP item definitions; base classes excluded.")
+if (registered != 127) then
+    ErrorNoHalt("[SLP IWP] Expected 127 playable classes (130 files minus 3 bases), registered " .. registered .. ". Review load order and missing classes.\\n")
+else
+    print("[SLP IWP] Registry audit passed: 127 playable item definitions registered.")
+end
+
+if (SERVER and ix.command) then
+    ix.command.Add("SLPSpawnIWP", {
+        description = "Создать предмет IWP на земле по его ID или классу.",
+        adminOnly = true,
+        arguments = {ix.type.string},
+        OnRun = function(self, client, requested)
+            local uniqueID = I.Weapons[requested] or requested
+            if (!ix.item.list[uniqueID]) then return "Предмет IWP не найден: " .. tostring(requested) end
+            local trace = client:GetEyeTraceNoCursor()
+            ix.item.Spawn(uniqueID, trace.HitPos + trace.HitNormal * 12, nil, Angle(0, client:EyeAngles().y, 0))
+            return "Предмет IWP создан: " .. uniqueID
+        end
+    })
+end
