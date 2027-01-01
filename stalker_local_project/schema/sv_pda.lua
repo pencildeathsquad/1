@@ -293,10 +293,28 @@ hook.Add("PlayerDisconnected", "SLP_PDA_ClearPersonalArchive", function(ply)
     personalArchive[ply] = nil
 end)
 
+local function SendPDAOpen(client)
+    if (!IsValid(client) or !client:IsPlayer()) then return end
+    net.Start("SLP_PDA_Open")
+    net.Send(client)
+end
+
+-- Register as a native Helix command as well as a chat fallback. This avoids
+-- command-parser differences between Helix versions and keeps /pda on the
+-- exact same client OpenPDA implementation used by the physical IWP device.
+if (ix and ix.command) then
+    ix.command.Add("pda", {
+        description = "Открыть персональный полевой терминал.",
+        OnRun = function(self, client)
+            SendPDAOpen(client)
+        end
+    })
+end
+
 hook.Add("PlayerSay","SLP_PDA_ChatOpen",function(ply,message)
     local command=string.lower(string.Trim(message or ""))
     if command=="/pda" or command=="!pda" then
-        net.Start("SLP_PDA_Open"); net.Send(ply)
+        SendPDAOpen(ply)
         return ""
     end
 end)
