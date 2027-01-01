@@ -239,7 +239,8 @@ end
 -- Client-visible inventory action. The server revalidates every condition in
 -- I.LoadAmmoBox before changing the weapon or consuming any rounds.
 for ammoType, spec in pairs(I.AmmoBoxMap) do
-    local item = ix.item.list[spec.itemUniqueID]
+    local boxSpec = spec
+    local item = ix.item.list[boxSpec.itemUniqueID]
     if (item) then
         item.functions = item.functions or {}
         item.functions.LoadIWP = {
