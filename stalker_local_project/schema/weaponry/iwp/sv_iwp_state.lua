@@ -12,7 +12,10 @@ local EXTRA_VARS = {
     "Durability", "Malfunction", "HeatMilli", "OtherTube", "FedShots",
     "GLMode", "GLGiven", "LaserOn", "LightOn", "FireModeIndex",
     "LastFireModeIndex", "SightIndex", "BipodDeployed", "BipodCrouched",
-    "NeedsCycle", "TubeSwapped", "InsertStop", "EjectLive"
+    "NeedsCycle", "TubeSwapped", "InsertStop", "EjectLive",
+    "HeatTick", "MalfKnown", "RechamberQueued", "ReloadFrom", "PullShots",
+    "StabPhase", "ScreenFolded", "UseEnd", "EffectAt", "ExoArm",
+    "SwingEnd", "StrikeAt", "HeavySwing"
 }
 
 local function SafeCall(entity, method)
@@ -24,7 +27,8 @@ local function SafeCall(entity, method)
 end
 
 function I.CaptureWeapon(weapon)
-    if (!IsValid(weapon) or !isfunction(weapon.GetMags) or !isfunction(weapon.SetMags)\n        or !isfunction(weapon.GetAttData)) then return nil, "not_sandswep" end
+    if (!IsValid(weapon) or !isfunction(weapon.GetMags) or !isfunction(weapon.SetMags)
+        or !isfunction(weapon.GetAttData)) then return nil, "not_sandswep" end
 
     local state = {
         version = I.STATE_VERSION,
@@ -39,6 +43,10 @@ function I.CaptureWeapon(weapon)
         if (ok and istable(mags)) then
             state.mags = table.Copy(mags)
             state.pooled = isfunction(weapon.PoolsAmmo) and weapon:PoolsAmmo() or false
+        if (isfunction(weapon.GetMagData)) then
+            local okData, rawData = pcall(weapon.GetMagData, weapon)
+            if (okData and isstring(rawData)) then state.magData = rawData end
+        end
         end
     end
 
@@ -77,7 +85,10 @@ function I.RestoreWeapon(weapon, state)
         weapon:SetAttSkins(state.attachmentSkins)
     end
 
-    if (istable(state.mags) and isfunction(weapon.SetMags)) then
+    local pooledNow = isfunction(weapon.PoolsAmmo) and weapon:PoolsAmmo() or false
+    if (isstring(state.magData) and state.pooled == pooledNow and isfunction(weapon.SetMagData)) then
+        weapon:SetMagData(state.magData)
+    elseif (istable(state.mags) and isfunction(weapon.SetMags)) then
         weapon:SetMags(table.Copy(state.mags))
     end
 
