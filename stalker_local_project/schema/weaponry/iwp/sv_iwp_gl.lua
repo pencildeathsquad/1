@@ -218,8 +218,8 @@ if (istable(base)) then
     end
 end
 
-function I.LoadUnderbarrelAmmoBox(boxItem)
-    local client = boxItem and boxItem.player
+function I.LoadUnderbarrelAmmoBox(boxItem, client)
+    client = client or (boxItem and boxItem.player)
     if (!IsValid(client) or !client:GetCharacter() or IsValid(boxItem.entity)) then return false end
 
     local weapon = client:GetActiveWeapon()
@@ -275,17 +275,17 @@ end
 
 local oldLoadAmmoBox = I.LoadAmmoBox
 if (isfunction(oldLoadAmmoBox)) then
-    I.LoadAmmoBox = function(boxItem)
-        local client = boxItem and boxItem.player
+    I.LoadAmmoBox = function(boxItem, client)
+        client = client or (boxItem and boxItem.player)
         local weapon = IsValid(client) and client:GetActiveWeapon()
         local feed = IsValid(weapon) and I.GetUnderbarrelFeed(weapon)
         local spec = boxItem and (boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID])
 
         if (feed and spec and I.SupportsAmmoFeed(spec, feed)) then
-            return I.LoadUnderbarrelAmmoBox(boxItem)
+            return I.LoadUnderbarrelAmmoBox(boxItem, client)
         end
 
-        return oldLoadAmmoBox(boxItem)
+        return oldLoadAmmoBox(boxItem, client)
     end
 end
 
