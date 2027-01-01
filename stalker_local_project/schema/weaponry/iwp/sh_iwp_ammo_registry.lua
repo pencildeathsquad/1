@@ -93,6 +93,16 @@ local function NormalizeCalibre(value)
     return CALIBRE_ALIASES[calibre] or calibre
 end
 
+local function IsDerivedFrom(swep, targetBase)
+    local current = swep
+    for _ = 1, 12 do
+        if (!istable(current)) then return false end
+        if (current.Base == targetBase) then return true end
+        current = weapons.GetStored(current.Base or "")
+    end
+    return false
+end
+
 local function GetInheritedField(swep, key)
     local current = swep
     for _ = 1, 12 do
@@ -202,6 +212,16 @@ for _, entry in ipairs(weapons.GetList()) do
             local calibre = NormalizeCalibre(weaponCalibre)
             local primary = GetInheritedField(swep, "Primary") or {}
 
+            local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+            local kind = "firearm"
+            if (className == "weapon_iwp_pda") then
+                kind = "device"
+            elseif (GetInheritedField(swep, "IsIWPMedical") or IsDerivedFrom(swep, "weapon_iwp_med_base")) then
+                kind = "medical"
+            elseif (holdType == "knife" or IsDerivedFrom(swep, "weapon_iwp_knife_base")) then
+                kind = "melee"
+            end
+
             local weaponInfo = {
                 calibre = calibre,
                 weaponCalibre = weaponCalibre,
@@ -210,8 +230,7 @@ for _, entry in ipairs(weapons.GetList()) do
                 slot = tonumber(GetInheritedField(swep, "Slot")),
                 launcher = GetInheritedField(swep, "Launcher") == true,
                 beltFed = GetInheritedField(swep, "BeltLinkBones") != nil,
-                kind = GetInheritedField(swep, "IsIWPMedical") and "medical"
-                    or (GetInheritedField(swep, "HoldType") == "knife" and "melee" or "firearm")
+                kind = kind
             }
             I.WeaponInfo[className] = weaponInfo
 
@@ -250,11 +269,28 @@ for _, entry in ipairs(weapons.GetList()) do
 end
 
 table.sort(missingBoxes)
+local unsupportedCalibres, noCalibreClasses = {}, {}
+for className, info in pairs(I.WeaponInfo) do
+    if (info.kind == "firearm") then
+        if (!isstring(info.calibre)) then
+            noCalibreClasses[#noCalibreClasses + 1] = className
+        elseif (!I.CalibreVariants[info.calibre] or #I.CalibreVariants[info.calibre] == 0) then
+            unsupportedCalibres[info.calibre] = unsupportedCalibres[info.calibre] or {}
+            unsupportedCalibres[info.calibre][#unsupportedCalibres[info.calibre] + 1] = className
+        end
+    end
+end
+
+table.sort(noCalibreClasses)
+for _, classes in pairs(unsupportedCalibres) do table.sort(classes) end
+
 I.AmmoAudit = {
     mappedBoxes = mappedBoxes,
     missingBoxes = missingBoxes,
     weaponClasses = classCount,
-    compatibleWeapons = compatibleCount
+    compatibleWeapons = compatibleCount,
+    unsupportedCalibres = unsupportedCalibres,
+    noCalibreClasses = noCalibreClasses
 }
 
 print("[SLP IWP Ammo] Registered " .. mappedBoxes .. " Anomaly box variants; "
