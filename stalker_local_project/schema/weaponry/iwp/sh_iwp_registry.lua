@@ -61,9 +61,28 @@ local function GetKind(className, swep)
     return "firearm"
 end
 
+local function IsHeavyWeapon(className, swep)
+    if (GetInheritedField(swep, "Launcher") or GetInheritedField(swep, "BeltLinkBones")) then
+        return true
+    end
+
+    local lowered = string.lower(className or "")
+    return string.find(lowered, "gauss", 1, true) != nil
+        or string.find(lowered, "rpg", 1, true) != nil
+        or string.find(lowered, "m249", 1, true) != nil
+        or string.find(lowered, "pkm", 1, true) != nil
+        or string.find(lowered, "mg36", 1, true) != nil
+end
+
+local function IsSidearm(swep)
+    local slot = tonumber(GetInheritedField(swep, "Slot"))
+    local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+    return slot == 0 or (slot == 1 and (holdType == "pistol" or holdType == "revolver"))
+end
+
 local function GetMass(className, swep, kind)
-    -- These are conservative first-pass estimates, not the final named mass
-    -- catalogue. All entries will be replaced by verified platform values.
+    -- Conservative first-pass estimates. The named real-world mass catalogue
+    -- will replace these broad classes after every SWEP has been audited.
     if (kind == "medical") then return 100, "estimated_medical" end
     if (kind == "device") then return 450, "estimated_pda" end
     if (kind == "melee") then
@@ -73,41 +92,43 @@ local function GetMass(className, swep, kind)
         return 320, "estimated_knife"
     end
 
-    local slot = tonumber(GetInheritedField(swep, "Slot"))
-    if (slot == 0) then return 900, "estimated_pistol" end
-    if (slot == 1) then return 2500, "estimated_smg" end
-    if (slot == 3 or GetInheritedField(swep, "Launcher") or GetInheritedField(swep, "BeltLinkBones")) then
+    if (IsSidearm(swep)) then return 900, "estimated_pistol" end
+
+    local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+    if (holdType == "smg" or holdType == "smg1") then
+        return 2500, "estimated_smg"
+    end
+
+    if (IsHeavyWeapon(className, swep)) then
         return 6500, "estimated_heavy_weapon"
     end
+
     return 3600, "estimated_long_gun"
 end
 
-local function GetWeaponCategory(kind, swep)
+local function GetWeaponCategory(kind, className, swep)
     if (kind == "medical") then return "slp_iwp_medical" end
     if (kind == "device") then return "slp_iwp_device" end
     if (kind == "melee") then return "slp_iwp_melee" end
 
-    local slot = tonumber(GetInheritedField(swep, "Slot"))
-    local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+    if (IsSidearm(swep)) then return "slp_iwp_sidearm" end
 
-    if (slot == 0 or slot == 1) then return "slp_iwp_sidearm" end
-    if (slot == 2 and (holdType == "smg" or holdType == "smg1")) then
+    local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+    if (holdType == "smg" or holdType == "smg1") then
         return "slp_iwp_smg"
     end
-    if (slot == 3 or slot == 4 or GetInheritedField(swep, "Launcher")
-        or GetInheritedField(swep, "BeltLinkBones")) then
-        return "slp_iwp_heavy"
-    end
 
+    if (IsHeavyWeapon(className, swep)) then return "slp_iwp_heavy" end
     return "slp_iwp_primary"
 end
 
-local function GetWidth(kind, swep)
+local function GetWidth(kind, className, swep)
     if (kind == "medical" or kind == "device" or kind == "melee") then return 1 end
-    local slot = tonumber(GetInheritedField(swep, "Slot"))
-    if (slot == 0) then return 1 end
-    if (slot == 1) then return 2 end
-    if (slot == 3 or GetInheritedField(swep, "Launcher") or GetInheritedField(swep, "BeltLinkBones")) then return 4 end
+    if (IsSidearm(swep)) then return 1 end
+
+    local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
+    if (holdType == "smg" or holdType == "smg1") then return 2 end
+    if (IsHeavyWeapon(className, swep)) then return 4 end
     return 3
 end
 
@@ -163,8 +184,8 @@ local function RegisterIWPWeapon(className, swep)
     item.isGrenade = false
     item.isIWP = true
     item.iwpKind = kind
-    item.weaponCategory = GetWeaponCategory(kind, swep)
-    item.width = GetWidth(kind, swep)
+    item.weaponCategory = GetWeaponCategory(kind, className, swep)
+    item.width = GetWidth(kind, className, swep)
     item.height = 1
     item.category = I.Categories[kind] or I.Categories.firearm
     item.noBusiness = true
