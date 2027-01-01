@@ -347,6 +347,20 @@ local function RegisterIWPWeapon(className, swep)
                 local state = Schema.IWP and Schema.IWP.CaptureWeapon
                     and Schema.IWP.CaptureWeapon(weapon)
 
+                if (charges > 0 and !state) then
+                    state = {
+                        version = Schema.IWP and Schema.IWP.STATE_VERSION or 1,
+                        class = weapon:GetClass(),
+                        clip1 = charges,
+                        clip2 = 0,
+                        mags = {},
+                        pooled = false,
+                        attachments = isfunction(weapon.GetAttData) and weapon:GetAttData() or "",
+                        extra = {UseEnd = 0, EffectAt = 0}
+                    }
+                    ErrorNoHalt("[SLP IWP] Medical state fallback used for " .. weapon:GetClass() .. "\\n")
+                end
+
                 weapon.ixItem = nil
                 medItem:SetData("equip", nil)
 
