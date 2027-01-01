@@ -216,12 +216,8 @@ local function RegisterWeapon(className, swep)
     end
 
     item.name = swep.PrintName or shortName
-    local function BuildAmmoDescription(rounds)
-        local intro = lore or ("Боеприпасы для оружия калибра " .. string.gsub(name, "^Патроны%s*", "") .. ".")
-        return intro .. "\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", item.weightGrams / 1000)
-    end
-    item.description = BuildAmmoDescription(amount)
-    item.useSound = "items/ammo_pickup.wav" = "items/ammo_pickup.wav"
+    item.description = GetWeaponDescription(className, swep)
+    item.useSound = "items/ammo_pickup.wav"
 
     A.Weapons = A.Weapons or {}
     A.Weapons[className] = uniqueID
@@ -337,6 +333,12 @@ local function RegisterAmmo(entry)
         ["ammo_vog-25"] = 278
     }
     item.weightGrams = SPECIAL_ROUND_MASS[ammoType] or 100
+
+    local function BuildAmmoDescription(rounds)
+        local intro = lore or ("Боеприпасы для оружия калибра " .. string.gsub(name, "^Патроны%s*", "") .. ".")
+        return intro .. "\nВ упаковке: " .. tostring(rounds) .. " шт.\nМасса: " .. string.format("%.2f кг", item.weightGrams / 1000)
+    end
+
     item.description = BuildAmmoDescription(amount)
     item.useSound = "items/ammo_pickup.wav"
 
