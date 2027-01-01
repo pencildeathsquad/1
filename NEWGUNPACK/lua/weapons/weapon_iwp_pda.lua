@@ -94,6 +94,21 @@ local screen = Material("models/weapons/iwp/shared/pda_screen")
 local pda, target, shownAt, area, clean, cleanFrame
 local cleanMat = CreateMaterial("iwp_pda_clean", "UnlitGeneric", { ["$basetexture"] = "vgui/white", ["$ignorez"] = 1, ["$vertexcolor"] = 1 })
 
+-- Sandbox's C-menu is a separate system from the PDA screen. Block it while
+-- this physical device is equipped so it cannot cover or steal input from the
+-- field terminal. The hook is conditional and leaves normal gameplay intact.
+hook.Add("ContextMenuOpen", "IWPPda_BlockSandboxContextMenu", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return end
+    local weapon = ply:GetActiveWeapon()
+    if IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda" then
+        if IsValid(g_ContextMenu) and g_ContextMenu:IsVisible() then
+            g_ContextMenu:Close()
+        end
+        return false
+    end
+end)
+
 function SWEP:GetViewModelPosition(pos, ang)
     -- Bring the PDA screen closer to the player's view when RMB raises it.
     -- Interpolation keeps the transition smooth and avoids a hard snap.
@@ -136,6 +151,12 @@ local function CreatePDA()
         surface.DrawRect(0, 0, width, height)
     end
 
+    -- The PDA display accepts left-clicks on its embedded controls, but a
+    -- right-click on the empty display surface must never open a VGUI menu.
+    pda.OnMousePressed = function(_, code)
+        if code == MOUSE_RIGHT then return end
+    end
+
     -- Never show the Sandbox context/tool browser on the PDA.
     -- The Helix schema can finish loading after this SWEP file, so defer
     -- attaching the real field terminal until SLP_OpenPDA becomes available.
@@ -169,13 +190,22 @@ local function CreatePDA()
 end
 
 local function SetOpen(open)
+    open = open == true
     if pda.Open == open then return end
 
     pda.Open = open
     if open then
+        -- Make the actual screen panel the input target. Its child VGUI
+        -- controls are laid out in the same screen-space rectangle used by
+        -- the render target, so normal panel hit-testing can reach them.
+        pda:SetVisible(true)
         pda:MakePopup()
+        pda:MoveToFront()
+        pda:SetMouseInputEnabled(true)
+        gui.EnableScreenClicker(true)
     else
         pda:SetMouseInputEnabled(false)
+        gui.EnableScreenClicker(false)
         CloseDermaMenus()
     end
     pda:SetKeyboardInputEnabled(false)
