@@ -487,9 +487,13 @@ function I.UnloadWeaponAmmo(item)
 
         local function OnBoxCreated(newItem)
             if (transaction.finished) then
-                if (newItem and newItem.GetID) then
-                    local createdInventory = ix.item.inventories[targetID]
-                    if (createdInventory) then createdInventory:Remove(newItem:GetID()) end
+                if (newItem and isfunction(newItem.Remove)) then
+                    -- ix.item.Instance has created the DB instance, but this
+                    -- transaction may already have timed out. Give Remove the
+                    -- expected grid coordinates so Helix can safely delete it.
+                    newItem.gridX = x
+                    newItem.gridY = y
+                    newItem:Remove()
                 end
                 return
             end
