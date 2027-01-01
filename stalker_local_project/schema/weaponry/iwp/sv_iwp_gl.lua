@@ -492,3 +492,33 @@ function I.UnloadUnderbarrelAmmo(item)
 end
 
 print("[SLP IWP GL] Server-side per-weapon underbarrel ammunition adapter loaded.")
+
+if (ix.command) then
+    ix.command.Add("SLPIWPGLAudit", {
+        description = "Проверить коробки и адаптеры подствольных гранатомётов IWP.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local vog = ix.item.list["slp_anomaly_ammo_vog_25"]
+            local m433 = ix.item.list["slp_anomaly_ammo_m433"]
+            local vogCount, m433Count = 0, 0
+
+            for attachmentID, definition in pairs((SandSwep and SandSwep.Attachments) or {}) do
+                local gl = istable(definition) and definition.GL
+                local model = istable(gl) and string.lower(tostring(gl.Model or "")) or ""
+                if (string.find(model, "vog25", 1, true)) then
+                    vogCount = vogCount + 1
+                    client:ChatPrint("ВОГ-25 модуль: " .. attachmentID)
+                elseif (string.find(model, "m433", 1, true)) then
+                    m433Count = m433Count + 1
+                    client:ChatPrint("M433 модуль: " .. attachmentID)
+                end
+            end
+
+            client:ChatPrint("[SLP IWP GL] ВОГ-25 item: " .. (vog and "OK" or "ОТСУТСТВУЕТ")
+                .. "; M433 item: " .. (m433 and "OK" or "ОТСУТСТВУЕТ")
+                .. "; модулей ВОГ-25: " .. vogCount .. "; модулей M433: " .. m433Count)
+
+            return "Проверка подствольных гранатомётов завершена."
+        end
+    })
+end
