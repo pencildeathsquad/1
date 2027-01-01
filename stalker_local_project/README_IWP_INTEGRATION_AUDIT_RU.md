@@ -539,3 +539,18 @@ Helix включает файлы schema в последовательности
 - отдельный экранный режим IWP PDA поверх существующего SLP PDA content builder.
 
 Проверка репозитория подтверждает наличие трёх новых файлов, их подключение в sh_schema.lua и последовательные коммиты. Это не заменяет тестирование на клиенте/сервере Garry's Mod.
+
+### Сопоставление с существующими Helix weapon integrations
+
+Дополнительно изучен публичный Helix TFA Support plugin Taxin2012 (Plugin Center / GitHub). Он подтверждает распространённый подход Helix: генерировать item definitions из weapons.GetList(), хранить индивидуальные модификации в item data, использовать функции предметов для экипировки/снятия вложений и строить описание из реальных параметров SWEP.
+
+Но его адаптер специально рассчитан на TFA: он присваивает оружию TFA-specific маркеры, использует Attach()/Detach(), модифицирует Primary.DefaultClip и опирается на обычный base_weapons. Переносить его напрямую на Sandstorm/IWP нельзя. У IWP другая система: SetAttData/GetAttData, MagData/GetMags/SetMags, AddSpareRounds, pooled ammo, staged reloads и специальные NetworkVar. Поэтому мы используем только общие идеи (динамическая регистрация, item instance data, attachment metadata, динамические описания), а не чужой TFA runtime-код.
+
+Ссылки для сверки:
+- Helix Item API: https://docs.gethelix.co/classes/item/
+- Helix item metadata/source: https://github.com/NebulousCloud/helix/blob/master/gamemode/core/meta/sh_item.lua
+- Helix stock weapon base: https://github.com/NebulousCloud/helix/blob/master/gamemode/items/base/sh_weapons.lua
+- Helix TFA Support plugin: https://plugins.gethelix.co/tfa-support/
+- TFA Support source: https://github.com/Taxin2012/Taxin2012-Helix-Plugins/tree/master/tfa_support
+
+Вывод: текущий IWP слой следует стандартному Helix Item Framework по жизненному циклу item instances и item functions, но сознательно не наследует base_weapons, чтобы не потерять Sandstorm state.
