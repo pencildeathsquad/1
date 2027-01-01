@@ -295,6 +295,15 @@ end)
 
 local function SendPDAOpen(client)
     if (!IsValid(client) or !client:IsPlayer()) then return end
+
+    -- If the physical IWP PDA is in the player's hands, /pda opens/closes its
+    -- actual screen instead of creating a second floating window.
+    local weapon = client:GetActiveWeapon()
+    if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda") then
+        local isOpen = weapon:GetNW2Bool("SLP_PDA_Aiming", false)
+        weapon:SetNW2Bool("SLP_PDA_Aiming", !isOpen)
+    end
+
     net.Start("SLP_PDA_Open")
     net.Send(client)
 end
