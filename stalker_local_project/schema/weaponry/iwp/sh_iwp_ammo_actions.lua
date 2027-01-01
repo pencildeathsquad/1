@@ -234,10 +234,20 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                 local client = self.player
                 if (!IsValid(client) or !client:GetCharacter()) then return false end
 
-                local weapon = client:GetActiveWeapon()
-                if (IsIWPWeapon(weapon)) then
+                local weapon = GetLoadWeapon(client, spec)
+                if (IsValid(weapon)) then
                     return CanLoadIWP(self, client, spec)
                 end
+
+                -- Do not fall through to Anomaly's generic GiveAmmo action
+                -- while any IWP firearm is equipped in a carried weapon slot.
+                local hasEquippedIWP = IsIWPWeapon(client:GetActiveWeapon())
+                if (!hasEquippedIWP) then
+                    for _, carried in pairs(client.carryWeapons or {}) do
+                        if (IsIWPWeapon(carried)) then hasEquippedIWP = true break end
+                    end
+                end
+                if (hasEquippedIWP) then return false end
 
                 if (legacyAction and isfunction(legacyAction.OnCanRun)) then
                     return legacyAction.OnCanRun(self)
