@@ -111,6 +111,24 @@ local screen = Material("models/weapons/iwp/shared/pda_screen")
 local pda, target, shownAt, area, clean, cleanFrame
 local cleanMat = CreateMaterial("iwp_pda_clean", "UnlitGeneric", { ["$basetexture"] = "vgui/white", ["$ignorez"] = 1, ["$vertexcolor"] = 1 })
 
+-- Runtime diagnostic: confirms that this exact replacement SWEP file is loaded.
+concommand.Add("slp_iwp_pda_diag", function()
+    local definition = weapons.GetStored("weapon_iwp_pda")
+    local ply = LocalPlayer()
+    local active = IsValid(ply) and ply:GetActiveWeapon() or NULL
+    local embedded = ix and ix.gui and ix.gui.slpPDAEmbedded
+
+    print("[SLP PDA DIAG] ----------")
+    print("[SLP PDA DIAG] Stored PrintName: " .. tostring(definition and definition.PrintName))
+    print("[SLP PDA DIAG] Stored Base: " .. tostring(definition and definition.Base))
+    print("[SLP PDA DIAG] Active weapon: " .. (IsValid(active) and active:GetClass() or "none"))
+    print("[SLP PDA DIAG] Active aiming API: " .. tostring(IsValid(active) and isfunction(active.GetAiming) and isfunction(active.SetAimState)))
+    print("[SLP PDA DIAG] SLP_OpenPDA: " .. tostring(isfunction(SLP_OpenPDA)))
+    print("[SLP PDA DIAG] Embedded SLP panel: " .. tostring(IsValid(embedded)))
+    print("[SLP PDA DIAG] Sandbox context menu visible: " .. tostring(IsValid(g_ContextMenu) and g_ContextMenu:IsVisible()))
+    print("[SLP PDA DIAG] ----------")
+end)
+
 local function IsPhysicalPDACurrentlyHeld()
     local ply = LocalPlayer()
     if not IsValid(ply) then return false end
