@@ -24,6 +24,21 @@ I.Categories = I.Categories or {
     device = "Снаряжение"
 }
 
+I.LocalizedNames = I.LocalizedNames or {
+    weapon_iwp_bandage = "Бинт",
+    weapon_iwp_bandage_army = "Армейский бинт",
+    weapon_iwp_medkit = "Аптечка",
+    weapon_iwp_medkit_army = "Армейская аптечка",
+    weapon_iwp_medkit_science = "Научная аптечка",
+    weapon_iwp_stimulator = "Стимулятор",
+    weapon_iwp_knife = "Нож «Барс А-2607»",
+    weapon_iwp_knife_extreme = "MTech USA Xtreme",
+    weapon_iwp_knife_km2000 = "KM2000",
+    weapon_iwp_knife_m9 = "Нож M9",
+    weapon_iwp_knife_ots04 = "Нож OTs-04",
+    weapon_iwp_pda = "ПДА IWP"
+}
+
 local EXCLUDED = {
     weapon_iwp_base = true,
     weapon_iwp_med_base = true,
@@ -133,35 +148,126 @@ local function GetWidth(kind, className, swep)
 end
 
 local function GetDescription(className, swep, kind, mass)
-    local name = tostring(swep.PrintName or className)
+    local name = I.LocalizedNames[className] or tostring(swep.PrintName or className)
+    local massText = string.format("%.2f кг", mass / 1000)
+
     if (kind == "medical") then
-        return name .. " — медицинское средство полевого применения. Предназначено для оказания помощи в условиях Зоны. Точный лечебный эффект определяется исходной реализацией IWP."
-            .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
+        local primary = GetInheritedField(swep, "Primary") or {}
+        local effect = swep.Effect or {}
+        local charges = math.max(0, math.floor(tonumber(primary.ClipSize) or 1))
+        local details = {
+            "Запас: " .. charges .. (charges == 1 and " применение." or " применений."),
+            "Один заряд расходуется при наступлении лечебного эффекта."
+        }
+
+        if (tonumber(effect.Heal) and tonumber(effect.HealTime)) then
+            details[#details + 1] = "Восстанавливает " .. tostring(effect.Heal)
+                .. " ед. здоровья за " .. string.format("%.1f", effect.HealTime) .. " сек."
+        end
+
+        if (effect.Protect) then
+            local protectTime = tonumber(effect.ProtectTime) or 0
+            local protectScale = tonumber(effect.ProtectScale) or 1
+            local protectName = effect.Protect == DMG_RADIATION and "радиационного урона" or "указанного типа урона"
+            if (protectScale <= 0) then
+                details[#details + 1] = "Полностью блокирует " .. protectName .. " на "
+                    .. string.format("%.0f", protectTime) .. " сек."
+            elseif (protectScale < 1) then
+                details[#details + 1] = "Снижает " .. protectName .. " на "
+                    .. string.format("%.0f", (1 - protectScale) * 100) .. "% на "
+                    .. string.format("%.0f", protectTime) .. " сек."
+            end
+        end
+
+        if (tonumber(effect.Speed) and tonumber(effect.SpeedTime)) then
+            local percent = math.floor((effect.Speed - 1) * 100 + 0.5)
+            details[#details + 1] = (percent >= 0 and "Увеличивает" or "Снижает")
+                .. " скорость передвижения на " .. math.abs(percent) .. "% на "
+                .. string.format("%.0f", effect.SpeedTime) .. " сек."
+        end
+
+        if (tonumber(swep.UseTime)) then
+            details[#details + 1] = "Время применения: " .. string.format("%.2f", swep.UseTime)
+                .. " сек.; лечебный эффект начинается через "
+                .. string.format("%.2f", tonumber(swep.EffectTime) or 0) .. " сек."
+        end
+
+        if (istable(swep.Exo) and tonumber(swep.Exo.UseTime) and swep.Exo.UseTime < (tonumber(swep.UseTime) or 0)) then
+            details[#details + 1] = "С интерфейсом экзоскелета время применения сокращается до "
+                .. string.format("%.2f", swep.Exo.UseTime) .. " сек."
+        end
+
+        return name .. " — расходуемое медицинское средство полевого применения.\n"
+            .. table.concat(details, "\n") .. "\nМасса: " .. massText
     elseif (kind == "melee") then
-        return name .. " — клинковый инструмент для ближнего боя и полевых задач. Не требует огнестрельных боеприпасов."
-            .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
+        local lightDamage = tonumber(GetInheritedField(swep, "LightDamage")) or 0
+        local heavyDamage = tonumber(GetInheritedField(swep, "HeavyDamage")) or 0
+        local reach = tonumber(GetInheritedField(swep, "Reach")) or 0
+        local lightTime = tonumber(GetInheritedField(swep, "LightHitTime")) or 0
+        local heavyTime = tonumber(GetInheritedField(swep, "HeavyHitTime")) or 0
+
+        return name .. " — клинковое оружие ближнего боя. Не использует патроны и не требует перезарядки.\n"
+            .. "Лёгкая атака: " .. tostring(lightDamage) .. " ед. урона; тяжёлая атака: "
+            .. tostring(heavyDamage) .. " ед. урона.\nДальность удара по конфигурации IWP: "
+            .. tostring(reach) .. " единиц Source. Время попадания: лёгкая атака "
+            .. string.format("%.2f", lightTime) .. " сек., тяжёлая — "
+            .. string.format("%.2f", heavyTime) .. " сек.\n"
+            .. "Значения урона и дальности — игровые параметры SWEP, а не физические характеристики клинка."
+            .. "\nМасса: " .. massText
     elseif (kind == "device") then
-        return "Персональный электронный терминал IWP. В проекте S.T.A.L.K.E.R. его экран будет использовать существующую систему ПДА, а не инструменты Sandbox."
-            .. "\nМасса: " .. string.format("%.2f кг", mass / 1000)
+        return "Портативный электронный терминал IWP. В проекте S.T.A.L.K.E.R. предмет предназначен для вывода существующей системы ПДА; отдельное Sandbox-меню не является целевым интерфейсом."
+            .. "\nМасса: " .. massText
     end
 
-    local calibre = tostring(GetInheritedField(swep, "Calibre") or "не указан в SWEP")
+    local calibre = GetInheritedField(swep, "Calibre")
+    if (!isstring(calibre)) then
+        local referenceID = GetInheritedField(swep, "AmmoReference")
+        local reference = isstring(referenceID) and SandSwep and SandSwep.Attachments
+            and SandSwep.Attachments[referenceID]
+        calibre = istable(reference) and reference.Calibre or "не указан в SWEP"
+    end
+
     local primary = GetInheritedField(swep, "Primary") or {}
     local ammo = tostring(primary.Ammo or "none")
     local clip = tonumber(primary.ClipSize) or 0
-    local special = ""
-    if (GetInheritedField(swep, "BeltLinkBones")) then
-        special = "\nПитание: ленточное."
-    elseif (GetInheritedField(swep, "OpenChambers")) then
-        special = "\nКонструкция: открывающиеся патронники / поштучное снаряжение."
-    elseif (GetInheritedField(swep, "Launcher")) then
-        special = "\nНазначение: отдельный гранатомётный модуль."
+    local startingMags = tonumber(GetInheritedField(swep, "StartingMags"))
+    local fireModes = GetInheritedField(swep, "FireModes") or {}
+    local modeNames = {safe = "предохранитель", semi = "одиночный", auto = "автоматический", burst = "очередь"}
+    local readableModes = {}
+    for _, mode in ipairs(fireModes) do
+        readableModes[#readableModes + 1] = modeNames[mode] or tostring(mode)
     end
 
-    return name .. " — огнестрельное оружие из комплекта IWP.\nКалибр по конфигурации SWEP: "
-        .. calibre .. ".\nВнутренний тип боеприпаса GMod: " .. ammo
-        .. ".\nЁмкость по конфигурации: " .. tostring(clip) .. "."
-        .. special .. "\nМасса без боеприпасов: " .. string.format("%.2f кг", mass / 1000)
+    local special = {}
+    if (GetInheritedField(swep, "BeltLinkBones")) then
+        special[#special + 1] = "Питание: ленточное."
+    elseif (GetInheritedField(swep, "OpenChambers")) then
+        special[#special + 1] = "Конструкция: открывающиеся патронники / поштучное снаряжение."
+    elseif (GetInheritedField(swep, "ChamberRound") == true) then
+        special[#special + 1] = "Предусмотрен отдельный патрон в патроннике."
+    end
+
+    if (GetInheritedField(swep, "Launcher")) then
+        special[#special + 1] = "Платформа: отдельный гранатомёт."
+    end
+
+    local capacity = clip > 0 and tostring(clip) or "неприменимо"
+    local description = name .. " — огнестрельное оружие из комплекта IWP.\n"
+        .. "Калибр по конфигурации SWEP: " .. tostring(calibre) .. ".\n"
+        .. "Внутренний идентификатор боеприпаса GMod: " .. ammo .. ".\n"
+        .. "Ёмкость по конфигурации: " .. capacity .. "."
+
+    if (startingMags) then
+        description = description .. "\nНачальный запас магазинов/подач SWEP: " .. startingMags .. "."
+    end
+    if (#readableModes > 0) then
+        description = description .. "\nРежимы огня: " .. table.concat(readableModes, ", ") .. "."
+    end
+    if (#special > 0) then
+        description = description .. "\n" .. table.concat(special, "\n")
+    end
+
+    return description .. "\nМасса без боеприпасов: " .. massText
 end
 
 local function RegisterIWPWeapon(className, swep)
@@ -176,7 +282,7 @@ local function RegisterIWPWeapon(className, swep)
     end
 
     local mass, massSource = GetMass(className, swep, kind)
-    item.name = swep.PrintName or shortName
+    item.name = I.LocalizedNames[className] or swep.PrintName or shortName
     item.description = GetDescription(className, swep, kind, mass)
     item.model = GetInheritedField(swep, "WorldModel") or "models/weapons/w_pistol.mdl"
     item.class = className
