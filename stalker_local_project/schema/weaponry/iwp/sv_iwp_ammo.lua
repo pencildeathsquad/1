@@ -17,7 +17,7 @@ end
 local function SetAmmoAttachment(weapon, attachmentID)
     if (!IsValid(weapon) or !isfunction(weapon.SetAttData)) then return false end
 
-    local slots = weapon.AttachmentSlots or {}
+    local slots = isfunction(weapon.GetAttachmentSlots) and weapon:GetAttachmentSlots() or weapon.AttachmentSlots or {}
     local ammoSlot = slots.ammo
     if (!istable(ammoSlot)) then return false end
 
@@ -129,6 +129,12 @@ function I.LoadAmmoBox(boxItem)
 
     local ok, accepted = pcall(weapon.AddSpareRounds, weapon, rounds)
     if (!ok) then
+        if (isstring(oldMagData) and isfunction(weapon.SetMagData)) then
+            weapon:SetMagData(oldMagData)
+        else
+            weapon:SetMags(oldMags)
+        end
+        weapon:SetClip1(oldClip)
         weapon:SetAttData(oldAttData)
         ErrorNoHalt("[SLP IWP Ammo] AddSpareRounds failed for " .. weapon:GetClass() .. ": " .. tostring(accepted) .. "\n")
         client:Notify("Ошибка загрузки. Коробка и оружие не изменены.")
