@@ -1,19 +1,21 @@
 AddCSLuaFile()
+DEFINE_BASECLASS("weapon_sand_base")
 
--- The physical PDA is deliberately independent from SandStorm's weapon/device
--- base. SandStorm's base supplies its own tools/context interface; this device
--- must display only the SLP field terminal.
-SWEP.Base           = "weapon_base"
-SWEP.PrintName      = "ПДА"
+SWEP.Base           = "weapon_sand_base"
+SWEP.PrintName      = "PDA"
 SWEP.Author         = "rtx"
 SWEP.Purpose        = "Персональный полевой информационный терминал сталкера. Служит для связи, получения сводок, просмотра данных и ведения личного архива."
-SWEP.Instructions   = "Нажмите ПКМ, чтобы открыть экран ПДА. Повторное нажатие убирает экран."
+SWEP.Instructions   = "Нажмите ПКМ, чтобы поднять экран ПДА. Повторное нажатие опускает устройство."
 SWEP.Category       = "S.T.A.L.K.E.R."
+SWEP.SubCategory    = "Снаряжение"
 SWEP.Spawnable      = true
-SWEP.AdminOnly      = false
-SWEP.UseHands       = true
+SWEP.NoMagCheck     = true
+
 SWEP.ViewModel      = "models/weapons/v_iwp_pda.mdl"
 SWEP.WorldModel     = "models/weapons/w_iwp_pda.mdl"
+SWEP.UseHands       = true
+SWEP.HandScaleMul   = 1
+SWEP.NoHandScale    = true
 SWEP.ViewModelFOV   = 75
 SWEP.HoldType       = "slam"
 SWEP.Slot           = 5
@@ -22,70 +24,85 @@ SWEP.DrawCrosshair  = false
 SWEP.AutoSwitchTo   = false
 SWEP.AutoSwitchFrom = false
 
-SWEP.Primary.ClipSize = -1
+SWEP.Primary.ClipSize    = -1
 SWEP.Primary.DefaultClip = -1
-SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "none"
-SWEP.Secondary.ClipSize = -1
-SWEP.Secondary.DefaultClip = -1
-SWEP.Secondary.Automatic = false
-SWEP.Secondary.Ammo = "none"
+SWEP.Primary.Automatic   = false
+SWEP.Primary.Ammo        = "none"
 
-sound.Add({ name = "IWP.pda.draw", channel = CHAN_ITEM, volume = 1, level = 65,
-    sound = { "iwp/pda/draw_1.ogg", "iwp/pda/draw_2.ogg", "iwp/pda/draw_3.ogg" } })
+SWEP.FireModes       = { "semi" }
+SWEP.DefaultFireMode = "semi"
+SWEP.ChamberRound    = false
+SWEP.ShellModel      = ""
+SWEP.StartingMags    = 0
+SWEP.IdleFidgetTime  = 0
+SWEP.HolsterSound    = "SandSwep.SS.Holster_Sidearm_1p"
+SWEP.SprintPos       = Vector(1, -2, -3)
+SWEP.SprintAng       = Angle(-12, 20, -8)
+SWEP.CameraAnimScale = 0.5
 
-function SWEP:Initialize()
-    self:SetHoldType("slam")
-    if SERVER then self:SetNW2Bool("SLP_PDA_Aiming", false) end
+SWEP.AimTime         = 0.3
+SWEP.AimInSound      = nil
+SWEP.AimOutSound     = nil
+SWEP.Sights          = { { Name = "SCREEN", Pos = Vector(0, 0, 0), Ang = Angle(0, 0, 0), Zoom = 1, ViewModelFOV = 24.488 } }
+
+sound.Add({ name = "IWP.pda.draw", channel = CHAN_ITEM, volume = 1, level = 65, sound = { "iwp/pda/draw_1.ogg", "iwp/pda/draw_2.ogg", "iwp/pda/draw_3.ogg" } })
+
+function SWEP:GetAnimEntry(name)
+    self.Clips = self.Clips or {}
+    self.Clips[name] = self.Clips[name] or { Seq = name }
+    return self.Clips[name]
 end
 
-function SWEP:GetAiming()
-    return self:GetNW2Bool("SLP_PDA_Aiming", false)
-end
+function SWEP:CountCharges() return "" end
+function SWEP:GetMagSize() return 1 end
+function SWEP:GetRoundsInMag() return 1 end
+function SWEP:GetMags() return {} end
+function SWEP:IsChambered() return true end
+function SWEP:IsBoltLocked() return false end
+function SWEP:AbsorbReserveAmmo() end
+function SWEP:EquipAmmo() end
+function SWEP:Resupply() end
+function SWEP:CanStartReload() return false end
+function SWEP:WantsAimToggle() return true end
+function SWEP:TogglePointAim() end
+function SWEP:UpdateFocus() end
 
-function SWEP:GetAimProgress()
-    return self:GetAiming() and 1 or 0
-end
+function SWEP:Deploy()
+    self:EmitSound("IWP.pda.draw")
 
-function SWEP:SetAiming(value)
-    if SERVER then self:SetNW2Bool("SLP_PDA_Aiming", value == true) end
+    return BaseClass.Deploy(self)
 end
 
 function SWEP:SetAimState(raised)
-    self:SetAiming(raised)
+    if raised == self:GetAiming() then return end
+
+    BaseClass.SetAimState(self, raised)
+    local name = raised and "aim_in" or "aim_out"
+    self:PlayAnim(name, self:GetAnimLength(name) / self.AimTime)
 end
 
-function SWEP:Deploy()
-    self:SetHoldType("slam")
-    self:EmitSound("IWP.pda.draw")
-    self:SendWeaponAnim(ACT_VM_DRAW)
-    return true
+function SWEP:PlayIdleAnim()
+    if self:GetAiming() then return self:PlayLoopAnim("aim_idle") end
+
+    BaseClass.PlayIdleAnim(self)
 end
 
-function SWEP:Holster()
-    self:SetAiming(false)
-    return true
-end
+function SWEP:StartHolster(wep)
+    local raised = self:GetAimProgress()
+    BaseClass.StartHolster(self, wep)
+    if raised <= 0 then return end
 
-function SWEP:SecondaryAttack()
-    if CurTime() < self:GetNextSecondaryFire() then return end
-    self:SetNextSecondaryFire(CurTime() + 0.3)
-    self:SetAimState(not self:GetAiming())
-    self:SendWeaponAnim(ACT_VM_IDLE)
+    self:SetAimFrom(raised)
+    self:SetAimChangeTime(CurTime())
+    self:PlayAnim("aim_holster")
+    self:SetIdleTime(0)
 end
 
 function SWEP:PrimaryAttack()
-    if not self:GetAiming() or CurTime() < self:GetNextPrimaryFire() then return end
-    self:SetNextPrimaryFire(CurTime() + 0.25)
-    self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
-end
+    if self:GetAimProgress() < 1 or CurTime() < self:GetNextPrimaryFire() then return end
 
-function SWEP:Reload()
-    -- No reload, tools, or context-menu action on the PDA.
-end
-
-function SWEP:Think()
-    -- Intentionally empty; no inherited SandStorm device Think routine.
+    self:PlayAnim("aim_click")
+    self:SetNextPrimaryFire(CurTime() + self:GetAnimLength("aim_click"))
 end
 
 if SERVER then return end
@@ -94,31 +111,33 @@ local screen = Material("models/weapons/iwp/shared/pda_screen")
 local pda, target, shownAt, area, clean, cleanFrame
 local cleanMat = CreateMaterial("iwp_pda_clean", "UnlitGeneric", { ["$basetexture"] = "vgui/white", ["$ignorez"] = 1, ["$vertexcolor"] = 1 })
 
--- Sandbox's C-menu is a separate system from the PDA screen. Block it while
--- this physical device is equipped so it cannot cover or steal input from the
--- field terminal. The hook is conditional and leaves normal gameplay intact.
-hook.Add("ContextMenuOpen", "IWPPda_BlockSandboxContextMenu", function()
+local function IsPhysicalPDACurrentlyHeld()
     local ply = LocalPlayer()
-    if not IsValid(ply) then return end
+    if not IsValid(ply) then return false end
     local weapon = ply:GetActiveWeapon()
-    if IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda" then
-        if IsValid(g_ContextMenu) and g_ContextMenu:IsVisible() then
-            g_ContextMenu:Close()
-        end
-        return false
-    end
+    return IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
+end
+
+-- Prevent the Sandbox context menu from appearing while the physical PDA is active.
+hook.Add("ContextMenuEnabled", "IWPPda_DisableSandboxContextMenu", function()
+    if IsPhysicalPDACurrentlyHeld() then return false end
+end)
+
+hook.Add("ContextMenuOpen", "IWPPda_BlockSandboxContextMenu", function()
+    if IsPhysicalPDACurrentlyHeld() then return false end
 end)
 
 function SWEP:GetViewModelPosition(pos, ang)
-    -- Bring the PDA screen closer to the player's view when RMB raises it.
-    -- Interpolation keeps the transition smooth and avoids a hard snap.
+    local eyePos, eyeAng = Vector(pos), Angle(ang)
     local raised = self:GetAimProgress()
-    local aimPos = pos + ang:Forward() * 5 + ang:Right() * -2 + ang:Up() * 2
-    local aimAng = Angle(ang.p - 8, ang.y, ang.r)
-    return LerpVector(raised, pos, aimPos), LerpAngle(raised, ang, aimAng)
+    pos, ang = BaseClass.GetViewModelPosition(self, pos, ang)
+
+    return LerpVector(raised, pos, eyePos), LerpAngle(raised, ang, eyeAng)
 end
 
 function SWEP:PreDrawViewModel(vm)
+    BaseClass.PreDrawViewModel(self, vm)
+
     local x, y = input.GetCursorPos()
     local move = Vector(x - (self.CursorX or x), (self.CursorY or y) - y)
     self.CursorX, self.CursorY = x, y
@@ -144,23 +163,19 @@ local function CreatePDA()
     pda:SetPos(x, y)
     pda:SetSize(wide, tall)
     pda:SetVisible(false)
-    -- This is only the display surface. The physical model is the outer shell;
-    -- never draw a second PDA case/frame inside its screen.
+    local edge = math.ceil(tall * 0.02)
+    pda:DockPadding(edge, edge, edge, edge)
     pda.Paint = function(_, width, height)
         surface.SetDrawColor(9, 10, 10, 255)
         surface.DrawRect(0, 0, width, height)
     end
-
-    -- The PDA display accepts left-clicks on its embedded controls, but a
-    -- right-click on the empty display surface must never open a VGUI menu.
     pda.OnMousePressed = function(_, code)
         if code == MOUSE_RIGHT then return end
     end
 
-    -- Never show the Sandbox context/tool browser on the PDA.
-    -- The Helix schema can finish loading after this SWEP file, so defer
-    -- attaching the real field terminal until SLP_OpenPDA becomes available.
-    if (isfunction(SLP_OpenPDA)) then
+    -- Keep the physical IWP/Sandstorm device and its native animations.
+    -- Replace only the original Sandbox tools page with the SLP field terminal.
+    if isfunction(SLP_OpenPDA) then
         pda.SLPUIBuilt = true
         SLP_OpenPDA(pda, true)
     else
@@ -190,14 +205,10 @@ local function CreatePDA()
 end
 
 local function SetOpen(open)
-    open = open == true
     if pda.Open == open then return end
 
     pda.Open = open
     if open then
-        -- Make the actual screen panel the input target. Its child VGUI
-        -- controls are laid out in the same screen-space rectangle used by
-        -- the render target, so normal panel hit-testing can reach them.
         pda:SetVisible(true)
         pda:MakePopup()
         pda:MoveToFront()
@@ -219,12 +230,6 @@ hook.Add("Think", "IWPPda_Open", function()
     local held = ply:Alive() and not ply:InVehicle() and IsValid(wep) and wep:GetClass() == "weapon_iwp_pda"
     if held and not IsValid(pda) then CreatePDA() end
     if not IsValid(pda) then return end
-
-    if (held and pda.SLPWaitingForSLP and isfunction(SLP_OpenPDA)) then
-        pda.SLPWaitingForSLP = nil
-        pda.SLPUIBuilt = true
-        SLP_OpenPDA(pda, true)
-    end
 
     if held and not pda:IsVisible() then shownAt = CurTime() end
     pda:SetVisible(held)
@@ -285,9 +290,7 @@ hook.Add("PostRenderVGUI", "IWPPda_Draw", function()
     render.PopRenderTarget()
 end)
 
--- Let the embedded VGUI receive real mouse input. Converting mouse buttons
--- into weapon attacks caused RMB to invoke SecondaryAttack again and close
--- the raised PDA as soon as the player tried to interact with its screen.
+
 
 hook.Add("OnTextEntryGetFocus", "IWPPda_Keyboard", function(entry)
     if IsValid(pda) and entry:HasParent(pda) then pda:SetKeyboardInputEnabled(true) end
