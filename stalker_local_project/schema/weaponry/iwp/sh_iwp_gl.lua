@@ -8,26 +8,39 @@ local I = Schema.IWP
 function I.GetUnderbarrelFeed(weapon)
     if (!IsValid(weapon)) then return nil end
 
-    local cfg = isfunction(weapon.GetGLConfig) and weapon:GetGLConfig() or nil
     local haystack = ""
-
-    if (istable(cfg)) then
-        -- SandStorm forks expose the projectile identity under different keys.
-        -- Serializing the complete config catches Model, Ammo, Projectile and
-        -- nested launcher metadata without depending on one addon revision.
-        local encoded = util.TableToJSON(cfg, false)
-        haystack = string.lower(tostring(encoded or ""))
+    local function Append(value)
+        if (istable(value)) then
+            haystack = haystack .. " " .. string.lower(tostring(util.TableToJSON(value, false) or ""))
+        elseif (isstring(value) or isnumber(value)) then
+            haystack = haystack .. " " .. string.lower(tostring(value))
+        end
     end
 
-    if (isfunction(weapon.GetAttData)) then
-        haystack = haystack .. " " .. string.lower(tostring(weapon:GetAttData() or ""))
+    -- Read both the runtime GL config and the actual selected attachment
+    -- definitions. On M4A1 the M203 launcher ID/model may live only in the
+    -- attachment definition, not in GetGLConfig()'s returned table.
+    if (isfunction(weapon.GetGLConfig)) then Append(weapon:GetGLConfig()) end
+
+    local attData = isfunction(weapon.GetAttData) and weapon:GetAttData() or ""
+    Append(attData)
+    for token in string.gmatch(tostring(attData or ""), "[^;]+") do
+        local _, attachmentID = string.match(token, "^([%w_]+)=([%w_]+)$")
+        local definition = attachmentID and SandSwep and SandSwep.Attachments
+            and SandSwep.Attachments[attachmentID]
+        if (istable(definition)) then
+            Append(definition)
+            Append(definition.GL)
+            Append(definition.Name)
+            Append(definition.PrintName)
+        end
     end
 
-    -- Launcher models are sometimes named after the mounting system,
-    -- not the projectile. M203-family launchers use M433; GP-25-family
-    -- launchers use VOG-25 in this project.
-    if (string.find(haystack, "m433", 1, true) or string.find(haystack, "m203", 1, true)) then
-        return "underbarrel_m433"
+    -- Keep ammunition identities separate: original STALKER M209 belongs to
+    -- the M203 launcher; M433 HEDP remains its own 40 mm IWP ammunition type.
+    if (string.find(haystack, "m433", 1, true)) then return "underbarrel_m433" end
+    if (string.find(haystack, "m209", 1, true) or string.find(haystack, "m203", 1, true)) then
+        return "underbarrel_m209"
     end
     if (string.find(haystack, "vog25", 1, true) or string.find(haystack, "vog_25", 1, true)
         or string.find(haystack, "vog-25", 1, true)
