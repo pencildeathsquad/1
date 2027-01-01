@@ -253,11 +253,15 @@ end
 
 local rightMouseWasDown = false
 
-hook.Add("Think", "IWPPda_Open", function()
-    local rightMouseDown = input.IsMouseDown(MOUSE_RIGHT)
-    local rightMousePressed = rightMouseDown and not rightMouseWasDown
-    rightMouseWasDown = rightMouseDown
+hook.Add("PlayerBindPress", "IWPPda_SecondaryToggle", function(ply, bind, pressed)
+    if ply ~= LocalPlayer() or bind ~= "+attack2" or not pressed then return end
+    if not IsPhysicalPDACurrentlyHeld() then return end
+    net.Start("SLP_IWP_PDA_Toggle")
+    net.SendToServer()
+    return true
+end)
 
+hook.Add("Think", "IWPPda_Open", function()
     local ply = LocalPlayer()
     if not IsValid(ply) then return end
 
@@ -275,20 +279,11 @@ hook.Add("Think", "IWPPda_Open", function()
         SLP_OpenPDA(pda, true)
     end
 
-    -- RMB is the physical PDA's lower/raise control. While its screen is open,
-    -- consume the next RMB press and ask the server to play the native lowering animation.
-    if not held or not wep:GetAiming() then
-        pda.SLPCloseRequested = nil
-    elseif pda.Open and rightMousePressed and not pda.SLPCloseRequested then
-        pda.SLPCloseRequested = true
-        SetOpen(false)
-        net.Start("SLP_IWP_PDA_Close")
-        net.SendToServer()
-    end
+    if held and not wep:GetAiming() then pda.SLPCloseRequested = nil end
 
     if held and not pda:IsVisible() then shownAt = CurTime() end
     pda:SetVisible(held)
-    local shouldOpen = held and wep:GetAiming() and wep:GetAimProgress() >= 1 and not pda.SLPCloseRequested
+    local shouldOpen = held and wep:GetAiming() and wep:GetAimProgress() >= 1
     SetOpen(shouldOpen)
     pda.OnScreen = not pda.Open or not ply:ShouldDrawLocalPlayer()
     pda:SetPaintedManually(pda.OnScreen)
