@@ -22,7 +22,7 @@ local function SafeCall(entity, method)
 end
 
 function I.CaptureWeapon(weapon)
-    if (!IsValid(weapon) or !weapon.IsSandSwep) then return nil, "not_sandswep" end
+    if (!IsValid(weapon) or !isfunction(weapon.GetMags) or !isfunction(weapon.SetMags)\n        or !isfunction(weapon.GetAttData)) then return nil, "not_sandswep" end
 
     local state = {
         version = I.STATE_VERSION,
@@ -57,7 +57,7 @@ function I.CaptureWeapon(weapon)
 end
 
 function I.RestoreWeapon(weapon, state)
-    if (!IsValid(weapon) or !weapon.IsSandSwep or !istable(state)) then
+    if (!IsValid(weapon) or !isfunction(weapon.SetMags) or !isfunction(weapon.SetAttData) or !istable(state)) then
         return false, "invalid_weapon_or_state"
     end
 
