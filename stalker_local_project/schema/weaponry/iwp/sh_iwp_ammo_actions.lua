@@ -117,6 +117,8 @@ local function GetLoadWeapon(client, spec)
     return nil
 end
 
+I.GetLoadWeaponForAmmo = GetLoadWeapon
+
 local function CanLoadIWP(boxItem, client, spec)
     if (!IsValid(client) or !client:GetCharacter() or !spec) then return false end
 
