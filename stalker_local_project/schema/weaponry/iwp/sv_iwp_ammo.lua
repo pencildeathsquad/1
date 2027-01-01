@@ -56,6 +56,7 @@ local function SetAmmoAttachment(weapon, attachmentID)
 end
 
 local function IsWeaponBusy(weapon)
+    if (weapon.SLPAmmoUnloadPending) then return true end
     if (isfunction(weapon.IsReloading) and weapon:IsReloading()) then return true end
     if (isfunction(weapon.GetReloadStage) and weapon:GetReloadStage() != 0) then return true end
     if (isfunction(weapon.IsGLReloading) and weapon:IsGLReloading()) then return true end
@@ -316,6 +317,11 @@ function I.UnloadWeaponAmmo(item)
         return false
     end
 
+    if (ammoItem.width != 1 or ammoItem.height != 1) then
+        client:Notify("Автоматическая разрядка поддерживает только коробки размером 1×1.")
+        return false
+    end
+
     local clip = math.max(0, math.floor(tonumber(weapon:Clip1()) or 0))
     local oldMags = table.Copy(weapon:GetMags())
     local spare = math.max(0, math.floor(tonumber(weapon:GetSpareRounds()) or 0))
@@ -374,8 +380,7 @@ function I.UnloadWeaponAmmo(item)
     weapon.SLPAmmoUnloadPending = true
 
     local function ReleaseUnusedReservations()
-        for index = transaction.nextIndex, #reservedSlots do
-            local slot = reservedSlots[index]
+        for _, slot in ipairs(reservedSlots) do
             local target = slot.inventory
             if (target.slots[slot.x] and target.slots[slot.x][slot.y] == true) then
                 target.slots[slot.x][slot.y] = nil
@@ -514,6 +519,11 @@ function I.UnloadWeaponAmmo(item)
     end
 
     CreateNextBox()
+    timer.Simple(20, function()
+        if (!transaction.finished) then
+            AbortTransaction("тайм-аут сохранения коробки")
+        end
+    end)
     return false
 end
 
