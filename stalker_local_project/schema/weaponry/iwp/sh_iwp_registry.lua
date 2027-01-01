@@ -200,7 +200,7 @@ local function RegisterIWPWeapon(className, swep)
             return false
         end,
         OnCanRun = function(self)
-            return SERVER and IsValid(self.player) and !IsValid(self.entity)
+            return IsValid(self.player) and !IsValid(self.entity)
                 and !self:GetData("equip", false)
         end
     }
@@ -238,8 +238,8 @@ local function RegisterIWPWeapon(className, swep)
     }
 
     if (CLIENT) then
-        function item:PaintOver(panel, w, h)
-            if (self:GetData("equip", false)) then
+        function item.PaintOver(panel, itemTable, w, h)
+            if (istable(itemTable) and itemTable.GetData and itemTable:GetData("equip", false)) then
                 surface.SetDrawColor(170, 190, 145, 210)
                 surface.DrawOutlinedRect(2, 2, w - 4, h - 4, 2)
             end
