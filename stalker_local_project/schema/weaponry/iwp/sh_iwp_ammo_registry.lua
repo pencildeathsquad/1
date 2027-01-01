@@ -36,6 +36,10 @@ I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
     ["9x19"] = "fmj",
     ["9x39"] = "pab9",
     ["338lapua"] = "lapua",
+    ["300wm"] = "300wm",
+    ["44mag"] = "44mag",
+    ["50ae"] = "50ae",
+    ["9x21"] = "9x21",
     ["40x46"] = "he",
     ["launcher_vog25"] = "vog25",
     ["launcher_og7b"] = "og7b",
@@ -83,7 +87,11 @@ local BOXES = {
     ammo_9x19_pbp = {calibre = "9x19", variant = "pbp", label = "9×19 мм ПБП"},
     ammo_9x39_ap = {calibre = "9x39", variant = "sp6", label = "9×39 мм СП-6"},
     ammo_9x39_pab9 = {calibre = "9x39", variant = "pab9", label = "9×39 мм ПАБ-9"},
-    ammo_magnum_300 = {calibre = "338lapua", variant = "lapua", label = ".338 Lapua Magnum"}
+    ammo_magnum_300 = {calibre = "338lapua", variant = "lapua", label = ".338 Lapua Magnum"},
+    ammo_300wm = {calibre = "300wm", variant = "300wm", label = ".300 Winchester Magnum"},
+    ammo_44mag = {calibre = "44mag", variant = "44mag", label = ".44 Magnum"},
+    ammo_50ae = {calibre = "50ae", variant = "50ae", label = ".50 Action Express"},
+    ammo_9x21 = {calibre = "9x21", variant = "9x21", label = "9×21 мм IMI"}
 }
 
 local CALIBRE_ALIASES = {
