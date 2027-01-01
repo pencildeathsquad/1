@@ -18,6 +18,12 @@ local function SetAmmoAttachment(weapon, attachmentID)
     if (!IsValid(weapon) or !isfunction(weapon.SetAttData)) then return false end
 
     local slots = isfunction(weapon.GetAttachmentSlots) and weapon:GetAttachmentSlots() or weapon.AttachmentSlots or {}
+    if (!istable(slots) or !istable(slots.ammo)) then
+        local stored = weapons.GetStored(weapon:GetClass())
+        if (istable(stored) and istable(stored.AttachmentSlots)) then
+            slots = stored.AttachmentSlots
+        end
+    end
     local ammoSlot = slots.ammo
     if (!istable(ammoSlot)) then return false end
 
