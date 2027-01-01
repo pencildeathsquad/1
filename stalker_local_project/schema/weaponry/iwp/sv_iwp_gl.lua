@@ -163,6 +163,29 @@ if (istable(base)) then
     base.UpdateGLState = function(self)
         return I.UpdateUnderbarrelGLState(self)
     end
+
+    -- FireGL decrements Clip2 directly. Persist that transition immediately so
+    -- a fired round cannot reappear after a weapon strip or server restart.
+    local sandBase = weapons.GetStored(base.Base or "weapon_sand_base")
+    local originalFireGL = base.FireGL or (istable(sandBase) and sandBase.FireGL)
+    if (isfunction(originalFireGL)) then
+        base.FireGL = function(self, ...)
+            local before = math.max(0, math.floor(tonumber(self:Clip2()) or 0))
+            local resultA, resultB, resultC = originalFireGL(self, ...)
+            if (before > self:Clip2() and SERVER) then
+                local item = self.ixItem
+                if (item and item.isIWP) then
+                    item:SetData("iwpGLLoadedFeed", nil)
+                    self.SLPGLLoadedFeed = nil
+                    local saved, err = I.SaveItemState(item, self)
+                    if (!saved) then
+                        ErrorNoHalt("[SLP IWP GL] Fired round state save failed: " .. tostring(err) .. "\\n")
+                    end
+                end
+            end
+            return resultA, resultB, resultC
+        end
+    end
 end
 
 function I.LoadUnderbarrelAmmoBox(boxItem)
