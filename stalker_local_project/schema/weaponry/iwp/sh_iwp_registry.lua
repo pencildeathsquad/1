@@ -476,6 +476,84 @@ local function GetDescription(className, swep, kind, mass)
     return description .. "\nМасса без боеприпасов: " .. massText
 end
 
+
+local function InstallGroundActions(item)
+    -- Keep Helix's native take key present, but route world interaction through
+    -- the explicit SLP menu so Take/Equip behave like the Anomaly arsenal.
+    item.functions = item.functions or {}
+    item.functions.take = {
+        name = "take",
+        OnCanRun = function(self) return false end
+    }
+
+    item.functions.SLP_1_Take = {
+        name = "Взять",
+        tip = "Поместить предмет в инвентарь",
+        icon = "icon16/box.png",
+        OnRun = function(self)
+            local client = self.player
+            local character = IsValid(client) and client:GetCharacter()
+            if (!character) then return false end
+
+            local success, err = self:Transfer(character:GetInventory():GetID(), nil, nil, client)
+            if (!success) then
+                client:NotifyLocalized(err or "unknownError")
+                return false
+            end
+
+            client:EmitSound("npc/zombie/foot_slide" .. math.random(1, 3) .. ".wav", 75, math.random(90, 120), 1)
+            return true
+        end,
+        OnCanRun = function(self)
+            return IsValid(self.entity) and IsValid(self.player) and self.player:GetCharacter() != nil
+        end
+    }
+
+    item.functions.SLP_2_Equip = {
+        name = "Экипировать",
+        tip = "Поместить предмет в активный слот",
+        icon = "icon16/gun.png",
+        OnRun = function(self)
+            local client = self.player
+            local character = IsValid(client) and client:GetCharacter()
+            if (!character) then return false end
+
+            local inventory = character:GetInventory()
+            local itemID = self.id
+            local success, err = self:Transfer(inventory:GetID(), nil, nil, client)
+            if (!success) then
+                client:NotifyLocalized(err or "unknownError")
+                return false
+            end
+
+            timer.Simple(0, function()
+                if (!IsValid(client) or !client:GetCharacter()) then return end
+                local inventoryItem = ix.item.instances[itemID]
+                if (!inventoryItem) then
+                    client:Notify("Предмет перемещён в инвентарь, но экземпляр не найден для экипировки.")
+                    return
+                end
+
+                if (hook.Run("CanPlayerEquipItem", client, inventoryItem) == false) then
+                    client:Notify("Предмет помещён в инвентарь, но экипировка запрещена текущими правилами.")
+                    return
+                end
+
+                inventoryItem:Equip(client)
+                if (inventoryItem:GetData("equip", false) != true) then
+                    client:Notify("Предмет помещён в инвентарь, но экипировать его не удалось.")
+                end
+            end)
+
+            client:EmitSound("npc/zombie/foot_slide" .. math.random(1, 3) .. ".wav", 75, math.random(90, 120), 1)
+            return true
+        end,
+        OnCanRun = function(self)
+            return IsValid(self.entity) and IsValid(self.player) and self.player:GetCharacter() != nil
+        end
+    }
+end
+
 local function RegisterIWPWeapon(className, swep)
     local kind = GetKind(className, swep)
     local shortName = string.gsub(className, "^weapon_iwp_", "")
@@ -669,6 +747,8 @@ local function RegisterIWPWeapon(className, swep)
         end
     }
 
+    InstallGroundActions(item)
+
     if (CLIENT) then
         function item.PaintOver(panel, itemTable, w, h)
             if (istable(itemTable) and itemTable.GetData and itemTable:GetData("equip", false)) then
@@ -763,4 +843,79 @@ if (SERVER and ix.command) then
             return "Предмет IWP создан: " .. uniqueID
         end
     })
+end
+
+
+-- Sandbox weapon spawns are converted into Helix item entities. A newly
+-- created item has no saved state; EquipItem therefore initializes firearms empty.
+if (SERVER) then
+    local function ConvertSpawnedIWP(client, entity, uniqueID)
+        if (!IsValid(entity) or !uniqueID) then return end
+        local position = entity:GetPos()
+        local angles = entity:GetAngles()
+
+        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(position)
+                itemEntity:SetAngles(angles)
+                itemEntity:SetCreator(client)
+            end
+            if (IsValid(entity)) then entity:Remove() end
+        end, angles)
+    end
+
+    hook.Add("PlayerSpawnedSWEP", "SLP_IWPConvertSpawnedSWEP", function(client, entity)
+        if (!IsValid(entity)) then return end
+        local uniqueID = I.Weapons and I.Weapons[entity:GetClass()]
+        if (uniqueID) then ConvertSpawnedIWP(client, entity, uniqueID) end
+    end)
+
+    hook.Add("PlayerGiveSWEP", "SLP_IWPConvertQMenuWeapon", function(client, className)
+        local uniqueID = I.Weapons and I.Weapons[className]
+        if (!uniqueID or !IsValid(client)) then return end
+
+        local alreadyOwned = client:HasWeapon(className)
+        local previousWeapon = client:GetActiveWeapon()
+        local definition = weapons.GetStored(className)
+        local ammoBuckets = {}
+
+        local function SaveAmmoBucket(ammoName)
+            if (!isstring(ammoName) or ammoName == "none") then return end
+            local ammoID = game.GetAmmoID(ammoName)
+            if (ammoID == nil or ammoID < 0 or ammoBuckets[ammoID] != nil) then return end
+            ammoBuckets[ammoID] = client:GetAmmoCount(ammoID)
+        end
+
+        SaveAmmoBucket(definition and definition.Primary and definition.Primary.Ammo)
+        SaveAmmoBucket(definition and definition.Secondary and definition.Secondary.Ammo)
+
+        local trace = client:GetEyeTraceNoCursor()
+        local position
+        if (trace.Hit and !trace.HitSky) then
+            position = trace.HitPos + trace.HitNormal * 24
+        else
+            position = client:GetPos() + client:GetForward() * 48 + Vector(0, 0, 12)
+        end
+
+        ix.item.Spawn(uniqueID, position, function(item, itemEntity)
+            if (IsValid(itemEntity)) then
+                itemEntity:SetPos(position)
+                itemEntity:SetAngles(Angle(0, client:EyeAngles().y, 0))
+                itemEntity:SetCreator(client)
+            end
+        end, Angle(0, client:EyeAngles().y, 0))
+
+        timer.Simple(0, function()
+            if (!IsValid(client) or alreadyOwned or !client:HasWeapon(className)) then return end
+            client:StripWeapon(className)
+
+            for ammoID, amount in pairs(ammoBuckets) do
+                client:SetAmmo(amount, ammoID)
+            end
+
+            if (IsValid(previousWeapon) and client:HasWeapon(previousWeapon:GetClass())) then
+                client:SelectWeapon(previousWeapon:GetClass())
+            end
+        end)
+    end)
 end
