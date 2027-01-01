@@ -56,6 +56,11 @@ function I.EquipItem(item, client, noSelect, noSound)
     end
 
     local existing = client:GetWeapon(item.class)
+    if (IsValid(existing) and existing.ixItem == item) then
+        client.carryWeapons[item.weaponCategory] = existing
+        return true
+    end
+
     if (IsValid(existing) and existing.ixItem != item) then
         -- Never strip a weapon that belongs to another item instance: first
         -- resolve that item and serialize it, otherwise abort safely.
