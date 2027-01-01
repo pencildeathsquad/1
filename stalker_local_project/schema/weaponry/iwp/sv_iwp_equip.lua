@@ -133,7 +133,22 @@ function I.EquipItem(item, client, noSelect, noSound)
     item:SetData("equip", true)
     client.carryWeapons[item.weaponCategory] = weapon
 
-    if (!noSelect) then client:SelectWeapon(item.class) end
+    if (!noSelect) then
+        client:SelectWeapon(item.class)
+
+        -- Rarely the engine leaves the player on Helix hands immediately
+        -- after giving the physical PDA. Retry only that failed hands switch;
+        -- never override a deliberate switch to another weapon.
+        if (item.class == "weapon_iwp_pda") then
+            timer.Simple(0.05, function()
+                if (!IsValid(client) or !IsValid(weapon) or weapon.ixItem != item) then return end
+                local active = client:GetActiveWeapon()
+                if (IsValid(active) and (active:GetClass() == "ix_hands" or active:GetClass() == "weapon_fists")) then
+                    client:SelectWeapon(item.class)
+                end
+            end)
+        end
+    end
     if (!noSound) then client:EmitSound(item.useSound or "items/ammo_pickup.wav", 80) end
     return true
 end
