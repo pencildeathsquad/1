@@ -78,41 +78,7 @@ end
 -- Grid geometry: all drawing, hit-testing, preview and item movement use these methods.
 local SLP_INVENTORY = {}
 
--- Keep Helix's native move implementation as the single source of truth for
--- slot bookkeeping, inventory IDs, network transfer and icon ownership.
--- Only correct the final pixel rectangle for the non-uniform artwork grid.
-local ITEM_ICON = vgui.GetControlTable("ixItemIcon")
-if (ITEM_ICON and !ITEM_ICON.SLPOriginalMove) then
-    ITEM_ICON.SLPOriginalMove = ITEM_ICON.Move
-    ITEM_ICON.Move = function(itemPanel, newX, newY, targetInventory, noSend)
-        if (!IsValid(targetInventory) or !isfunction(targetInventory.GetItemRect)) then
-            return ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
-        end
-
-        -- Run Helix's native bookkeeping first. It updates logical grid
-        -- coordinates, slot ownership, inventory IDs and network replication.
-        local result = ITEM_ICON.SLPOriginalMove(itemPanel, newX, newY, targetInventory, noSend)
-        if (!IsValid(itemPanel)) then return result end
-
-        -- OnTransfer can reject a move. Do not visually move the icon unless
-        -- Helix actually accepted the target coordinates; otherwise the icon
-        -- and occupied-slot map diverge and the item becomes un-draggable.
-        if (itemPanel:GetParent() != targetInventory
-            or itemPanel.gridX != newX or itemPanel.gridY != newY) then
-            return result
-        end
-
-        local itemWidth = tonumber(itemPanel.gridW) or 1
-        local itemHeight = tonumber(itemPanel.gridH) or 1
-        local px, py, width, height = targetInventory:GetItemRect(newX, newY, itemWidth, itemHeight)
-        if (px) then
-            itemPanel:SetPos(px, py)
-            itemPanel:SetSize(width, height)
-        end
-
-        return result
-    end
-end
+-- Helix native ixItemIcon:Move is intentionally left untouched.
 
 function SLP_INVENTORY:GetColumnWidth(x)
     return (self.columnWidths and self.columnWidths[x]) or self.cellW
@@ -195,7 +161,7 @@ function SLP_INVENTORY:AddIcon(model, x, y, w, h, skin)
         icon:SetSize(width, height)
     end
 
-    -- The shared ixItemIcon.Move override handles this grid and bag-to-grid moves.
+    -- Native Helix Move remains untouched.
 
     return icon
 end
@@ -429,7 +395,19 @@ local function CreateInventory(container)
                 local sx, sy = self:LocalToScreen(0, 0)
                 self.SLPDragOffsetX, self.SLPDragOffsetY = mx - sx, my - sy
             end
-            return oldPressed(self, code)
+            if (oldPressed) then return oldPressed(self, code) end
+        end
+        local oldDrop = icon.OnDrop
+        icon.OnDrop = function(self, ...)
+            local result = oldDrop(self, ...)
+            if (!IsValid(self)) then return result end
+            local parent = self:GetParent()
+            if (IsValid(parent) and isfunction(parent.GetItemRect)
+                and self.gridX and self.gridY and self.gridW and self.gridH) then
+                local px, py, width, height = parent:GetItemRect(self.gridX, self.gridY, self.gridW, self.gridH)
+                if (px) then self:SetPos(px, py) self:SetSize(width, height) end
+            end
+            return result
         end
     end
 
