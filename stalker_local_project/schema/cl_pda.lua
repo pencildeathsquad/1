@@ -212,28 +212,40 @@ local function MakeLabel(parent,x,y,w,h,text,font,color)
     return l
 end
 
-local function OpenPDA()
-    if IsValid(ix.gui.slpPDA) then
+local function OpenPDA(parent, embedded)
+    embedded = embedded == true and IsValid(parent)
+    if (!embedded and IsValid(ix.gui.slpPDA)) then
         local current = ix.gui.slpPDA
         if current.SLPClose then current:SLPClose() else current:Close() end
         return
     end
-    local frame=vgui.Create("DFrame")
+    local frame = embedded and parent or vgui.Create("DFrame")
     ix.gui.slpPDA=frame
-    -- Physical PDA shell: preserve the device aspect ratio and fit the whole unit on screen.
-    local deviceScale=math.min((ScrW()-32)/1672,(ScrH()-32)/941,0.86)
-    local fw,fh=math.floor(1672*deviceScale),math.floor(941*deviceScale)
-    frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
-    frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0); SLP_PlayPDASound("draw")
-    local screenX,screenY=math.floor(fw*0.205),math.floor(fh*0.171)
-    local screenW,screenH=math.floor(fw*0.565),math.floor(fh*0.655)
+    local fw, fh
+    if (embedded) then
+        fw, fh = frame:GetSize()
+    else
+        -- Standalone shell remains available through /pda.
+        local deviceScale=math.min((ScrW()-32)/1672,(ScrH()-32)/941,0.86)
+        fw,fh=math.floor(1672*deviceScale),math.floor(941*deviceScale)
+        frame:SetSize(fw,fh); frame:Center(); frame:SetTitle(""); frame:ShowCloseButton(false)
+        frame:SetDraggable(false); frame:SetAlpha(0); frame:MakePopup(); frame:AlphaTo(255,.28,0)
+        SLP_PlayPDASound("draw")
+    end
+    local screenX,screenY = embedded and 0 or math.floor(fw*0.205), embedded and 0 or math.floor(fh*0.171)
+    local screenW,screenH = embedded and fw or math.floor(fw*0.565), embedded and fh or math.floor(fh*0.655)
     frame.Paint=function(_,w,h)
-        surface.SetDrawColor(8,11,9,255); surface.DrawRect(screenX,screenY,screenW,screenH)
+        if (embedded) then
+            surface.SetDrawColor(C.bg); surface.DrawRect(0,0,w,h)
+        else
+            surface.SetDrawColor(8,11,9,255); surface.DrawRect(screenX,screenY,screenW,screenH)
+        end
     end
     -- Invisible hitbox aligned with the lower physical side key on the PDA shell.
     local powerX,powerY=math.floor(fw*0.818),math.floor(fh*0.365)
     local powerW,powerH=math.floor(fw*0.047),math.floor(fh*0.052)
     frame.PaintOver=function(_,w,h)
+        if (embedded) then return end
         if not MAT_CASE:IsError() then
             surface.SetMaterial(MAT_CASE)
             surface.SetDrawColor(255,255,255,255)
@@ -263,15 +275,19 @@ local function OpenPDA()
         frame:AlphaTo(0,.14,0,function() if IsValid(frame) then frame:Remove() end end)
     end
     frame.SLPClose=ClosePDA
-    frame.OnKeyCodePressed=function(_,key) if key==KEY_ESCAPE then ClosePDA() end end
+    if (!embedded) then
+        frame.OnKeyCodePressed=function(_,key) if key==KEY_ESCAPE then ClosePDA() end end
+    end
     frame.OnRemove=function() if ix.gui.slpPDA==frame then ix.gui.slpPDA=nil end end
 
-    local close=frame:Add("DButton")
-    close:SetText("")
-    close:SetTooltip("Выключить ПДА")
-    close:SetSize(powerW,powerH); close:SetPos(powerX,powerY)
-    close.Paint=function() end -- invisible clickable area over the physical case button
-    close.DoClick=ClosePDA
+    if (!embedded) then
+        local close=frame:Add("DButton")
+        close:SetText("")
+        close:SetTooltip("Выключить ПДА")
+        close:SetSize(powerW,powerH); close:SetPos(powerX,powerY)
+        close.Paint=function() end
+        close.DoClick=ClosePDA
+    end
 
     -- GAMMA-style top navigation: horizontal tabs with native horizontal scrolling.
     local navX,navY=screenX+12,screenY+34
