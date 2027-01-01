@@ -121,7 +121,7 @@ hook.Add("PlayerDeath", "SLP_IWP_SaveAndStrip", function(client)
             if (IsValid(weapon) and weapon.ixItem == item) then
                 local ok, err = I.SaveItemState(item, weapon)
                 if (!ok) then
-                    ErrorNoHalt("[SLP IWP] Death save failed for " .. tostring(item.class) .. ": " .. tostring(err) .. "\\n")
+                    ErrorNoHalt("[SLP IWP] Death save failed for " .. tostring(item.class) .. ": " .. tostring(err) .. "\n")
                 end
                 weapon.ixItem = nil
                 client:StripWeapon(item.class)
