@@ -220,7 +220,8 @@ local function IsActiveIWP(client)
 end
 
 for ammoType, spec in pairs(I.AmmoBoxMap) do
-    local item = ix.item.list[spec.itemUniqueID]
+    local boxSpec = spec
+    local item = ix.item.list[boxSpec.itemUniqueID]
     if (item and item.functions) then
         for _, functionName in ipairs({"Load", "SLP_2_Load"}) do
             local oldFunction = item.functions[functionName]
