@@ -553,20 +553,25 @@ end
 local function PrintAuditList(client, prefix, values, maxLength)
     maxLength = maxLength or 185
     local line = prefix
+    local hasValue = false
 
     for _, value in ipairs(values or {}) do
-        value = tostring(value)
-        local candidate = line == "" and value or (line .. ", " .. value)
+        value = tostring(value or "")
+        if (value != "") then
+            local candidate = hasValue and (line .. ", " .. value) or (line .. value)
 
-        if (#candidate > maxLength and line != "") then
-            client:ChatPrint(line)
-            line = prefix .. value
-        else
-            line = candidate
+            if (#candidate > maxLength and hasValue) then
+                client:ChatPrint(line)
+                line = prefix .. value
+                hasValue = true
+            else
+                line = candidate
+                hasValue = true
+            end
         end
     end
 
-    if (line != "") then
+    if (hasValue) then
         client:ChatPrint(line)
     end
 end
