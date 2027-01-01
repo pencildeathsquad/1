@@ -759,11 +759,16 @@ SLP_OpenPDA=OpenPDA
 function SLP_TogglePDA()
     local ply = LocalPlayer()
     local weapon = IsValid(ply) and ply:GetActiveWeapon()
-    if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
-        and IsValid(ix.gui.slpPDAEmbedded)) then
-        if (ix.gui.slpPDAEmbedded.SLPRefresh) then ix.gui.slpPDAEmbedded.SLPRefresh() end
+
+    -- If the physical IWP PDA is equipped, never create a second floating
+    -- shell. Its SWEP Think hook creates/refreshes the embedded SLP display.
+    if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda") then
+        if (IsValid(ix.gui.slpPDAEmbedded) and ix.gui.slpPDAEmbedded.SLPRefresh) then
+            ix.gui.slpPDAEmbedded.SLPRefresh()
+        end
         return
     end
+
     OpenPDA()
 end
 
