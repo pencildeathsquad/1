@@ -358,7 +358,7 @@ local function RegisterIWPWeapon(className, swep)
                         attachments = isfunction(weapon.GetAttData) and weapon:GetAttData() or "",
                         extra = {UseEnd = 0, EffectAt = 0}
                     }
-                    ErrorNoHalt("[SLP IWP] Medical state fallback used for " .. weapon:GetClass() .. "\\n")
+                    ErrorNoHalt("[SLP IWP] Medical state fallback used for " .. weapon:GetClass() .. "\n")
                 end
 
                 weapon.ixItem = nil
