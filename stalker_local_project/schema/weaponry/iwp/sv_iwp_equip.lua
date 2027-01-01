@@ -75,13 +75,21 @@ function I.EquipItem(item, client, noSelect, noSound)
     -- its private magazine pool. Temporarily isolate that shared ammo bucket
     -- so one calibre's IWP SWEP cannot consume another weapon's reserve.
     local definition = weapons.GetStored(item.class)
-    local ammoName = definition and definition.Primary and definition.Primary.Ammo
-    local ammoID = isstring(ammoName) and game.GetAmmoID(ammoName) or -1
-    local savedReserve = ammoID and ammoID >= 0 and client:GetAmmoCount(ammoID) or nil
-    if (savedReserve and savedReserve > 0) then client:SetAmmo(0, ammoID) end
+    local reserveBuckets = {}
+    local function IsolateAmmo(ammoName)
+        if (!isstring(ammoName) or ammoName == "none") then return end
+        local ammoID = game.GetAmmoID(ammoName)
+        if (ammoID == nil or ammoID < 0 or reserveBuckets[ammoID] != nil) then return end
+        reserveBuckets[ammoID] = client:GetAmmoCount(ammoID)
+        if (reserveBuckets[ammoID] > 0) then client:SetAmmo(0, ammoID) end
+    end
+    IsolateAmmo(definition and definition.Primary and definition.Primary.Ammo)
+    IsolateAmmo(definition and definition.Secondary and definition.Secondary.Ammo)
 
     local weapon = client:Give(item.class, true)
-    if (savedReserve and savedReserve > 0) then client:SetAmmo(savedReserve, ammoID) end
+    for ammoID, amount in pairs(reserveBuckets) do
+        if (amount > 0) then client:SetAmmo(amount, ammoID) end
+    end
     if (!IsValid(weapon)) then
         ErrorNoHalt("[SLP IWP] Give failed for " .. tostring(item.class) .. "\n")
         return false
