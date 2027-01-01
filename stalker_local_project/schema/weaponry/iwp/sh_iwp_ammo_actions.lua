@@ -152,6 +152,7 @@ end
 
 -- Preserve the original Anomaly reserve-ammo action for non-IWP weapons.
 for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
+    local boxSpec = spec
     local item = ix.item.list[uniqueID]
     if (item) then
         item.functions = item.functions or {}
@@ -165,7 +166,7 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                 local client = self.player
                 if (!IsValid(client) or !client:GetCharacter()) then return false end
 
-                local weapon = GetLoadWeapon(client, spec)
+                local weapon = GetLoadWeapon(client, boxSpec)
                 if (!IsValid(weapon)) then
                     if (legacyAction and isfunction(legacyAction.OnRun)) then
                         return legacyAction.OnRun(self)
@@ -221,7 +222,7 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                     return true
                 end
 
-                if (!CanLoadIWP(self, client, spec)) then
+                if (!CanLoadIWP(self, client, boxSpec)) then
                     client:Notify("Эта коробка не подходит к оружию в руках.")
                     return false
                 end
@@ -232,9 +233,9 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                 local client = self.player
                 if (!IsValid(client) or !client:GetCharacter()) then return false end
 
-                local weapon = GetLoadWeapon(client, spec)
+                local weapon = GetLoadWeapon(client, boxSpec)
                 if (IsValid(weapon)) then
-                    return CanLoadIWP(self, client, spec)
+                    return CanLoadIWP(self, client, boxSpec)
                 end
 
                 -- Do not fall through to Anomaly's generic GiveAmmo action
