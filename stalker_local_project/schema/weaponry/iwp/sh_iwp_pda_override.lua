@@ -290,6 +290,20 @@ hook.Add("PlayerBindPress", "IWPPda_CloseOnSingleRMB", function(ply, bind, press
     end
 end)
 
+-- VGUI owns the mouse while the physical PDA screen is open, so the RMB
+-- may never reach +attack2. This hook receives presses on child controls too.
+hook.Add("VGUIMousePressed", "IWPPda_CloseFromVGUI", function(panel, mouseCode)
+    if (mouseCode ~= MOUSE_RIGHT or not IsValid(pda) or not pda.Open) then return end
+    local ply = LocalPlayer()
+    if (!IsValid(ply)) then return end
+    local weapon = ply:GetActiveWeapon()
+    if (!IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda"
+        or !isfunction(weapon.GetAiming) or !weapon:GetAiming()) then return end
+
+    RequestLowerPhysicalPDA()
+    return true
+end)
+
 hook.Add("Think", "IWPPda_Open", function()
 
     local ply = LocalPlayer()
