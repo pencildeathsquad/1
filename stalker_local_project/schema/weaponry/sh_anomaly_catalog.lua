@@ -415,7 +415,7 @@ for _, entry in ipairs(AMMO) do
 end
 
 if (ammoCount != 50) then
-    ErrorNoHalt("[SLP Arsenal] Expected 49 Anomaly ammo items, registered " .. ammoCount .. ".\n")
+    ErrorNoHalt("[SLP Arsenal] Expected 50 Anomaly ammo items, registered " .. ammoCount .. ".\n")
 else
     print("[SLP Arsenal] Registered " .. ammoCount .. " Anomaly ammunition items.")
 end
