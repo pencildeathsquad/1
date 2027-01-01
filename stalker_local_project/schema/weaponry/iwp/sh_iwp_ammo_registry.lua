@@ -179,3 +179,41 @@ I.AmmoAudit = {
 
 print("[SLP IWP Ammo] Registered " .. mappedBoxes .. " Anomaly box variants; "
     .. compatibleCount .. " IWP classes have exact calibre matches.")
+
+
+-- Client-visible inventory action. The server revalidates every condition in
+-- I.LoadAmmoBox before changing the weapon or consuming any rounds.
+for ammoType, spec in pairs(I.AmmoBoxMap) do
+    local item = ix.item.list[spec.itemUniqueID]
+    if (item) then
+        item.functions = item.functions or {}
+        item.functions.LoadIWP = {
+            name = "Зарядить IWP",
+            tip = "Передать патроны в запас оружия Sandstorm",
+            icon = "icon16/add.png",
+            OnRun = function(self)
+                if (Schema.IWP and isfunction(Schema.IWP.LoadAmmoBox)) then
+                    return Schema.IWP.LoadAmmoBox(self)
+                end
+                if (IsValid(self.player)) then
+                    self.player:Notify("Система боеприпасов IWP пока недоступна.")
+                end
+                return false
+            end,
+            OnCanRun = function(self)
+                local client = self.player
+                if (!IsValid(client) or !client:GetCharacter() or IsValid(self.entity)) then return false end
+
+                local rounds = math.max(0, math.floor(tonumber(self:GetData("rounds", self.ammoAmount)) or 0))
+                if (rounds <= 0) then return false end
+
+                local weapon = client:GetActiveWeapon()
+                if (!IsValid(weapon)) then return false end
+
+                local info = I.WeaponInfo[weapon:GetClass()]
+                return info != nil and info.kind == "firearm" and !info.launcher
+                    and info.calibre == spec.calibre
+            end
+        }
+    end
+end
