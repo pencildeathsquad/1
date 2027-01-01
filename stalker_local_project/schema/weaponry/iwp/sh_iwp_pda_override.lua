@@ -199,7 +199,10 @@ local function CreatePDA()
         surface.DrawRect(0, 0, width, height)
     end
     pda.OnMousePressed = function(_, code)
-        if code == MOUSE_RIGHT then return end
+        if code == MOUSE_RIGHT and RequestLowerPhysicalPDA then
+            RequestLowerPhysicalPDA()
+            return true
+        end
     end
 
     -- Keep the physical IWP/Sandstorm device and its native animations.
@@ -251,12 +254,38 @@ local function SetOpen(open)
     pda:SetKeyboardInputEnabled(false)
 end
 
-local rightMouseWasDown = false
+-- One authoritative close path is shared by the VGUI mouse event and the
+-- engine's +attack2 bind. This avoids depending on a polled mouse edge while
+-- the render-target panel owns the screen clicker.
+function RequestLowerPhysicalPDA()
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return false end
+    local weapon = ply:GetActiveWeapon()
+    if not IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda" then return false end
+    if not isfunction(weapon.GetAiming) or not weapon:GetAiming() then return false end
+    if IsValid(pda) and pda.SLPCloseRequested then return true end
+
+    if IsValid(pda) then
+        pda.SLPCloseRequested = true
+        SetOpen(false)
+    end
+
+    net.Start("SLP_IWP_PDA_Close")
+    net.SendToServer()
+    return true
+end
+
+hook.Add("PlayerBindPress", "IWPPda_CloseOnSingleRMB", function(ply, bind, pressed)
+    if ply ~= LocalPlayer() or not pressed or bind ~= "+attack2" then return end
+    local weapon = ply:GetActiveWeapon()
+    if IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
+        and isfunction(weapon.GetAiming) and weapon:GetAiming() then
+        RequestLowerPhysicalPDA()
+        return true
+    end
+end)
 
 hook.Add("Think", "IWPPda_Open", function()
-    local rightMouseDown = input.IsMouseDown(MOUSE_RIGHT)
-    local rightMousePressed = rightMouseDown and not rightMouseWasDown
-    rightMouseWasDown = rightMouseDown
 
     local ply = LocalPlayer()
     if not IsValid(ply) then return end
@@ -275,15 +304,9 @@ hook.Add("Think", "IWPPda_Open", function()
         SLP_OpenPDA(pda, true)
     end
 
-    -- RMB is the physical PDA's lower/raise control. While its screen is open,
-    -- consume the next RMB press and ask the server to play the native lowering animation.
+    -- Re-arm the next raise only after SandStorm confirms that the PDA is lowered.
     if not held or not wep:GetAiming() then
         pda.SLPCloseRequested = nil
-    elseif pda.Open and rightMousePressed and not pda.SLPCloseRequested then
-        pda.SLPCloseRequested = true
-        SetOpen(false)
-        net.Start("SLP_IWP_PDA_Close")
-        net.SendToServer()
     end
 
     if held and not pda:IsVisible() then shownAt = CurTime() end
