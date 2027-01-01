@@ -373,6 +373,39 @@ local function OpenPDA()
             DrawRow(page,48+cw,230,cw-20,"РАНГ",rank and string.upper(rank.name) or "НОВИЧОК",C.accentBright)
             DrawCard(page,22,286,w-44,104,"ТЕКУЩЕЕ МЕСТОПОЛОЖЕНИЕ")
             MakeLabel(page,38,330,w-76,30,string.format("%s   //   X %.0f   Y %.0f   Z %.0f",game.GetMap(),p.x,p.y,p.z),"SLP_PDA_BODY",C.text)
+
+            DrawCard(page,22,402,w-44,86,"АКТИВНОЕ ОРУЖИЕ // IWP")
+            local activeWeapon = LocalPlayer():GetActiveWeapon()
+            local iwp = Schema and Schema.IWP
+            local weaponInfo = IsValid(activeWeapon) and iwp and iwp.WeaponInfo
+                and iwp.WeaponInfo[activeWeapon:GetClass()] or nil
+            local weaponItem = IsValid(activeWeapon) and activeWeapon.ixItem or nil
+            local weaponStatus = page:Add("DPanel")
+            weaponStatus:SetPos(34,438); weaponStatus:SetSize(w-68,42)
+            weaponStatus.Paint = function(_,rw,rh)
+                local current = LocalPlayer():GetActiveWeapon()
+                local info = IsValid(current) and iwp and iwp.WeaponInfo
+                    and iwp.WeaponInfo[current:GetClass()] or nil
+                local item = IsValid(current) and current.ixItem or nil
+                if (info and item and item.isIWP) then
+                    local clip = math.max(0, math.floor(tonumber(current:Clip1()) or 0))
+                    local reserve = isfunction(current.GetSpareRounds)
+                        and math.max(0, math.floor(tonumber(current:GetSpareRounds()) or 0)) or 0
+                    local calibre = (iwp.LocalizedCalibreNames and iwp.LocalizedCalibreNames[info.calibre])
+                        or info.calibre or "—"
+                    draw.SimpleText(string.upper(current.PrintName or current:GetClass()),"SLP_PDA_SMALL",2,10,C.text,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    draw.SimpleText(tostring(calibre).."  //  МАГАЗИН "..clip.."  //  РЕЗЕРВ "..reserve,
+                        "SLP_PDA_SMALL",2,30,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                    local feed = isfunction(iwp.GetUnderbarrelFeed) and iwp.GetUnderbarrelFeed(current) or nil
+                    if (feed and item.GetData) then
+                        local reserves = item:GetData("iwpGLReserves", {})
+                        local glReserve = istable(reserves) and math.max(0, math.floor(tonumber(reserves[feed]) or 0)) or 0
+                        draw.SimpleText("ПОДСТВОЛЬНЫЙ ЗАПАС "..glReserve,"SLP_PDA_SMALL",rw-2,20,C.accent,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+                    end
+                else
+                    draw.SimpleText("IWP-ОРУЖИЕ НЕ ЭКИПИРОВАНО","SLP_PDA_SMALL",2,20,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+                end
+            end
         elseif id=="contacts" then
             local y=80
             for _,ply in ipairs(player.GetAll()) do
@@ -458,7 +491,65 @@ local function OpenPDA()
                         items[#items+1]={title=faction.name,body=faction.description or faction.stalkerTagline or ""}
                     end
                 end
-                if selected~="ЗАМЕТКИ" then for _,entry in ipairs(PDAData.guide or {}) do if entry.category==selected then items[#items+1]=entry end end end
+                if selected~="ЗАМЕТКИ" then
+                    for _,entry in ipairs(PDAData.guide or {}) do
+                        if entry.category==selected then items[#items+1]=entry end
+                    end
+                end
+
+                -- The PDA encyclopedia also reads the active IWP registry.
+                -- This keeps newly registered firearms and Anomaly-style ammo
+                -- boxes documented without manually duplicating every entry in SQL.
+                local registry = Schema and Schema.IWP
+                if (registry and selected == "ОРУЖИЕ") then
+                    local seen = {}
+                    for _,entry in ipairs(items) do
+                        seen[string.lower(tostring(entry.title or ""))] = true
+                    end
+                    for className, uniqueID in pairs(registry.Weapons or {}) do
+                        local info = registry.WeaponInfo and registry.WeaponInfo[className]
+                        local definition = ix.item.list and ix.item.list[uniqueID]
+                        if (info and info.kind == "firearm" and definition) then
+                            local title = definition.name or className
+                            local key = string.lower(tostring(title))
+                            if (!seen[key]) then
+                                local calibre = (registry.LocalizedCalibreNames and registry.LocalizedCalibreNames[info.calibre])
+                                    or info.calibre or "не установлен"
+                                local lore = registry.WeaponLore and registry.WeaponLore[className]
+                                local body = tostring(lore or definition.description or "Сведения об образце отсутствуют.")
+                                body = body .. "\n\nКалибр / система: " .. tostring(calibre) .. "."
+                                if (info.feed) then body = body .. "\nТип подачи: " .. tostring(info.feed) .. "." end
+                                items[#items + 1] = {title=title, body=body}
+                                seen[key] = true
+                            end
+                        end
+                    end
+                elseif (registry and selected == "БОЕПРИПАСЫ") then
+                    local seen = {}
+                    for _,entry in ipairs(items) do
+                        seen[string.lower(tostring(entry.title or ""))] = true
+                    end
+                    for uniqueID, spec in pairs(registry.AmmoBoxByItem or {}) do
+                        local definition = ix.item.list and ix.item.list[uniqueID]
+                        if (definition and spec) then
+                            local title = definition.name or spec.label or uniqueID
+                            local key = string.lower(tostring(title))
+                            if (!seen[key]) then
+                                local calibre = (registry.LocalizedCalibreNames and registry.LocalizedCalibreNames[spec.calibre])
+                                    or spec.label or spec.calibre or "специальный боеприпас"
+                                local body = tostring(definition.description or "Боеприпас для совместимых систем IWP.")
+                                body = body .. "\n\nПрофиль IWP: " .. tostring(calibre) .. "."
+                                if (spec.variant) then body = body .. "\nИсполнение: " .. tostring(spec.variant) .. "." end
+                                if (spec.feed) then body = body .. "\nПодача: " .. tostring(spec.feed) .. "." end
+                                if (spec.feeds and spec.feeds.underbarrel_vog25) then
+                                    body = body .. "\nСовместим с подствольным гранатомётом ВОГ-25."
+                                end
+                                items[#items + 1] = {title=title, body=body}
+                                seen[key] = true
+                            end
+                        end
+                    end
+                end
                 for _,entry in ipairs(items) do
                     local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(78); card:SetText("")
                     card.Paint=function(self,cw,ch)
