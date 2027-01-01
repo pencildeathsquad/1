@@ -85,7 +85,7 @@ local function CanLoadIWP(boxItem, client, spec)
 
     -- Underbarrel feeds are distinct from the host rifle's primary calibre.
     local underbarrelFeed = isfunction(I.GetUnderbarrelFeed) and I.GetUnderbarrelFeed(weapon) or nil
-    if (spec.feed == "underbarrel_m433" or (istable(spec.feeds) and spec.feeds.underbarrel_vog25)) then
+    if (underbarrelFeed and (spec.feed == "underbarrel_m433" or (istable(spec.feeds) and spec.feeds.underbarrel_vog25))) then
         return underbarrelFeed != nil and isfunction(I.SupportsAmmoFeed)
             and I.SupportsAmmoFeed(spec, underbarrelFeed)
             and !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
