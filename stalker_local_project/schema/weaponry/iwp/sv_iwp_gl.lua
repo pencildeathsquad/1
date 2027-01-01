@@ -32,6 +32,13 @@ local function SaveReserves(item, reserves)
     item:SetData("iwpGLReserves", CleanReserves(reserves))
 end
 
+local function SyncReserve(weapon, item, feed)
+    if (!IsValid(weapon)) then return end
+    local reserves = GetReserves(item)
+    local amount = feed and math.max(0, math.floor(tonumber(reserves[feed]) or 0)) or 0
+    weapon:SetNW2Int("SLP_GLReserve", amount)
+end
+
 local function FindSpecForFeed(feed)
     for _, spec in pairs(I.AmmoBoxByItem or {}) do
         if (spec.noAttachment and I.SupportsAmmoFeed(spec, feed)) then return spec end
@@ -55,6 +62,7 @@ local function ReturnLoadedRound(weapon, item, feed)
     weapon:SetClip2(0)
     item:SetData("iwpGLLoadedFeed", nil)
     weapon.SLPGLLoadedFeed = nil
+    SyncReserve(weapon, item, I.GetUnderbarrelFeed(weapon))
 
     local saved, err = I.SaveItemState(item, weapon)
     if (!saved) then
@@ -62,6 +70,7 @@ local function ReturnLoadedRound(weapon, item, feed)
         weapon:SetClip2(loaded)
         item:SetData("iwpGLLoadedFeed", feed)
         weapon.SLPGLLoadedFeed = feed
+        SyncReserve(weapon, item, I.GetUnderbarrelFeed(weapon))
         ErrorNoHalt("[SLP IWP GL] Failed to save returned grenade: " .. tostring(err) .. "\n")
         return false
     end
@@ -87,6 +96,7 @@ function I.FinishUnderbarrelGLReload(weapon)
     item:SetData("iwpGLLoadedFeed", feed)
     weapon.SLPGLLoadedFeed = feed
     weapon:SetClip2(1)
+    SyncReserve(weapon, item, feed)
 
     local saved, err = I.SaveItemState(item, weapon)
     if (!saved) then
@@ -94,6 +104,7 @@ function I.FinishUnderbarrelGLReload(weapon)
         item:SetData("iwpGLLoadedFeed", oldFeed)
         weapon.SLPGLLoadedFeed = oldFeed
         weapon:SetClip2(0)
+        SyncReserve(weapon, item, feed)
         ErrorNoHalt("[SLP IWP GL] Reload state save failed: " .. tostring(err) .. "\n")
     end
 end
@@ -136,12 +147,14 @@ function I.UpdateUnderbarrelGLState(weapon)
         if (loaded > 0 and loadedFeed and item) then
             ReturnLoadedRound(weapon, item, loadedFeed)
         end
+        SyncReserve(weapon, item, nil)
         return
     end
 
     -- Mark initialization complete but do not grant SandStorm's default
     -- loaded round or StartAmmo reserve. Ammunition must come from inventory.
     if (!weapon:GetGLGiven()) then weapon:SetGLGiven(true) end
+    SyncReserve(weapon, item, feed)
 end
 
 -- Keep the existing reload state machine/animations; replace only the reserve
@@ -226,10 +239,12 @@ function I.LoadUnderbarrelAmmoBox(boxItem)
     local reserves = table.Copy(oldReserves)
     reserves[feed] = (tonumber(reserves[feed]) or 0) + rounds
     SaveReserves(item, reserves)
+    SyncReserve(weapon, item, feed)
 
     local saved, err = I.SaveItemState(item, weapon)
     if (!saved) then
         SaveReserves(item, oldReserves)
+        SyncReserve(weapon, item, feed)
         ErrorNoHalt("[SLP IWP GL] Ammo-box load rolled back: " .. tostring(err) .. "\n")
         client:Notify("Не удалось сохранить запас гранат. Коробка не израсходована.")
         return false
@@ -410,6 +425,7 @@ function I.UnloadUnderbarrelAmmo(item)
             SaveReserves(item, oldReserves)
             item:SetData("iwpGLLoadedFeed", oldLoadedFeed)
             weapon.SLPGLLoadedFeed = oldLoadedFeed
+            SyncReserve(weapon, item, I.GetUnderbarrelFeed(weapon))
             I.SaveItemState(item, weapon)
         else
             item:SetData("iwpState", beforeState)
@@ -443,6 +459,7 @@ function I.UnloadUnderbarrelAmmo(item)
         SaveReserves(item, {})
         item:SetData("iwpGLLoadedFeed", nil)
         weapon.SLPGLLoadedFeed = nil
+        SyncReserve(weapon, item, nil)
 
         local saved, saveError = I.SaveItemState(item, weapon)
         if (!saved) then
