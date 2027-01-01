@@ -589,23 +589,34 @@ if (ix.command) then
         OnRun = function(self, client)
             local vog = ix.item.list["slp_anomaly_ammo_vog_25"]
             local m433 = ix.item.list["slp_anomaly_ammo_m433"]
-            local vogCount, m433Count = 0, 0
+            local vogCount, m433Count, m203Count = 0, 0, 0
 
             for attachmentID, definition in pairs((SandSwep and SandSwep.Attachments) or {}) do
                 local gl = istable(definition) and definition.GL
-                local model = istable(gl) and string.lower(tostring(gl.Model or "")) or ""
-                if (string.find(model, "vog25", 1, true)) then
-                    vogCount = vogCount + 1
-                    client:ChatPrint("ВОГ-25 модуль: " .. attachmentID)
-                elseif (string.find(model, "m433", 1, true)) then
-                    m433Count = m433Count + 1
-                    client:ChatPrint("M433 модуль: " .. attachmentID)
+                if (istable(gl)) then
+                    local haystack = string.lower(tostring(attachmentID) .. " "
+                        .. tostring(definition.Name or "") .. " "
+                        .. tostring(gl.Model or "") .. " "
+                        .. tostring(util.TableToJSON(gl, false) or ""))
+                    if (string.find(haystack, "m203", 1, true) or string.find(haystack, "m209", 1, true)) then
+                        m203Count = m203Count + 1
+                        client:ChatPrint("M203/M209 модуль: " .. attachmentID)
+                    elseif (string.find(haystack, "m433", 1, true)) then
+                        m433Count = m433Count + 1
+                        client:ChatPrint("M433 модуль: " .. attachmentID)
+                    elseif (string.find(haystack, "vog25", 1, true) or string.find(haystack, "vog_25", 1, true)
+                        or string.find(haystack, "vog-25", 1, true)) then
+                        vogCount = vogCount + 1
+                        client:ChatPrint("ВОГ-25 модуль: " .. attachmentID)
+                    end
                 end
             end
 
             client:ChatPrint("[SLP IWP GL] ВОГ-25 item: " .. (vog and "OK" or "ОТСУТСТВУЕТ")
                 .. "; M433 item: " .. (m433 and "OK" or "ОТСУТСТВУЕТ")
-                .. "; модулей ВОГ-25: " .. vogCount .. "; модулей M433: " .. m433Count)
+                .. "; M209 item: " .. (ix.item.list["slp_anomaly_ammo_m209"] and "OK" or "ОТСУТСТВУЕТ")
+                .. "; модулей ВОГ-25: " .. vogCount .. "; модулей M433: " .. m433Count
+                .. "; модулей M203/M209: " .. m203Count)
 
             return "Проверка подствольных гранатомётов завершена."
         end
