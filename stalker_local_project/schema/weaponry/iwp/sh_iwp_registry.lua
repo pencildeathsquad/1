@@ -82,6 +82,22 @@ local function GetMass(className, swep, kind)
     return 3600, "estimated_long_gun"
 end
 
+local function GetWeaponCategory(kind, swep)
+    if (kind == "medical") then return "slp_iwp_medical" end
+    if (kind == "device") then return "slp_iwp_device" end
+    if (kind == "melee") then return "slp_iwp_melee" end
+
+    local slot = tonumber(GetInheritedField(swep, "Slot"))
+    if (slot == 0) then return "slp_iwp_sidearm" end
+    if (slot == 1) then return "slp_iwp_smg" end
+    if (slot == 3 or slot == 4 or GetInheritedField(swep, "Launcher")
+        or GetInheritedField(swep, "BeltLinkBones")) then
+        return "slp_iwp_heavy"
+    end
+
+    return "slp_iwp_primary"
+end
+
 local function GetWidth(kind, swep)
     if (kind == "medical" or kind == "device" or kind == "melee") then return 1 end
     local slot = tonumber(GetInheritedField(swep, "Slot"))
@@ -143,7 +159,7 @@ local function RegisterIWPWeapon(className, swep)
     item.isGrenade = false
     item.isIWP = true
     item.iwpKind = kind
-    item.weaponCategory = "slp_iwp_" .. className
+    item.weaponCategory = GetWeaponCategory(kind, swep)
     item.width = GetWidth(kind, swep)
     item.height = 1
     item.category = I.Categories[kind] or I.Categories.firearm
@@ -225,7 +241,7 @@ local function RegisterIWPWeapon(className, swep)
             return false
         end,
         OnCanRun = function(self)
-            return SERVER and IsValid(self.player) and !IsValid(self.entity)
+            return IsValid(self.player) and !IsValid(self.entity)
                 and self:GetData("equip", false)
         end
     }
