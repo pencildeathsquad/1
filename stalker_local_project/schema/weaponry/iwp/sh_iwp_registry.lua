@@ -12,7 +12,7 @@ local I = Schema.IWP
 -- Fail closed if addon bases have not registered; legacy Anomaly stays active.
 if (!weapons.GetStored("weapon_sand_base") or !weapons.GetStored("weapon_iwp_base")) then
     I.RegistryAudit = {registered = 0, missing = {"weapon_sand_base", "weapon_iwp_base"}, disabled = true}
-    ErrorNoHalt("[SLP IWP] Sandstorm/IWP bases unavailable; new IWP items disabled.\\n")
+    ErrorNoHalt("[SLP IWP] Sandstorm/IWP bases unavailable; new IWP items disabled.\n")
     return
 end
 
@@ -172,7 +172,7 @@ local function RegisterIWPWeapon(className, swep)
             if (IsValid(weapon) and weapon.ixItem == self) then
                 local ok, err = Schema.IWP.SaveItemState(self, weapon)
                 if (!ok) then
-                    ErrorNoHalt("[SLP IWP] Save failed for " .. self.class .. ": " .. tostring(err) .. "\\n")
+                    ErrorNoHalt("[SLP IWP] Save failed for " .. self.class .. ": " .. tostring(err) .. "\n")
                 end
             end
         end
@@ -289,7 +289,7 @@ if (#missing > 0) then
 end
 
 if (registered != 127) then
-    ErrorNoHalt("[SLP IWP] Expected 127 playable classes (130 files minus 3 bases), registered " .. registered .. ". Review load order and missing classes.\\n")
+    ErrorNoHalt("[SLP IWP] Expected 127 playable classes (130 files minus 3 bases), registered " .. registered .. ". Review load order and missing classes.\n")
 else
     print("[SLP IWP] Registry audit passed: 127 playable item definitions registered.")
 end
