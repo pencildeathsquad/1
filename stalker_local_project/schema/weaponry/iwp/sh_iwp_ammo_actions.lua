@@ -22,7 +22,7 @@ local function GetWeaponAmmoSpec(item, weapon, info)
     local attachmentID = GetAmmoAttachment(weapon)
     if (attachmentID) then
         local attachedSpec = I.AmmoVariants[attachmentID]
-        if (attachedSpec and attachedSpec.beltOnly and !info.beltFed) then return nil end
+        if (attachedSpec and (attachedSpec.noAttachment or (attachedSpec.beltOnly and !info.beltFed))) then return nil end
         return attachedSpec
     end
 
