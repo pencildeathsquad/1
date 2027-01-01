@@ -52,6 +52,8 @@ ix.util.Include("meta/sh_player.lua")
 -- Anomaly TFA arsenal: Helix weapon and ammunition inventory items.
 ix.util.Include("weaponry/sh_anomaly_weights.lua")
 ix.util.Include("weaponry/sh_anomaly_catalog.lua")
+-- Artifacts and handheld detectors are native Helix items; belt effects remain inactive.
+ix.util.Include("weaponry/sh_artifacts_detectors.lua")
 ix.util.Include("weaponry/sh_anomaly_interaction.lua")
 -- Additive magazine unloading; leaves the working arsenal interaction layer untouched.
 ix.util.Include("weaponry/sh_anomaly_unload.lua")
