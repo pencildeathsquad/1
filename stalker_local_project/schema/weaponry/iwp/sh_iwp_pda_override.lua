@@ -280,44 +280,33 @@ RequestLowerPhysicalPDA = function()
     return true
 end
 
-hook.Add("PlayerBindPress", "IWPPda_CloseOnSingleRMB", function(ply, bind, pressed)
-    if ply ~= LocalPlayer() or not pressed or bind ~= "+attack2" then return end
-    local weapon = ply:GetActiveWeapon()
-    if IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
-        and isfunction(weapon.GetAiming) and weapon:GetAiming() then
-        RequestLowerPhysicalPDA()
-        return true
+-- Attach the close action to the actual VGUI controls inside the render-target
+-- screen. The root panel alone does not receive clicks on nested buttons/panels.
+local function AttachPDARightClick(panel)
+    if (!IsValid(panel) or panel.SLPRightClickHooked) then return end
+    panel.SLPRightClickHooked = true
+    local oldPressed = panel.OnMousePressed
+    panel.OnMousePressed = function(self, code, ...)
+        if (code == MOUSE_RIGHT and IsValid(pda) and pda.Open) then
+            local ply = LocalPlayer()
+            local weapon = IsValid(ply) and ply:GetActiveWeapon()
+            if (IsValid(weapon) and weapon:GetClass() == "weapon_iwp_pda"
+                and isfunction(weapon.GetAiming) and weapon:GetAiming()) then
+                RequestLowerPhysicalPDA()
+                return true
+            end
+        end
+        if (oldPressed) then return oldPressed(self, code, ...) end
     end
-end)
+end
 
--- VGUI owns the mouse while the physical PDA screen is open, so the RMB
--- may never reach +attack2. This hook receives presses on child controls too.
-hook.Add("VGUIMousePressed", "IWPPda_CloseFromVGUI", function(panel, mouseCode)
-    if (mouseCode ~= MOUSE_RIGHT or not IsValid(pda) or not pda.Open) then return end
-    local ply = LocalPlayer()
-    if (!IsValid(ply)) then return end
-    local weapon = ply:GetActiveWeapon()
-    if (!IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda"
-        or !isfunction(weapon.GetAiming) or !weapon:GetAiming()) then return end
-
-    RequestLowerPhysicalPDA()
-    return true
-end)
-
--- input.WasMousePressed is sampled from CreateMove and still sees mouse presses
--- while the screen clicker/VGUI owns focus (unlike the weapon +attack2 bind).
-hook.Add("CreateMove", "IWPPda_CloseFromCreateMove", function(cmd)
-    if (!input.WasMousePressed(MOUSE_RIGHT)) then return end
-
-    local ply = LocalPlayer()
-    if (!IsValid(ply)) then return end
-
-    local weapon = ply:GetActiveWeapon()
-    if (!IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda"
-        or !isfunction(weapon.GetAiming) or !weapon:GetAiming()) then return end
-
-    RequestLowerPhysicalPDA()
-end)
+local function AttachPDATree(panel)
+    if (!IsValid(panel)) then return end
+    AttachPDARightClick(panel)
+    for _, child in ipairs(panel:GetChildren()) do
+        AttachPDATree(child)
+    end
+end
 
 hook.Add("Think", "IWPPda_Open", function()
 
@@ -358,6 +347,7 @@ hook.Add("Think", "IWPPda_Open", function()
     pda:SetVisible(held)
     local shouldOpen = held and wep:GetAiming() and wep:GetAimProgress() >= 1
     SetOpen(shouldOpen)
+    if (shouldOpen) then AttachPDATree(pda) end
     pda.OnScreen = not pda.Open or not ply:ShouldDrawLocalPlayer()
     pda:SetPaintedManually(pda.OnScreen)
 end)
