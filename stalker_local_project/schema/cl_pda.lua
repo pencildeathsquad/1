@@ -377,9 +377,6 @@ local function OpenPDA()
             DrawCard(page,22,402,w-44,86,"АКТИВНОЕ ОРУЖИЕ // IWP")
             local activeWeapon = LocalPlayer():GetActiveWeapon()
             local iwp = Schema and Schema.IWP
-            local weaponInfo = IsValid(activeWeapon) and iwp and iwp.WeaponInfo
-                and iwp.WeaponInfo[activeWeapon:GetClass()] or nil
-            local weaponItem = IsValid(activeWeapon) and activeWeapon.ixItem or nil
             local weaponStatus = page:Add("DPanel")
             weaponStatus:SetPos(34,438); weaponStatus:SetSize(w-68,42)
             weaponStatus.Paint = function(_,rw,rh)
