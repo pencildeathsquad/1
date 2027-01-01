@@ -260,12 +260,30 @@ function I.LoadUnderbarrelAmmoBox(boxItem, client)
     SaveReserves(item, reserves)
     SyncReserve(weapon, item, feed)
 
-    local saved, err = I.SaveItemState(item, weapon)
-    if (!saved) then
+    -- A 40 mm underbarrel launcher is a single-shot system. When its chamber
+    -- is empty, load the first round immediately so the player can switch to
+    -- GL mode and fire without relying on SandStorm's generic reserve loader.
+    local loadedImmediately = false
+    if (weapon:Clip2() <= 0 and isfunction(I.FinishUnderbarrelGLReload)) then
+        I.FinishUnderbarrelGLReload(weapon)
+        loadedImmediately = weapon:Clip2() > 0
+            and ((item:GetData("iwpGLLoadedFeed") or weapon.SLPGLLoadedFeed) == feed)
+    else
+        local saved, err = I.SaveItemState(item, weapon)
+        if (!saved) then
+            SaveReserves(item, oldReserves)
+            SyncReserve(weapon, item, feed)
+            ErrorNoHalt("[SLP IWP GL] Ammo-box load rolled back: " .. tostring(err) .. "\n")
+            client:Notify("Не удалось сохранить запас гранат. Коробка не израсходована.")
+            return false
+        end
+    end
+
+    if (weapon:Clip2() <= 0 and !loadedImmediately) then
         SaveReserves(item, oldReserves)
         SyncReserve(weapon, item, feed)
-        ErrorNoHalt("[SLP IWP GL] Ammo-box load rolled back: " .. tostring(err) .. "\n")
-        client:Notify("Не удалось сохранить запас гранат. Коробка не израсходована.")
+        I.SaveItemState(item, weapon)
+        client:Notify("Не удалось дослать выстрел в подствольный гранатомёт. Коробка не израсходована.")
         return false
     end
 
