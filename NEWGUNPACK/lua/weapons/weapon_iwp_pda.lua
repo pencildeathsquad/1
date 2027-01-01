@@ -2,7 +2,7 @@ AddCSLuaFile()
 DEFINE_BASECLASS("weapon_sand_base")
 
 SWEP.Base           = "weapon_sand_base"
-SWEP.PrintName      = "PDA"
+SWEP.PrintName      = "ПДА"
 SWEP.Author         = "rtx"
 SWEP.Purpose        = "Персональный полевой информационный терминал сталкера. Служит для связи, получения сводок, просмотра данных и ведения личного архива."
 SWEP.Instructions   = "Нажмите ПКМ, чтобы поднять экран ПДА. Повторное нажатие опускает устройство."
