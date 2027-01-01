@@ -233,6 +233,14 @@ local function ConvertArtifactEntity(entity)
         end
     end
     if (!uniqueID) then return end
+
+    -- Preserve the exact Workshop model on the Helix item definition.
+    local itemDefinition = ix.item.list[uniqueID]
+    local worldModel = entity:GetModel()
+    if (itemDefinition and isstring(worldModel) and worldModel != "") then
+        itemDefinition.model = worldModel
+    end
+
     entity.SLPArtifactConverting = true
     local pos, ang = entity:GetPos(), entity:GetAngles()
     ix.item.Spawn(uniqueID, pos, function(item, itemEntity)
