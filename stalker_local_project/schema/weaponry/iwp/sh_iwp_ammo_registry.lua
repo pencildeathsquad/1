@@ -20,7 +20,7 @@ I.AmmoItemByVariant = I.AmmoItemByVariant or {}
 I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
     ["1143x23"] = "fmj",
     ["127x55"] = "fmj",
-    ["12x70"] = "buck",
+    ["12gauge"] = "buck",
     ["357"] = "hp",
     ["46x30"] = "fmj",
     ["50bmg"] = "ball",
@@ -49,10 +49,10 @@ local BOXES = {
     ammo_1143x23_hydro = {calibre = "1143x23", variant = "hydra", label = ".45 ACP Hydra-Shok"},
     ammo_127x55_ap = {calibre = "127x55", variant = "ap", label = "СЦ-130 ВПС"},
     ammo_127x55_fmj = {calibre = "127x55", variant = "fmj", label = "СЦ-130"},
-    ammo_12x70_buck = {calibre = "12x70", variant = "buck", label = "12/70 — дробь"},
-    ammo_12x76_bull = {calibre = "12x76", variant = "bull", label = "12/76 — Bull"},
-    ammo_12x76_dart = {calibre = "12x76", variant = "dart", label = "12/76 — дротик"},
-    ammo_12x76_zhekan = {calibre = "12x76", variant = "zhekan", label = "12/76 — жекан"},
+    ammo_12x70_buck = {calibre = "12gauge", variant = "buck", label = "12/70 — дробь"},
+    ammo_12x76_bull = {calibre = "12gauge", variant = "bull", label = "12/76 — Bull"},
+    ammo_12x76_dart = {calibre = "12gauge", variant = "dart", label = "12/76 — дротик"},
+    ammo_12x76_zhekan = {calibre = "12gauge", variant = "zhekan", label = "12/76 — жекан"},
     ammo_357_hp_mag = {calibre = "357", variant = "hp", label = ".357 HP"},
     ammo_46x30_fmj = {calibre = "46x30", variant = "fmj", label = "4,6×30 мм FMJ"},
     ammo_50_bmg = {calibre = "50bmg", variant = "ball", label = ".50 BMG"},
@@ -212,6 +212,30 @@ local function IsBaseClass(className)
         or className == "weapon_iwp_knife_base"
 end
 
+-- The IWP shotgun SWEPs expose only the generic Buckshot ammo bucket.
+-- Use one shared gameplay profile; the box variant still preserves 12/70 vs 12/76.
+local SHOTGUN_CLASSES = {
+    ["weapon_iwp_aa12"] = true,
+    ["weapon_iwp_b725"] = true,
+    ["weapon_iwp_m1014"] = true,
+    ["weapon_iwp_m590"] = true,
+    ["weapon_iwp_m870"] = true,
+    ["weapon_iwp_mp133"] = true,
+    ["weapon_iwp_mp153"] = true,
+    ["weapon_iwp_mp43"] = true,
+    ["weapon_iwp_mp43s"] = true,
+    ["weapon_iwp_mts255"] = true,
+    ["weapon_iwp_protecta"] = true,
+    ["weapon_iwp_saiga12k"] = true,
+    ["weapon_iwp_saiga12m"] = true,
+    ["weapon_iwp_spas12"] = true,
+    ["weapon_iwp_toz34"] = true,
+    ["weapon_iwp_toz34h"] = true,
+    ["weapon_iwp_toz66"] = true,
+    ["weapon_iwp_toz66s"] = true,
+    ["weapon_iwp_usas12"] = true
+}
+
 local SPECIAL_WEAPONS = {
     -- The M320 is a standalone 40×46 mm low-velocity launcher.
     -- Its projectile definition is supplied by the IWP SWEP itself.
@@ -235,6 +259,9 @@ for _, entry in ipairs(weapons.GetList()) do
                 weaponCalibre = istable(reference) and reference.Calibre or nil
             end
             local specialWeapon = SPECIAL_WEAPONS[className]
+            if (!isstring(weaponCalibre) and SHOTGUN_CLASSES[className]) then
+                weaponCalibre = "12gauge"
+            end
             local calibre = NormalizeCalibre(weaponCalibre) or (specialWeapon and specialWeapon.calibre)
             local primary = GetInheritedField(swep, "Primary") or {}
 
