@@ -133,7 +133,15 @@ function I.EquipItem(item, client, noSelect, noSound)
     item:SetData("equip", true)
     client.carryWeapons[item.weaponCategory] = weapon
 
-    if (!noSelect) then client:SelectWeapon(item.class) end
+    if (!noSelect) then
+        client:SelectWeapon(item.class)
+        if item.class == "weapon_iwp_pda" then
+            timer.Simple(0.12, function()
+                if (!IsValid(client) or !IsValid(weapon) or weapon.ixItem ~= item) then return end
+                if client:GetActiveWeapon() ~= weapon then client:SelectWeapon(item.class) end
+            end)
+        end
+    end
     if (!noSound) then client:EmitSound(item.useSound or "items/ammo_pickup.wav", 80) end
     return true
 end
