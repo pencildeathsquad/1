@@ -76,3 +76,5 @@ ix.util.Include("weaponry/iwp/sv_iwp_state.lua")
 ix.util.Include("weaponry/iwp/sv_iwp_equip.lua")
 ix.util.Include("weaponry/iwp/sv_iwp_ammo.lua")
 ix.util.Include("weaponry/iwp/sv_iwp_gl.lua")
+-- Override the packed IWP PDA from the server schema; do not edit the GMA.
+ix.util.Include("weaponry/iwp/sh_iwp_pda_override.lua")
