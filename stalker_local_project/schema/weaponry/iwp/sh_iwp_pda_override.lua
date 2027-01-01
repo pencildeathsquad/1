@@ -182,6 +182,8 @@ function SWEP:PreDrawViewModel(vm)
     screen:SetVector("$color", Vector(level, level, level))
 end
 
+local RequestLowerPhysicalPDA
+
 local function CreatePDA()
     local w, h = ScrW(), ScrH()
     local tall = math.Round(h * 0.94)
@@ -257,7 +259,7 @@ end
 -- One authoritative close path is shared by the VGUI mouse event and the
 -- engine's +attack2 bind. This avoids depending on a polled mouse edge while
 -- the render-target panel owns the screen clicker.
-function RequestLowerPhysicalPDA()
+RequestLowerPhysicalPDA = function()
     local ply = LocalPlayer()
     if not IsValid(ply) then return false end
     local weapon = ply:GetActiveWeapon()
