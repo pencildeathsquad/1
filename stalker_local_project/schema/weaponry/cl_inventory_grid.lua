@@ -229,13 +229,27 @@ function SLP_INVENTORY:ReceiveDrop(panels, dropped, menuIndex, x, y)
         return
     end
 
-    local offsetX = icon.SLPDragOffsetX or icon:GetWide() * 0.5
-    local offsetY = icon.SLPDragOffsetY or icon:GetTall() * 0.5
-    local dropX, dropY = self:PixelToCell(x - offsetX, y - offsetY)
+    -- Drag'n'drop supplies receiver-local cursor coordinates. Convert the
+    -- cursor's current screen position and the icon's current screen origin
+    -- independently; this avoids stale offsets after a previous successful move.
+    local mouseX, mouseY = input.GetCursorPos()
+    local localX, localY = self:ScreenToLocal(mouseX, mouseY)
+    local iconX, iconY = icon:LocalToScreen(0, 0)
+    local offsetX, offsetY = mouseX - iconX, mouseY - iconY
+    local dropX, dropY = self:PixelToCell(localX - offsetX, localY - offsetY)
     local inventory = ix.item.inventories[self.invID]
+
     if (inventory and dropX and dropY and icon.OnDrop) then
-        icon:OnDrop(true, self, inventory, dropX, dropY)
+        local item = icon:GetItemTable()
+        if (item and dropX >= 1 and dropY >= 1
+            and dropX + item.width - 1 <= self.gridW
+            and dropY + item.height - 1 <= self.gridH) then
+            icon:OnDrop(true, self, inventory, dropX, dropY)
+        end
     end
+
+    icon.SLPDragOffsetX, icon.SLPDragOffsetY = nil, nil
+    self.combineItem = nil
     self.previewPanel = nil
 end
 
@@ -397,16 +411,24 @@ local function CreateInventory(container)
             end
             if (oldPressed) then return oldPressed(self, code) end
         end
-        local oldDrop = icon.OnDrop
-        icon.OnDrop = function(self, ...)
-            local result = oldDrop(self, ...)
+        -- Keep ixItemIcon:OnDrop completely native. Only wrap Move to apply
+        -- the custom non-uniform pixel geometry after Helix has transferred the
+        -- item and rebuilt its slot references.
+        local oldMove = icon.Move
+        icon.Move = function(self, newX, newY, givenInventory, bNoSend)
+            local result = oldMove(self, newX, newY, givenInventory, bNoSend)
             if (!IsValid(self)) then return result end
+
             local parent = self:GetParent()
-            if (IsValid(parent) and isfunction(parent.GetItemRect)
+            if (IsValid(parent) and parent == givenInventory and isfunction(parent.GetItemRect)
                 and self.gridX and self.gridY and self.gridW and self.gridH) then
                 local px, py, width, height = parent:GetItemRect(self.gridX, self.gridY, self.gridW, self.gridH)
-                if (px) then self:SetPos(px, py) self:SetSize(width, height) end
+                if (px) then
+                    self:SetPos(px, py)
+                    self:SetSize(width, height)
+                end
             end
+
             return result
         end
     end
