@@ -24,6 +24,10 @@ I.Categories = I.Categories or {
     device = "Снаряжение"
 }
 
+I.LocalizedCalibres = I.LocalizedCalibres or {
+    weapon_iwp_m320 = "40×46 мм (однозарядный выстрел)"
+}
+
 I.LocalizedNames = I.LocalizedNames or {
     weapon_iwp_bandage = "Бинт",
     weapon_iwp_bandage_army = "Армейский бинт",
@@ -258,8 +262,11 @@ local function GetDescription(className, swep, kind, mass)
         local referenceID = GetInheritedField(swep, "AmmoReference")
         local reference = isstring(referenceID) and SandSwep and SandSwep.Attachments
             and SandSwep.Attachments[referenceID]
-        calibre = istable(reference) and reference.Calibre or "не указан в SWEP"
+        calibre = istable(reference) and reference.Calibre
+            or (I.WeaponInfo and I.WeaponInfo[className] and I.WeaponInfo[className].calibre)
+            or "не указан в SWEP"
     end
+    calibre = I.LocalizedCalibres[className] or calibre
 
     local primary = GetInheritedField(swep, "Primary") or {}
     local ammo = tostring(primary.Ammo or "none")
