@@ -187,11 +187,11 @@ local SPECIAL_BOXES = {
         calibre = "40x46", variant = "he", label = "40×46 мм HE (M433)",
         noAttachment = true, feed = "single_launcher", attachmentSuffix = "m209_he"
     },
-    ["slp_anomaly_ammo_vog-25"] = {
+    ["slp_anomaly_ammo_vog_25"] = {
         calibre = "launcher_vog25", variant = "vog25", label = "ВОГ-25",
         noAttachment = true, feed = "vog25_launcher", attachmentSuffix = "vog25_feed"
     },
-    ["slp_anomaly_ammo_og-7b"] = {
+    ["slp_anomaly_ammo_og_7b"] = {
         calibre = "launcher_og7b", variant = "og7b", label = "ОГ-7В",
         noAttachment = true, feed = "og7b_rocket", attachmentSuffix = "og7b_feed"
     }
