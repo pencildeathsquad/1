@@ -192,12 +192,17 @@ local SPECIAL_BOXES = {
         beltOnly = true, attachmentSuffix = "pkm_100"
     },
     ["slp_anomaly_ammo_m209"] = {
-        calibre = "40x46", variant = "he", label = "40×46 мм HE (M433)",
+        calibre = "40x46", variant = "m209", label = "40×46 мм M209",
         noAttachment = true, feed = "single_launcher", attachmentSuffix = "m209_he"
+    },
+    ["slp_anomaly_ammo_m433"] = {
+        calibre = "40x46", variant = "m433", label = "40×46 мм M433 HEDP",
+        noAttachment = true, feed = "underbarrel_m433", attachmentSuffix = "m433_ugl"
     },
     ["slp_anomaly_ammo_vog_25"] = {
         calibre = "launcher_vog25", variant = "vog25", label = "ВОГ-25",
-        noAttachment = true, feed = "vog25_launcher", attachmentSuffix = "vog25_feed"
+        noAttachment = true, feed = "vog25_launcher",
+        feeds = {underbarrel_vog25 = true}, attachmentSuffix = "vog25_feed"
     },
     ["slp_anomaly_ammo_og_7b"] = {
         calibre = "launcher_og7b", variant = "og7b", label = "ОГ-7В",
