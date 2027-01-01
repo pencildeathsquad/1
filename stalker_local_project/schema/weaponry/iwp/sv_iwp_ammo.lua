@@ -323,7 +323,6 @@ function I.UnloadWeaponAmmo(item)
     end
 
     local clip = math.max(0, math.floor(tonumber(weapon:Clip1()) or 0))
-    local oldMags = table.Copy(weapon:GetMags())
     local spare = math.max(0, math.floor(tonumber(weapon:GetSpareRounds()) or 0))
     local total = clip + spare
 
