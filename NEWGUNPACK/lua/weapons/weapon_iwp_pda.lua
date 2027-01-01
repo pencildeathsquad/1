@@ -74,11 +74,22 @@ function SWEP:Deploy()
 end
 
 function SWEP:SetAimState(raised)
-    if raised == self:GetAiming() then return end
+    if (raised == self:GetAiming()) then return end
 
-    BaseClass.SetAimState(self, raised)
+    -- Do not delegate PDA aiming to SandStorm's generic device/tool UI.
+    -- The PDA display is rendered by the SLP field-terminal panel below.
+    self:SetAimFrom(self:GetAimProgress())
+    self:SetAimChangeTime(CurTime())
+    self:SetAiming(raised)
+
     local name = raised and "aim_in" or "aim_out"
     self:PlayAnim(name, self:GetAnimLength(name) / self.AimTime)
+end
+
+function SWEP:SecondaryAttack()
+    if (CurTime() < self:GetNextSecondaryFire()) then return end
+    self:SetNextSecondaryFire(CurTime() + 0.3)
+    self:SetAimState(!self:GetAiming())
 end
 
 function SWEP:PlayIdleAnim()
@@ -135,62 +146,6 @@ function SWEP:PreDrawViewModel(vm)
     local level = 1 / math.max(render.GetToneMappingScaleLinear().x, 0.01)
     if level < 1 then level = level ^ (1 / 2.2) end
     screen:SetVector("$color", Vector(level, level, level))
-end
-
-local function CreateTasks()
-    local scroll = vgui.Create("DScrollPanel")
-    local list = scroll:Add("Panel")
-    list:Dock(TOP)
-    scroll.Paint = function(_, w, h)
-        surface.SetDrawColor(12, 16, 17)
-        surface.DrawRect(0, 0, w, h)
-    end
-
-    list.Think = function() list:SetTall(math.max(#emissions.msgs, 1) * ScrH() / 18 + 10) end
-    list.Paint = function(_, _, h)
-        if #emissions.msgs == 0 then draw.SimpleText("No messages", "Emissions_Notice", 16, 16, Color(135, 123, 116)) end
-
-        local size = ScrH() / 18
-        for k, message in ipairs(emissions.msgs) do
-            emissions.draw_msg(message, 16, h - k * size + 6, 255)
-        end
-    end
-
-    return scroll
-end
-
-local function ShowOptions(tools, button)
-    tools.Pages = tools.Pages or {}
-
-    local page = tools.Pages[button.Name]
-    if not IsValid(page) then
-        page = vgui.Create("ControlPanel")
-        page.Name = button.Name
-        page:FillViaTable({ Text = button.Text, ControlPanelBuildFunction = button.ControlPanelBuildFunction })
-        tools.Pages[button.Name] = page
-    end
-    tools:SetActive(page)
-
-    local command = button.Command or ""
-    if string.StartWith(command, "gmod_tool ") then
-        RunConsoleCommand("gmod_toolmode", button.Name)
-    elseif #command > 1 then
-        RunConsoleCommand(unpack(string.Split(command, " ")))
-    end
-end
-
-local function CreateTools(id, tab)
-    local tools = vgui.Create("ToolPanel")
-    tools:SetTabID(id)
-    tools:LoadToolsFromTable(tab.Items)
-
-    for _, category in ipairs(tools.List.pnlCanvas:GetChildren()) do
-        for _, button in ipairs(category:GetChildren()) do
-            if button ~= category.Header then button.DoClick = function() ShowOptions(tools, button) end end
-        end
-    end
-
-    return tools
 end
 
 local function CreatePDA()
