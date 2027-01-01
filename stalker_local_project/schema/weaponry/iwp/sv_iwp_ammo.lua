@@ -219,7 +219,7 @@ local function GetWeaponAmmoSpec(item, weapon, calibre, beltFed, feed)
         local savedSpec = FindVariantSpec(calibre, savedVariant)
         if (savedSpec and (!savedSpec.beltOnly or beltFed)
             and savedSpec.feed == feed
-            and (savedSpec.noAttachment == (feed != nil))) then return savedSpec end
+            and ((savedSpec.noAttachment == true) == (feed != nil))) then return savedSpec end
     end
 
     local defaultVariant = I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[calibre]
