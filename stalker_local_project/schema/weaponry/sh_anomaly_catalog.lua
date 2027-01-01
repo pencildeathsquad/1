@@ -303,7 +303,7 @@ local AMMO = {
     {"anomaly_ammo_9x39_pab9", "Патроны 9×39 мм ПАБ-9", "models/flaymi/anomaly/ammo/ammo_9x39_pab9.mdl", 20, "ammo_9x39_pab9"},
     {"anomaly_ammo_gauss", "Аккумуляторы", "models/flaymi/anomaly/ammo/ammo_gauss.mdl", 8, "ammo_gauss"},
     {"anomaly_ammo_gauss_cardan", "Самодельные аккумуляторы", "models/flaymi/anomaly/ammo/ammo_gauss_custom.mdl", 6, "ammo_gauss"},
-    {"anomaly_ammo_m209", "Граната М209", "models/flaymi/anomaly/ammo/ammo_m209.mdl", 1, "ammo_m209"},
+    {"anomaly_ammo_m209", "Граната М209", "models/flaymi/anomaly/ammo/ammo_m209.mdl", 1, "ammo_m209", "40-мм выстрел М209 для подствольного гранатомёта M203. В мире S.T.A.L.K.E.R. применяется на западных винтовках с подствольным гранатомётом и в интегрированной системе FT-200M. Это отдельный тип боеприпаса; снаряд снаряжён ударным взрывателем и предназначен для поражения целей осколочным действием."},
     {"anomaly_ammo_m433", "Граната M433 HEDP", "models/flaymi/anomaly/ammo/ammo_m209.mdl", 1, "ammo_m433", "M433 — американский 40×46 мм выстрел типа HEDP (осколочно-фугасный с кумулятивным действием), применяемый в подствольных гранатомётах. В проекте он выделен в самостоятельный боеприпас для подствольных модулей IWP и не взаимозаменяется с предметом М209."},
     {"anomaly_ammo_magnum_300", "Патроны .338 Lapua Magnum", "models/flaymi/anomaly/ammo/ammo_338_lapua.mdl", 10, "ammo_magnum_300"},
     {"anomaly_ammo_300wm", "Патроны .300 Winchester Magnum", "models/flaymi/anomaly/ammo/ammo_338_lapua.mdl", 10, "ammo_300wm", "Патрон .300 Winchester Magnum разработан компанией Winchester и представлен в 1963 году. Мощный винтовочный боеприпас используется в охотничьих и высокоточных системах; в нашем арсенале предназначен для WA 2000."},
@@ -470,6 +470,35 @@ AuditAnomalyItemWeights()
 -- Admin helper for placing a registered weapon/ammo item into the world.
 -- Accepts an item uniqueID, SWEP class, or original ammo entity class.
 if (SERVER and ix.command) then
+    ix.command.Add("SLPAmmoBoxAudit", {
+        description = "Показать вместимость всех коробок боеприпасов.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local total, missing = 0, {}
+            local capacities = {}
+            for className, uniqueID in pairs(A.AmmoItems or {}) do
+                local item = ix.item.list[uniqueID]
+                if (!item) then
+                    missing[#missing + 1] = tostring(className)
+                else
+                    total = total + 1
+                    local amount = math.max(0, math.floor(tonumber(item.ammoAmount) or 0))
+                    capacities[amount] = (capacities[amount] or 0) + 1
+                    client:ChatPrint(uniqueID .. " — " .. amount .. " шт.")
+                end
+            end
+            local summary = {}
+            for amount, count in pairs(capacities) do
+                summary[#summary + 1] = tostring(amount) .. " шт.: " .. tostring(count)
+            end
+            table.sort(summary)
+            client:ChatPrint("[SLP Ammo Boxes] Проверено: " .. total .. "; отсутствует: " .. #missing)
+            client:ChatPrint("[SLP Ammo Boxes] Вместимость: " .. table.concat(summary, " | "))
+            if (#missing > 0) then client:ChatPrint("Не найдены: " .. table.concat(missing, ", ")) end
+            return "Проверка вместимости боеприпасов завершена."
+        end
+    })
+
     ix.command.Add("SLPSpawnItem", {
         description = "Создать предмет арсенала на земле по его ID или классу.",
         adminOnly = true,
