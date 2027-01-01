@@ -14,6 +14,7 @@ surface.CreateFont("SLP_PDA_TITLE",{font="Roboto Condensed",size=32,weight=900,e
 surface.CreateFont("SLP_PDA_TAB",{font="Roboto Condensed",size=19,weight=800,extended=true})
 surface.CreateFont("SLP_PDA_BODY",{font="Roboto",size=17,weight=500,extended=true})
 surface.CreateFont("SLP_PDA_SMALL",{font="Roboto Mono",size=13,weight=600,extended=true})
+surface.CreateFont("SLP_PDA_STATUS",{font="Roboto Mono",size=11,weight=700,extended=true})
 surface.CreateFont("SLP_PDA_BIG",{font="Roboto Condensed",size=36,weight=900,extended=true})
 
 local TABS={
@@ -173,7 +174,10 @@ local function SLP_ReadEntry(title,body)
         draw.SimpleText(title or "АРХИВ ЗОНЫ","SLP_PDA_TITLE",18,24,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         draw.SimpleText("СПРАВОЧНЫЙ МАТЕРИАЛ // ЛОКАЛЬНАЯ БАЗА","SLP_PDA_SMALL",20,53,C.muted,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
     end
-    local text=win:Add("DTextEntry"); text:SetPos(18,76); text:SetSize(524,286); text:SetMultiline(true); text:SetVerticalScrollbarEnabled(true); text:SetText(body or "Нет подробной записи."); SLP_StyleEntry(text); text:SetEditable(false)
+    local scroll=win:Add("DScrollPanel"); scroll:SetPos(18,76); scroll:SetSize(524,286)
+    local text=scroll:Add("DLabel"); text:Dock(TOP); text:DockMargin(4,2,12,8); text:SetWide(500)
+    text:SetFont("SLP_PDA_BODY"); text:SetTextColor(C.text); text:SetWrap(true); text:SetAutoStretchVertical(true)
+    text:SetText(body or "Нет подробной записи."); text:SizeToContentsY()
     local close=win:Add("DButton"); close:SetPos(420,374); close:SetSize(122,30); close:SetText("ЗАКРЫТЬ"); SLP_StyleButton(close); close.DoClick=SLP_Click(function() win:Close() end)
 end
 -- Incoming PDA items are kept in chat and their PDA tabs; no intrusive screen popups.
@@ -260,17 +264,17 @@ local function OpenPDA(parent, embedded)
         end
 
         -- GAMMA-style monochrome status strip: local clock and permanently full battery.
-        surface.SetDrawColor(13,13,13,238)
-        surface.DrawRect(screenX+4,screenY+4,screenW-8,25)
-        draw.SimpleText("SLP // FIELD TERMINAL","SLP_PDA_SMALL",screenX+13,screenY+16,Color(145,143,136),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
+        surface.SetDrawColor(13,13,13,245)
+        surface.DrawRect(screenX+4,screenY+4,screenW-8,32)
+        draw.SimpleText("SLP // FIELD TERMINAL","SLP_PDA_STATUS",screenX+13,screenY+20,Color(165,163,154),TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
         local batteryX=screenX+screenW-91
-        local batteryY=screenY+9
-        surface.SetDrawColor(157,155,148,220)
+        local batteryY=screenY+14
+        surface.SetDrawColor(157,155,148,235)
         surface.DrawOutlinedRect(batteryX,batteryY,23,12,1)
         surface.DrawRect(batteryX+23,batteryY+3,3,6)
-        surface.SetDrawColor(190,188,181,245)
+        surface.SetDrawColor(190,188,181,255)
         surface.DrawRect(batteryX+3,batteryY+3,17,6)
-        draw.SimpleText(os.date("%H:%M"),"SLP_PDA_SMALL",screenX+screenW-15,screenY+16,C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
+        draw.SimpleText(os.date("%H:%M"),"SLP_PDA_STATUS",screenX+screenW-15,screenY+20,C.text,TEXT_ALIGN_RIGHT,TEXT_ALIGN_CENTER)
 
         -- The physical shell artwork stays untouched; only an invisible hitbox is clickable.
     end
@@ -300,11 +304,10 @@ local function OpenPDA(parent, embedded)
     end
 
     -- GAMMA-style top navigation: horizontal tabs with native horizontal scrolling.
-    local navX,navY=screenX+12,screenY+34
+    local navX,navY=screenX+12,screenY+42
     local navW,navH=screenW-24,40
-    local nav=frame:Add("DHorizontalScroller")
+    local nav=frame:Add("DPanel")
     nav:SetPos(navX,navY); nav:SetSize(navW,navH)
-    nav:SetOverlap(-5)
     nav.Paint=function(_,w,h)
         surface.SetDrawColor(C.panel); surface.DrawRect(0,0,w,h)
         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,w,h,1)
@@ -527,61 +530,24 @@ local function OpenPDA(parent, embedded)
                 if (registry and selected == "ОРУЖИЕ") then
                     local seen = {}
                     for _,entry in ipairs(items) do
-                        seen[string.lower(tostring(entry.title or ""))] = true
-                    end
-                    for className, uniqueID in pairs(registry.Weapons or {}) do
-                        local info = registry.WeaponInfo and registry.WeaponInfo[className]
-                        local definition = ix.item.list and ix.item.list[uniqueID]
-                        if (info and info.kind == "firearm" and definition) then
-                            local title = definition.name or className
-                            local key = string.lower(tostring(title))
-                            if (!seen[key]) then
-                                local calibre = (registry.LocalizedCalibreNames and registry.LocalizedCalibreNames[info.calibre])
-                                    or info.calibre or "не установлен"
-                                local lore = registry.WeaponLore and registry.WeaponLore[className]
-                                local body = tostring(lore or definition.description or "Сведения об образце отсутствуют.")
-                                body = body .. "\n\nКалибр / система: " .. tostring(calibre) .. "."
-                                if (info.feed) then body = body .. "\nТип подачи: " .. tostring(info.feed) .. "." end
-                                items[#items + 1] = {title=title, body=body}
-                                seen[key] = true
-                            end
-                        end
-                    end
-                elseif (registry and selected == "БОЕПРИПАСЫ") then
-                    local seen = {}
-                    for _,entry in ipairs(items) do
-                        seen[string.lower(tostring(entry.title or ""))] = true
-                    end
-                    for uniqueID, spec in pairs(registry.AmmoBoxByItem or {}) do
-                        local definition = ix.item.list and ix.item.list[uniqueID]
-                        if (definition and spec) then
-                            local title = definition.name or spec.label or uniqueID
-                            local key = string.lower(tostring(title))
-                            if (!seen[key]) then
-                                local calibre = (registry.LocalizedCalibreNames and registry.LocalizedCalibreNames[spec.calibre])
-                                    or spec.label or spec.calibre or "специальный боеприпас"
-                                local body = tostring(definition.description or "Боеприпас для совместимых систем IWP.")
-                                body = body .. "\n\nПрофиль IWP: " .. tostring(calibre) .. "."
-                                if (spec.variant) then body = body .. "\nИсполнение: " .. tostring(spec.variant) .. "." end
-                                if (spec.feed) then body = body .. "\nПодача: " .. tostring(spec.feed) .. "." end
-                                if (spec.feeds and spec.feeds.underbarrel_vog25) then
-                                    body = body .. "\nСовместим с подствольным гранатомётом ВОГ-25."
-                                end
-                                items[#items + 1] = {title=title, body=body}
-                                seen[key] = true
-                            end
-                        end
-                    end
-                end
-                for _,entry in ipairs(items) do
-                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetTall(78); card:SetText("")
+                    local card=list:Add("DButton"); card:Dock(TOP); card:DockMargin(0,0,0,7); card:SetText("")
+                    local previewWidth=math.max(100,list:GetWide()-76)
+                    local titleLines=SLP_WrapText("SLP_PDA_TAB",entry.title or "БЕЗ НАЗВАНИЯ",previewWidth)
+                    local bodyLines=selected~="ГРУППИРОВКИ" and SLP_WrapText("SLP_PDA_SMALL",entry.body or "",previewWidth) or {}
+                    local shownTitleLines=math.min(#titleLines,2)
+                    local shownBodyLines=math.min(#bodyLines,7)
+                    local titleHeight=shownTitleLines*18
+                    local bodyHeight=shownBodyLines*15
+                    card:SetTall(math.min(190,math.max(66,18+titleHeight+bodyHeight+12)))
                     card.Paint=function(self,cw,ch)
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
-                        draw.SimpleText(entry.title or "БЕЗ НАЗВАНИЯ","SLP_PDA_TAB",12,17,C.accent,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
-                        if selected~="ГРУППИРОВКИ" then
-                            local wrapped=SLP_WrapText("SLP_PDA_SMALL",entry.body or "",cw-28)
-                            draw.DrawText(table.concat(wrapped,"\n"),"SLP_PDA_SMALL",12,34,C.muted,TEXT_ALIGN_LEFT)
+                        draw.DrawText(table.concat(titleLines,"\\n"),"SLP_PDA_TAB",12,8,C.accent,TEXT_ALIGN_LEFT)
+                        if selected~="ГРУППИРОВКИ" and shownBodyLines>0 then
+                            local preview={}
+                            for line=1,shownBodyLines do preview[#preview+1]=bodyLines[line] end
+                            if #bodyLines>shownBodyLines then preview[#preview]="... (ПОЛНЫЙ ТЕКСТ ПО НАЖАТИЮ)" end
+                            draw.DrawText(table.concat(preview,"\\n"),"SLP_PDA_SMALL",12,8+titleHeight+4,C.muted,TEXT_ALIGN_LEFT)
                         end
                     end
                     card.DoClick=SLP_Click(function()
@@ -614,17 +580,27 @@ local function OpenPDA(parent, embedded)
                 if #items==0 then MakeLabel(list,12,8,list:GetWide()-24,36,"В этой категории пока нет записей. Администратор может добавить их через редактор базы.","SLP_PDA_BODY",C.muted) end
             end
             local add
-            local tabScroller=page:Add("DHorizontalScroller")
+            local tabScroller=page:Add("DPanel")
             tabScroller:SetPos(22,80); tabScroller:SetSize(w-44,38)
-            tabScroller:SetOverlap(-4)
-            for _,category in ipairs(categories) do
-                local btn=vgui.Create("DButton")
-                btn:SetSize(124,34)
-                tabScroller:AddPanel(btn)
-                btn:SetText(category); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
+            local categoryWidths,totalCategoryWidth={},0
+            surface.SetFont("SLP_PDA_SMALL")
+            for i,category in ipairs(categories) do
+                categoryWidths[i]=surface.GetTextSize(category)+20
+                totalCategoryWidth=totalCategoryWidth+categoryWidths[i]
+            end
+            local categoryGap=3
+            totalCategoryWidth=totalCategoryWidth+categoryGap*(#categories-1)
+            local categoryScale=math.min(1,(tabScroller:GetWide()-8)/math.max(totalCategoryWidth,1))
+            local categoryX=math.max(4,math.floor((tabScroller:GetWide()-totalCategoryWidth*categoryScale)/2))
+            for i,category in ipairs(categories) do
+                local btn=tabScroller:Add("DButton")
+                local categoryW=math.floor(categoryWidths[i]*categoryScale)
+                btn:SetPos(categoryX,2); btn:SetSize(categoryW,34); categoryX=categoryX+categoryW+categoryGap
+                btn:SetText(""); btn:SetFont("SLP_PDA_SMALL"); btn:SetTextColor(C.text)
                 btn.Paint=function(self,cw,ch)
                     surface.SetDrawColor(selected==category and C.panel3 or (self:IsHovered() and C.panel2 or C.bg)); surface.DrawRect(0,0,cw,ch)
                     surface.SetDrawColor(selected==category and C.accent or C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
+                    draw.SimpleText(category,"SLP_PDA_SMALL",cw/2,ch/2,C.text,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
                 end
                 btn.DoClick=SLP_Click(function()
                     selected=category; FillGuide()
@@ -729,14 +705,24 @@ local function OpenPDA(parent, embedded)
         end
     end
 
+    local tabWidths,totalTabWidth={},0
+    surface.SetFont("SLP_PDA_TAB")
     for i,t in ipairs(TABS) do
-        surface.SetFont("SLP_PDA_TAB")
-        local labelW=surface.GetTextSize(t[1])
-        local tabW=math.Clamp(labelW+42,112,190)
-        local btn=vgui.Create("DButton")
-        btn:SetText("")
-        btn:SetSize(tabW,navH-6)
-        nav:AddPanel(btn)
+        tabWidths[i]=math.max(104,surface.GetTextSize(t[1])+34)
+        totalTabWidth=totalTabWidth+tabWidths[i]
+    end
+    local tabGap=4
+    totalTabWidth=totalTabWidth+tabGap*(#TABS-1)
+    local tabScale=math.min(1,(navW-12)/math.max(totalTabWidth,1))
+    local actualTotal=0
+    for i=1,#tabWidths do tabWidths[i]=math.floor(tabWidths[i]*tabScale); actualTotal=actualTotal+tabWidths[i] end
+    actualTotal=actualTotal+tabGap*(#TABS-1)
+    local tabX=math.max(6,math.floor((navW-actualTotal)/2))
+    for i,t in ipairs(TABS) do
+        local tabW=tabWidths[i]
+        local btn=nav:Add("DButton")
+        btn:SetText(""); btn:SetPos(tabX,3); btn:SetSize(tabW,navH-6)
+        tabX=tabX+tabW+tabGap
         btn.Paint=function(self,w,h)
             local on=active==t[2]
             surface.SetDrawColor(on and Color(48,48,46) or (self:IsHovered() and Color(34,34,32) or C.panel2))
