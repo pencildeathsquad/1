@@ -172,3 +172,37 @@ function I.LoadAmmoBox(boxItem)
 end
 
 print("[SLP IWP Ammo] Server-side Sandstorm ammo-box loader loaded.")
+
+
+if (ix.command) then
+    ix.command.Add("SLPIWPAmmoAudit", {
+        description = "Проверить сопоставление коробок Anomaly и калибров IWP.",
+        adminOnly = true,
+        OnRun = function(self, client)
+            local audit = I.AmmoAudit or {}
+            client:ChatPrint("[SLP IWP Ammo] Коробок сопоставлено: " .. tostring(audit.mappedBoxes or 0)
+                .. "; отсутствует: " .. tostring(audit.missingBoxes and #audit.missingBoxes or 0)
+                .. "; классов IWP: " .. tostring(audit.weaponClasses or 0)
+                .. "; совместимых: " .. tostring(audit.compatibleWeapons or 0))
+
+            if (audit.missingBoxes and #audit.missingBoxes > 0) then
+                client:ChatPrint("Не найдены ammo items: " .. table.concat(audit.missingBoxes, ", "))
+            end
+
+            local byCalibre = {}
+            for className, info in pairs(I.WeaponInfo or {}) do
+                if (isstring(info.calibre) and I.CalibreVariants[info.calibre]) then
+                    byCalibre[info.calibre] = byCalibre[info.calibre] or {}
+                    byCalibre[info.calibre][#byCalibre[info.calibre] + 1] = className
+                end
+            end
+
+            for calibre, classes in SortedPairs(byCalibre) do
+                table.sort(classes)
+                client:ChatPrint(calibre .. ": " .. table.concat(classes, ", "))
+            end
+
+            return "Проверка сопоставления IWP/Anomaly завершена."
+        end
+    })
+end
