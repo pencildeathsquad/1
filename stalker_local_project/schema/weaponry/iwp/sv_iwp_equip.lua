@@ -105,3 +105,29 @@ function I.EquipItem(item, client, noSelect, noSound)
 end
 
 print("[SLP IWP] Helix equip lifecycle loaded.")
+
+
+-- Helix's stock weapon death hook clears the equip flag for every item with
+-- isWeapon=true. Save Sandstorm's full state before stripping our SWEPs so
+-- the item remains recoverable in the character inventory after respawn.
+hook.Add("PlayerDeath", "SLP_IWP_SaveAndStrip", function(client)
+    if (!IsValid(client) or !client:GetCharacter()) then return end
+    local inventory = client:GetCharacter():GetInventory()
+    if (!inventory) then return end
+
+    for item in inventory:Iter() do
+        if (item.isIWP) then
+            local weapon = client:GetWeapon(item.class)
+            if (IsValid(weapon) and weapon.ixItem == item) then
+                local ok, err = I.SaveItemState(item, weapon)
+                if (!ok) then
+                    ErrorNoHalt("[SLP IWP] Death save failed for " .. tostring(item.class) .. ": " .. tostring(err) .. "\\n")
+                end
+                weapon.ixItem = nil
+                client:StripWeapon(item.class)
+            end
+            item:SetData("equip", nil)
+            if (client.carryWeapons) then client.carryWeapons[item.weaponCategory] = nil end
+        end
+    end
+end)
