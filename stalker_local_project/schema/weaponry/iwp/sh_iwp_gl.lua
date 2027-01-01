@@ -38,10 +38,12 @@ function I.GetUnderbarrelFeed(weapon)
 
     -- Keep ammunition identities separate: original STALKER M209 belongs to
     -- the M203 launcher; M433 HEDP remains its own 40 mm IWP ammunition type.
-    if (string.find(haystack, "m433", 1, true)) then return "underbarrel_m433" end
-    if (string.find(haystack, "m209", 1, true) or string.find(haystack, "m203", 1, true)) then
+    -- Prefer the installed launcher designation over a generic projectile
+    -- label that may also appear in its runtime GL config.
+    if (string.find(haystack, "m203", 1, true) or string.find(haystack, "m209", 1, true)) then
         return "underbarrel_m209"
     end
+    if (string.find(haystack, "m433", 1, true)) then return "underbarrel_m433" end
     if (string.find(haystack, "vog25", 1, true) or string.find(haystack, "vog_25", 1, true)
         or string.find(haystack, "vog-25", 1, true)
         or string.find(haystack, "gp25", 1, true) or string.find(haystack, "gp_25", 1, true)
