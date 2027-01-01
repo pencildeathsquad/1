@@ -370,7 +370,7 @@ for uniqueID, boxSpec in pairs(I.AmmoBoxByItem) do
                 local info = I.WeaponInfo[weapon:GetClass()]
                 local singleLauncher = info and info.feed == "single_launcher"
                 if (!info or info.kind != "firearm" or (info.launcher and !singleLauncher)
-                    or info.calibre != itemSpec.calibre or (itemSpec.noAttachment != singleLauncher)
+                    or info.calibre != itemSpec.calibre or ((itemSpec.noAttachment == true) != singleLauncher)
                     or (itemSpec.beltOnly and !info.beltFed)) then
                     return false
                 end
