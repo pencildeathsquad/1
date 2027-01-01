@@ -24,6 +24,33 @@ I.Categories = I.Categories or {
     device = "Снаряжение"
 }
 
+I.LocalizedCalibreNames = I.LocalizedCalibreNames or {
+    ["1143x23"] = "11,43×23 мм (.45 ACP)",
+    ["127x55"] = "12,7×55 мм",
+    ["12x70"] = "12/70",
+    ["12x76"] = "12/76",
+    ["357"] = ".357 Magnum",
+    ["46x30"] = "4,6×30 мм",
+    ["50bmg"] = ".50 BMG",
+    ["50ae"] = ".50 AE",
+    ["545x39"] = "5,45×39 мм",
+    ["556x45"] = "5,56×45 мм",
+    ["57x28"] = "5,7×28 мм",
+    ["762x25"] = "7,62×25 мм",
+    ["762x39"] = "7,62×39 мм",
+    ["762x51"] = "7,62×51 мм",
+    ["762x54"] = "7,62×54 мм",
+    ["762x54r"] = "7,62×54 мм R",
+    ["792x57"] = "7,92×57 мм",
+    ["9x18"] = "9×18 мм",
+    ["9x19"] = "9×19 мм",
+    ["9x39"] = "9×39 мм",
+    ["338lapua"] = ".338 Lapua Magnum",
+    ["45acp"] = "11,43×23 мм (.45 ACP)",
+    ["gauss"] = "специализированный электромагнитный заряд Гаусса",
+    ["40x46"] = "40×46 мм"
+}
+
 I.LocalizedCalibres = I.LocalizedCalibres or {
     weapon_iwp_m320 = "40×46 мм (однозарядный выстрел)"
 }
@@ -301,7 +328,7 @@ local function GetDescription(className, swep, kind, mass)
             or (I.WeaponInfo and I.WeaponInfo[className] and I.WeaponInfo[className].calibre)
             or "не указан в SWEP"
     end
-    calibre = I.LocalizedCalibres[className] or calibre
+    calibre = I.LocalizedCalibres[className] or I.LocalizedCalibreNames[string.lower(tostring(calibre))] or calibre
 
     local primary = GetInheritedField(swep, "Primary") or {}
     local ammo = tostring(primary.Ammo or "none")
