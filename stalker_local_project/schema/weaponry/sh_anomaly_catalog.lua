@@ -219,6 +219,15 @@ local function RegisterWeapon(className, swep)
     item.description = GetWeaponDescription(className, swep)
     item.useSound = "items/ammo_pickup.wav"
 
+    -- Apply the named platform mass before the catalog audit runs. The weight
+    -- catalog is included before this file by sh_schema.lua.
+    local weightGrams, weightSource
+    if (isfunction(A.GetWeaponWeight)) then
+        weightGrams, weightSource = A.GetWeaponWeight(className, swep)
+    end
+    item.weightGrams = math.max(0, math.floor(tonumber(weightGrams) or 3500))
+    item.weightSource = tostring(weightSource or "estimated_general_weapon")
+
     A.Weapons = A.Weapons or {}
     A.Weapons[className] = uniqueID
     return true
