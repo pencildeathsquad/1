@@ -332,7 +332,7 @@ if (CLIENT) then
 
         local item = entity:GetItemTable()
 
-        if (!item or item.slpAnomaly != true) then
+        if (!item or (item.slpAnomaly != true and item.isIWP != true)) then
             return
         end
 
