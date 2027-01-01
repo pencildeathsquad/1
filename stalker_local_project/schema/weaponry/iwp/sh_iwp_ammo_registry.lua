@@ -193,7 +193,7 @@ local SPECIAL_BOXES = {
     },
     ["slp_anomaly_ammo_m209"] = {
         calibre = "40x46", variant = "m209", label = "40×46 мм M209",
-        noAttachment = true, feed = "single_launcher", attachmentSuffix = "m209_he"
+        noAttachment = true, feed = "underbarrel_m209", attachmentSuffix = "m209_he"
     },
     ["slp_anomaly_ammo_m433"] = {
         calibre = "40x46", variant = "m433", label = "40×46 мм M433 HEDP",
