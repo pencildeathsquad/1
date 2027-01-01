@@ -2,6 +2,7 @@
 if not SERVER then return end
 
 util.AddNetworkString("SLP_PDA_Open")
+util.AddNetworkString("SLP_IWP_PDA_Close")
 util.AddNetworkString("SLP_PDA_RequestData")
 util.AddNetworkString("SLP_PDA_Data")
 util.AddNetworkString("SLP_PDA_Submit")
@@ -306,6 +307,17 @@ local function SendPDAOpen(client)
     net.Start("SLP_PDA_Open")
     net.Send(client)
 end
+
+-- The physical PDA screen uses the mouse clicker while raised. A dedicated
+-- close request lets the client lower it with RMB without opening Sandbox UI.
+net.Receive("SLP_IWP_PDA_Close", function(_, client)
+    if (!IsValid(client) or !client:IsPlayer()) then return end
+    local weapon = client:GetActiveWeapon()
+    if (!IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda") then return end
+    if isfunction(weapon.GetAiming) and isfunction(weapon.SetAimState) and weapon:GetAiming() then
+        weapon:SetAimState(false)
+    end
+end)
 
 -- Register as a native Helix command as well as a chat fallback. This avoids
 -- command-parser differences between Helix versions and keeps /pda on the
