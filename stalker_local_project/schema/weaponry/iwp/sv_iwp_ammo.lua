@@ -93,15 +93,15 @@ function I.LoadAmmoBox(boxItem)
     local item = weapon.ixItem
     local spec = boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID] or I.AmmoBoxMap[boxItem.ammo]
 
-    local singleLauncher = info and info.feed == "single_launcher"
-    if (!info or info.kind != "firearm" or (info.launcher and !singleLauncher) or !info.calibre
+    local specialFeed = info and info.feed or nil
+    if (!info or info.kind != "firearm" or (info.launcher and !specialFeed) or !info.calibre
         or !item or !item.isIWP or item:GetData("equip", false) != true) then
         client:Notify("Это оружие не поддерживает загрузку данной коробки через систему IWP.")
         return false
     end
 
     if (!spec or spec.calibre != info.calibre or (spec.beltOnly and !info.beltFed)
-        or ((spec.noAttachment == true) != singleLauncher)) then
+        or spec.feed != specialFeed or ((spec.noAttachment == true) != (specialFeed != nil))) then
         client:Notify("Калибр или тип подачи коробки не соответствует оружию.")
         return false
     end
@@ -218,12 +218,14 @@ local function GetWeaponAmmoSpec(item, weapon, calibre, beltFed, feed)
     if (isstring(savedVariant) and savedVariant != "") then
         local savedSpec = FindVariantSpec(calibre, savedVariant)
         if (savedSpec and (!savedSpec.beltOnly or beltFed)
-            and (!savedSpec.noAttachment or feed == "single_launcher")) then return savedSpec end
+            and savedSpec.feed == feed
+            and (savedSpec.noAttachment == (feed != nil))) then return savedSpec end
     end
 
     local defaultVariant = I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[calibre]
     local defaultSpec = defaultVariant and FindVariantSpec(calibre, defaultVariant)
-    if (defaultSpec and defaultSpec.noAttachment and feed != "single_launcher") then return nil end
+    if (defaultSpec and (defaultSpec.feed != feed
+        or (defaultSpec.noAttachment == true) != (feed != nil))) then return nil end
     return defaultSpec
 end
 
@@ -313,7 +315,7 @@ function I.UnloadWeaponAmmo(item)
     local info = I.WeaponInfo[item.class]
 
     if (!IsValid(weapon) or weapon.ixItem != item or !info or info.kind != "firearm"
-        or (info.launcher and info.feed != "single_launcher") or !info.calibre) then
+        or (info.launcher and !info.feed) or !info.calibre) then
         client:Notify("Не удалось найти экипированное оружие IWP.")
         return false
     end
