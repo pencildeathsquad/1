@@ -77,9 +77,9 @@ local function GetCurrentVariant(weapon, item, calibre)
     return I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[calibre] or nil
 end
 
-function I.LoadAmmoBox(boxItem)
-    local client = boxItem and boxItem.player
-    if (!IsValid(client) or !client:GetCharacter() or IsValid(boxItem.entity)) then
+function I.LoadAmmoBox(boxItem, client)
+    client = client or (boxItem and boxItem.player)
+    if (!IsValid(client) or !client:GetCharacter()) then
         return false
     end
 
