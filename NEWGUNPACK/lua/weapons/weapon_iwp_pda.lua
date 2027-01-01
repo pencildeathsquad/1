@@ -126,11 +126,11 @@ local function CreatePDA()
     pda:SetPos(x, y)
     pda:SetSize(wide, tall)
     pda:SetVisible(false)
-    local edge = math.ceil(tall * 0.02)
-    pda:DockPadding(edge, edge, edge, edge)
+    -- This is only the display surface. The physical model is the outer shell;
+    -- never draw a second PDA case/frame inside its screen.
     pda.Paint = function(_, width, height)
-        surface.SetDrawColor(12, 16, 17)
-        surface.DrawRect(edge, edge, width - edge * 2, height - edge * 2)
+        surface.SetDrawColor(9, 10, 10, 255)
+        surface.DrawRect(0, 0, width, height)
     end
 
     -- Never show the Sandbox context/tool browser on the PDA.
@@ -252,12 +252,9 @@ hook.Add("PostRenderVGUI", "IWPPda_Draw", function()
     render.PopRenderTarget()
 end)
 
-hook.Add("CreateMove", "IWPPda_Buttons", function(cmd)
-    if not IsValid(pda) or not pda.Open then return end
-
-    if input.IsMouseDown(MOUSE_LEFT) then cmd:AddKey(IN_ATTACK) end
-    if input.IsMouseDown(MOUSE_RIGHT) then cmd:AddKey(IN_ATTACK2) end
-end)
+-- Let the embedded VGUI receive real mouse input. Converting mouse buttons
+-- into weapon attacks caused RMB to invoke SecondaryAttack again and close
+-- the raised PDA as soon as the player tried to interact with its screen.
 
 hook.Add("OnTextEntryGetFocus", "IWPPda_Keyboard", function(entry)
     if IsValid(pda) and entry:HasParent(pda) then pda:SetKeyboardInputEnabled(true) end
