@@ -405,7 +405,7 @@ function I.UnloadWeaponAmmo(item)
                 I.SaveItemState(item, weapon)
             else
                 item:SetData("iwpState", beforeState)
-                ErrorNoHalt("[SLP IWP Ammo] Weapon rollback failed: " .. tostring(restoreError) .. "\\n")
+                ErrorNoHalt("[SLP IWP Ammo] Weapon rollback failed: " .. tostring(restoreError) .. "\n")
             end
         else
             item:SetData("iwpState", beforeState)
@@ -423,7 +423,7 @@ function I.UnloadWeaponAmmo(item)
         if (IsValid(client)) then
             client:Notify("Разрядка отменена: " .. tostring(reason) .. ". Состояние оружия восстановлено.")
         end
-        ErrorNoHalt("[SLP IWP Ammo] Unload transaction aborted: " .. tostring(reason) .. "\\n")
+        ErrorNoHalt("[SLP IWP Ammo] Unload transaction aborted: " .. tostring(reason) .. "\n")
     end
 
     local function CommitTransaction()
