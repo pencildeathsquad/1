@@ -183,6 +183,7 @@ function SWEP:PreDrawViewModel(vm)
 end
 
 local RequestLowerPhysicalPDA
+local rightMouseWasDown = false
 
 local function CreatePDA()
     local w, h = ScrW(), ScrH()
@@ -294,6 +295,17 @@ hook.Add("Think", "IWPPda_Open", function()
 
     local wep = ply:GetActiveWeapon()
     local held = ply:Alive() and not ply:InVehicle() and IsValid(wep) and wep:GetClass() == "weapon_iwp_pda"
+
+    -- Read the physical mouse state directly: when the PDA render panel owns
+    -- the screen clicker, +attack2 may never reach PlayerBindPress and the
+    -- actual click target is a nested SLP child rather than the root panel.
+    local rightMouseDown = input.IsMouseDown(MOUSE_RIGHT)
+    local rightMousePressed = rightMouseDown and not rightMouseWasDown
+    rightMouseWasDown = rightMouseDown
+    if held and wep:GetAiming() and rightMousePressed and not (IsValid(pda) and pda.SLPCloseRequested) then
+        RequestLowerPhysicalPDA()
+    end
+
     if held and not IsValid(pda) then CreatePDA() end
     if not IsValid(pda) then return end
 
