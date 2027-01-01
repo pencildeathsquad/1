@@ -275,7 +275,10 @@ for _, entry in ipairs(weapons.GetList()) do
             if (!isstring(weaponCalibre) and SHOTGUN_CLASSES[className]) then
                 weaponCalibre = "12gauge"
             end
-            local calibre = NormalizeCalibre(weaponCalibre) or (specialWeapon and specialWeapon.calibre)
+            -- Special launchers use projectile/feed identities rather than the
+            -- inherited Sandstorm calibre string (which may describe the tube or
+            -- a generic engine ammo bucket). Their exact feed profile must win.
+            local calibre = specialWeapon and specialWeapon.calibre or NormalizeCalibre(weaponCalibre)
             local primary = GetInheritedField(swep, "Primary") or {}
 
             local holdType = string.lower(tostring(GetInheritedField(swep, "HoldType") or ""))
