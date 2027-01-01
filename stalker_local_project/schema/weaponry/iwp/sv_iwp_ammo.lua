@@ -83,15 +83,21 @@ function I.LoadAmmoBox(boxItem, client)
         return false
     end
 
-    local weapon = client:GetActiveWeapon()
+    local spec = boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID] or I.AmmoBoxMap[boxItem.ammo]
+    local weapon = isfunction(I.GetLoadWeaponForAmmo)
+        and I.GetLoadWeaponForAmmo(client, spec) or client:GetActiveWeapon()
     if (!IsValid(weapon)) then
-        client:Notify("Возьмите в руки совместимое оружие IWP.")
+        client:Notify("Нет экипированного совместимого оружия IWP для этой коробки.")
         return false
     end
 
     local info = I.WeaponInfo[weapon:GetClass()]
     local item = weapon.ixItem
-    local spec = boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID] or I.AmmoBoxMap[boxItem.ammo]
+    if (!item and isfunction(I.GetLoadWeaponForAmmo)) then
+        -- Resolver binds the matching Helix item when a SWEP lost its ixItem pointer.
+        I.GetLoadWeaponForAmmo(client, spec)
+        item = weapon.ixItem
+    end
 
     local specialFeed = info and info.feed or nil
     if (!info or info.kind != "firearm" or (info.launcher and !specialFeed) or !info.calibre
