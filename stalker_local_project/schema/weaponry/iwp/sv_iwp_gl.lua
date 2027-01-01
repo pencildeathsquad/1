@@ -579,7 +579,18 @@ if (ix.command) then
             local weapon = client:GetActiveWeapon()
             if (!IsValid(weapon)) then return "Нет активного оружия." end
             client:ChatPrint("[SLP GL DEBUG] SWEP: " .. weapon:GetClass())
-            client:ChatPrint("[SLP GL DEBUG] feed: " .. tostring(I.GetUnderbarrelFeed(weapon)))
+            local feed = I.GetUnderbarrelFeed(weapon)
+            local item = weapon.ixItem
+            local spec = I.AmmoBoxByItem["slp_anomaly_ammo_m209"]
+            local reserves = item and GetReserves(item) or {}
+            client:ChatPrint("[SLP GL DEBUG] feed: " .. tostring(feed))
+            client:ChatPrint("[SLP GL DEBUG] ixItem: " .. tostring(item and item.uniqueID)
+                .. "; equip: " .. tostring(item and item:GetData("equip", false)))
+            client:ChatPrint("[SLP GL DEBUG] GLMode: " .. tostring(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
+                .. "; Clip2: " .. tostring(weapon:Clip2())
+                .. "; reserve[" .. tostring(feed) .. "]: " .. tostring(feed and reserves[feed] or 0))
+            client:ChatPrint("[SLP GL DEBUG] M209 spec: " .. tostring(spec and spec.feed)
+                .. "; compatible: " .. tostring(spec and I.SupportsAmmoFeed(spec, feed)))
             client:ChatPrint("[SLP GL DEBUG] AttData: " .. tostring(isfunction(weapon.GetAttData) and weapon:GetAttData() or "нет метода"))
             if (isfunction(weapon.GetGLConfig)) then
                 local cfg = weapon:GetGLConfig()
