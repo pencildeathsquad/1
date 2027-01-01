@@ -1,0 +1,181 @@
+-- SLP IWP ammunition bridge.
+-- Keeps Anomaly box items as the visible inventory objects while exposing
+-- their exact calibre/variant through SandStorm's native AmmoType attachment API.
+if (!ix or !ix.item or !SandSwep or !SandSwep.RegisterAttachment) then
+    ErrorNoHalt("[SLP IWP Ammo] SandStorm attachment API is unavailable; IWP ammo bridge disabled.\n")
+    return
+end
+
+Schema = Schema or {}
+Schema.IWP = Schema.IWP or {}
+local I = Schema.IWP
+
+I.WeaponInfo = I.WeaponInfo or {}
+I.AmmoVariants = I.AmmoVariants or {}
+I.CalibreVariants = I.CalibreVariants or {}
+I.AmmoBoxMap = I.AmmoBoxMap or {}
+I.AmmoItemByVariant = I.AmmoItemByVariant or {}
+
+-- The variant identity is authoritative. PenMult remains neutral until the
+-- weapon pack's damage/penetration balance is calibrated against the project.
+local BOXES = {
+    ammo_1143x23_fmj = {calibre = "1143x23", variant = "fmj", label = ".45 ACP FMJ"},
+    ammo_1143x23_hydro = {calibre = "1143x23", variant = "hydra", label = ".45 ACP Hydra-Shok"},
+    ammo_127x55_ap = {calibre = "127x55", variant = "ap", label = "СЦ-130 ВПС"},
+    ammo_127x55_fmj = {calibre = "127x55", variant = "fmj", label = "СЦ-130"},
+    ammo_12x70_buck = {calibre = "12x70", variant = "buck", label = "12/70 — дробь"},
+    ammo_12x76_bull = {calibre = "12x76", variant = "bull", label = "12/76 — Bull"},
+    ammo_12x76_dart = {calibre = "12x76", variant = "dart", label = "12/76 — дротик"},
+    ammo_12x76_zhekan = {calibre = "12x76", variant = "zhekan", label = "12/76 — жекан"},
+    ammo_357_hp_mag = {calibre = "357", variant = "hp", label = ".357 HP"},
+    ammo_46x30_fmj = {calibre = "46x30", variant = "fmj", label = "4,6×30 мм FMJ"},
+    ammo_50_bmg = {calibre = "50bmg", variant = "ball", label = ".50 BMG"},
+    ammo_545x39_ap = {calibre = "545x39", variant = "bp", label = "5,45×39 мм БП"},
+    ammo_545x39_ep = {calibre = "545x39", variant = "pp", label = "5,45×39 мм ПП"},
+    ammo_545x39_fmj = {calibre = "545x39", variant = "ps", label = "5,45×39 мм ПС"},
+    ammo_556x45_ap = {calibre = "556x45", variant = "epr", label = "5,56×45 мм EPR"},
+    ammo_556x45_fmj = {calibre = "556x45", variant = "fmj", label = "5,56×45 мм FMJ"},
+    ammo_556x45_ss190 = {calibre = "556x45", variant = "ss190", label = "5,56×45 мм SS190"},
+    ammo_57x28_ss190 = {calibre = "57x28", variant = "ss190", label = "5,7×28 мм SS190"},
+    ammo_57x28_ss195 = {calibre = "57x28", variant = "ss195", label = "5,7×28 мм SS195"},
+    ammo_762x25_p = {calibre = "762x25", variant = "p", label = "7,62×25 мм П"},
+    ammo_762x25_ps = {calibre = "762x25", variant = "pst", label = "7,62×25 мм Пст"},
+    ammo_762x39_ap = {calibre = "762x39", variant = "m43", label = "7,62×39 мм M43"},
+    ammo_762x39_fmj = {calibre = "762x39", variant = "fmj", label = "7,62×39 мм FMJ"},
+    ammo_762x51_ap = {calibre = "762x51", variant = "ap", label = "7,62×51 мм НАТО AP"},
+    ammo_762x51_fmj = {calibre = "762x51", variant = "fmj", label = "7,62×51 мм НАТО FMJ"},
+    ammo_762x54_7h1 = {calibre = "762x54", variant = "7n1", label = "7,62×54 мм 7Н1"},
+    ammo_762x54_7h14 = {calibre = "762x54", variant = "7n14", label = "7,62×54 мм 7Н14"},
+    ammo_762x54_ap = {calibre = "762x54", variant = "pp", label = "7,62×54 мм ПП"},
+    ammo_792x33_ap = {calibre = "792x33", variant = "ap", label = "7,92×33 мм ПС"},
+    ammo_792x33_fmj = {calibre = "792x33", variant = "fmj", label = "7,92×33 мм Mauser"},
+    ammo_9x18_ap = {calibre = "9x18", variant = "rg028", label = "9×18 мм РГ028"},
+    ammo_9x18_fmj = {calibre = "9x18", variant = "fmj", label = "9×18 мм FMJ"},
+    ammo_9x18_pmm = {calibre = "9x18", variant = "pmm", label = "9×18 мм ПММ"},
+    ammo_9x19_ap = {calibre = "9x19", variant = "bp", label = "9×19 мм БП"},
+    ammo_9x19_fmj = {calibre = "9x19", variant = "fmj", label = "9×19 мм FMJ"},
+    ammo_9x19_pbp = {calibre = "9x19", variant = "pbp", label = "9×19 мм ПБП"},
+    ammo_9x39_ap = {calibre = "9x39", variant = "sp6", label = "9×39 мм СП-6"},
+    ammo_9x39_pab9 = {calibre = "9x39", variant = "pab9", label = "9×39 мм ПАБ-9"},
+    ammo_magnum_300 = {calibre = "338lapua", variant = "lapua", label = ".338 Lapua Magnum"}
+}
+
+local function GetInheritedField(swep, key)
+    local current = swep
+    for _ = 1, 12 do
+        if (!istable(current)) then return nil end
+        local value = current[key]
+        if (value != nil) then return value end
+        current = weapons.GetStored(current.Base or "")
+    end
+end
+
+local function AddVariant(ammoType, spec, item)
+    local attachmentID = "slp_ammo_" .. string.gsub(ammoType, "[^%w_]", "_")
+    spec.ammoType = ammoType
+    spec.attachmentID = attachmentID
+    spec.itemUniqueID = item.uniqueID
+    spec.roundsPerBox = tonumber(item.ammoAmount) or 0
+
+    I.AmmoBoxMap[ammoType] = spec
+    I.AmmoVariants[attachmentID] = spec
+    I.AmmoItemByVariant[attachmentID] = item.uniqueID
+    I.CalibreVariants[spec.calibre] = I.CalibreVariants[spec.calibre] or {}
+    I.CalibreVariants[spec.calibre][#I.CalibreVariants[spec.calibre] + 1] = attachmentID
+
+    if (!SandSwep.Attachments[attachmentID]) then
+        SandSwep.RegisterAttachment(attachmentID, {
+            Name = spec.label,
+            Slot = "ammo",
+            AmmoType = true,
+            Calibre = spec.calibre,
+            Variant = spec.variant,
+            PenMult = 1
+        })
+    end
+
+    item.iwpAmmoSpec = spec
+    item.iwpCalibre = spec.calibre
+    item.iwpAmmoVariant = spec.variant
+    item.iwpAmmoAttachment = attachmentID
+end
+
+local mappedBoxes = 0
+for ammoType, spec in pairs(BOXES) do
+    local uniqueID
+    for _, candidateID in pairs((Schema.AnomalyArsenal and Schema.AnomalyArsenal.AmmoItems) or {}) do
+        local candidate = ix.item.list[candidateID]
+        if (candidate and candidate.ammo == ammoType) then
+            uniqueID = candidateID
+            break
+        end
+    end
+
+    local item = uniqueID and ix.item.list[uniqueID]
+    if (item) then
+        AddVariant(ammoType, table.Copy(spec), item)
+        mappedBoxes = mappedBoxes + 1
+    end
+end
+
+local function IsBaseClass(className)
+    return className == "weapon_iwp_base" or className == "weapon_iwp_med_base"
+        or className == "weapon_iwp_knife_base"
+end
+
+local classCount, compatibleCount = 0, 0
+for _, entry in ipairs(weapons.GetList()) do
+    local className = entry.ClassName
+    if (isstring(className) and string.StartWith(className, "weapon_iwp_") and !IsBaseClass(className)) then
+        local swep = weapons.GetStored(className)
+        if (istable(swep)) then
+            classCount = classCount + 1
+            local calibre = GetInheritedField(swep, "Calibre")
+            local primary = GetInheritedField(swep, "Primary") or {}
+            local ammoVariants = isstring(calibre) and I.CalibreVariants[string.lower(calibre)]
+
+            I.WeaponInfo[className] = {
+                calibre = isstring(calibre) and string.lower(calibre) or nil,
+                internalAmmo = primary.Ammo,
+                clipSize = tonumber(primary.ClipSize) or 0,
+                slot = tonumber(GetInheritedField(swep, "Slot")),
+                launcher = GetInheritedField(swep, "Launcher") == true,
+                beltFed = GetInheritedField(swep, "BeltLinkBones") != nil,
+                kind = GetInheritedField(swep, "IsIWPMedical") and "medical"
+                    or (GetInheritedField(swep, "HoldType") == "knife" and "melee" or "firearm")
+            }
+
+            if (ammoVariants and #ammoVariants > 0) then
+                local slots = table.Copy(GetInheritedField(swep, "AttachmentSlots") or {})
+                local ammoSlot = table.Copy(slots.ammo or {})
+                ammoSlot.Name = ammoSlot.Name or "Тип боеприпаса"
+                ammoSlot.NoneName = ammoSlot.NoneName or "Не выбран"
+                ammoSlot.Attachments = ammoSlot.Attachments or {}
+
+                local seen = {}
+                for _, id in ipairs(ammoSlot.Attachments) do seen[id] = true end
+                for _, id in ipairs(ammoVariants) do
+                    if (!seen[id]) then
+                        ammoSlot.Attachments[#ammoSlot.Attachments + 1] = id
+                        seen[id] = true
+                    end
+                end
+
+                -- Ammo variants are inventory-controlled, not a free weapon-menu attachment.
+                ammoSlot.Hidden = true
+                slots.ammo = ammoSlot
+                swep.AttachmentSlots = slots
+                compatibleCount = compatibleCount + 1
+            end
+        end
+    end
+end
+
+I.AmmoAudit = {
+    mappedBoxes = mappedBoxes,
+    weaponClasses = classCount,
+    compatibleWeapons = compatibleCount
+}
+
+print("[SLP IWP Ammo] Registered " .. mappedBoxes .. " Anomaly box variants; "
+    .. compatibleCount .. " IWP classes have exact calibre matches.")
