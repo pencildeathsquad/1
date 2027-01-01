@@ -311,8 +311,8 @@ for _, spec in ipairs(DETECTOR_SPECS) do
 end
 
 if (SERVER) then
-    local function ConvertDetectorEntity(client, entity)
-        if (!IsValid(entity) or entity.SLPDetectorConverting or IsValid(entity:GetOwner())) then return end
+    local function ConvertDetectorEntity(client, entity, force)
+        if (!IsValid(entity) or entity.SLPDetectorConverting or (!force and IsValid(entity:GetOwner()))) then return end
         local uniqueID = S.Detectors[entity:GetClass()]
         if (!uniqueID) then return end
         entity.SLPDetectorConverting = true
@@ -331,7 +331,7 @@ if (SERVER) then
         timer.Simple(0.1, function() ConvertDetectorEntity(nil, entity) end)
     end)
     hook.Add("PlayerSpawnedSWEP", "SLP_DetectorSpawnedAsItem", function(client, entity)
-        timer.Simple(0, function() ConvertDetectorEntity(client, entity) end)
+        timer.Simple(0, function() ConvertDetectorEntity(client, entity, true) end)
     end)
     hook.Add("PlayerGiveSWEP", "SLP_DetectorGivenAsItem", function(client, className)
         local uniqueID = S.Detectors[className]
