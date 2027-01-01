@@ -135,18 +135,33 @@ for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
                         return false
                     end
 
-                    -- A world item must first become a normal inventory instance;
-                    -- only then can its remaining rounds be updated safely.
+                    -- Helix removes the world entity and clears item.entity after
+                    -- this OnRun returns. Defer the load until that cleanup is complete.
                     timer.Simple(0, function()
                         if (!IsValid(client) or !client:GetCharacter()) then return end
+
                         local box = ix.item.instances[itemID]
                         if (!box) then return end
 
-                        local consumed = I.LoadAmmoBox(box, client)
-                        if (consumed) then
-                            local target = ix.item.inventories[box.invID]
-                            if (target) then target:Remove(itemID) else box:Remove() end
+                        -- Some Helix forks leave the old entity reference on the
+                        -- instance for the remainder of the action tick. The item
+                        -- has already been transferred, so explicitly detach it.
+                        box.entity = nil
+                        box.player = client
+
+                        local inventory = ix.item.inventories[box.invID]
+                        if (!inventory) then
+                            box.player = nil
+                            client:Notify("Коробка не была помещена в инвентарь. Зарядка отменена.")
+                            return
                         end
+
+                        local consumed = I.LoadAmmoBox(box, client)
+                        if (consumed == true) then
+                            inventory:Remove(itemID)
+                        end
+
+                        box.player = nil
                     end)
                     return true
                 end
