@@ -304,6 +304,21 @@ hook.Add("VGUIMousePressed", "IWPPda_CloseFromVGUI", function(panel, mouseCode)
     return true
 end)
 
+-- input.WasMousePressed is sampled from CreateMove and still sees mouse presses
+-- while the screen clicker/VGUI owns focus (unlike the weapon +attack2 bind).
+hook.Add("CreateMove", "IWPPda_CloseFromCreateMove", function(cmd)
+    if (!input.WasMousePressed(MOUSE_RIGHT)) then return end
+
+    local ply = LocalPlayer()
+    if (!IsValid(ply)) then return end
+
+    local weapon = ply:GetActiveWeapon()
+    if (!IsValid(weapon) or weapon:GetClass() ~= "weapon_iwp_pda"
+        or !isfunction(weapon.GetAiming) or !weapon:GetAiming()) then return end
+
+    RequestLowerPhysicalPDA()
+end)
+
 hook.Add("Think", "IWPPda_Open", function()
 
     local ply = LocalPlayer()
