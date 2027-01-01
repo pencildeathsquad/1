@@ -174,6 +174,213 @@ end
 print("[SLP IWP Ammo] Server-side Sandstorm ammo-box loader loaded.")
 
 
+local function FindVariantSpec(calibre, variant)
+    if (!isstring(calibre) or !isstring(variant)) then return nil end
+    for _, spec in pairs(I.AmmoVariants or {}) do
+        if (spec.calibre == calibre and spec.variant == variant) then return spec end
+    end
+end
+
+local function GetWeaponAmmoSpec(item, weapon, calibre)
+    local attachmentID = GetAmmoAttachment(weapon)
+    if (attachmentID) then
+        return I.AmmoVariants[attachmentID]
+    end
+
+    local savedVariant = item:GetData("iwpAmmoVariant")
+    if (isstring(savedVariant) and savedVariant != "") then
+        local savedSpec = FindVariantSpec(calibre, savedVariant)
+        if (savedSpec) then return savedSpec end
+    end
+
+    local defaultVariant = I.DefaultAmmoVariantByCalibre and I.DefaultAmmoVariantByCalibre[calibre]
+    return defaultVariant and FindVariantSpec(calibre, defaultVariant) or nil
+end
+
+local function ClearAmmoAttachment(weapon)
+    local tokens = {}
+    local current = weapon:GetAttData() or ""
+
+    for token in string.gmatch(current, "[^;]+") do
+        local slot = string.match(token, "^([%w_]+)=")
+        if (slot != "ammo") then
+            tokens[#tokens + 1] = token
+        end
+    end
+
+    weapon:SetAttData(table.concat(tokens, ";"))
+    if (isfunction(weapon.UpdateMagSize)) then weapon:UpdateMagSize() end
+end
+
+local function GetTargetInventories(inventory)
+    local result = {inventory}
+    local seen = {[inventory:GetID()] = true}
+
+    for _, bagID in ipairs(inventory:GetBags()) do
+        if (!seen[bagID]) then
+            local bag = ix.item.inventories[bagID]
+            if (bag) then
+                seen[bagID] = true
+                result[#result + 1] = bag
+            end
+        end
+    end
+
+    return result
+end
+
+local function FindFreeAmmoSlots(inventory, amount)
+    local slots = {}
+    for _, target in ipairs(GetTargetInventories(inventory)) do
+        for y = 1, target.h do
+            for x = 1, target.w do
+                if (!target:GetItemAt(x, y)) then
+                    slots[#slots + 1] = {inventory = target, x = x, y = y}
+                    if (#slots >= amount) then return slots end
+                end
+            end
+        end
+    end
+end
+
+local function BuildBoxPlan(ammoItem, rounds)
+    local capacity = math.max(1, math.floor(tonumber(ammoItem.ammoAmount) or 1))
+    local plan, remaining = {}, rounds
+
+    while (remaining > 0) do
+        local count = math.min(capacity, remaining)
+        plan[#plan + 1] = count
+        remaining = remaining - count
+    end
+
+    return plan
+end
+
+local function HasSecondaryAmmo(weapon)
+    if (weapon:Clip2() > 0) then return true end
+    return isfunction(weapon.GetGLMode) and weapon:GetGLMode()
+end
+
+function I.UnloadWeaponAmmo(item)
+    local client = item and item.player
+    local character = IsValid(client) and client:GetCharacter()
+    local inventory = character and character:GetInventory()
+
+    if (!inventory or !item or item:GetData("equip", false) != true) then
+        return false
+    end
+
+    local weapon = client:GetWeapon(item.class)
+    local info = I.WeaponInfo[item.class]
+
+    if (!IsValid(weapon) or weapon.ixItem != item or !info or info.kind != "firearm"
+        or info.launcher or !info.calibre) then
+        client:Notify("Не удалось найти экипированное оружие IWP.")
+        return false
+    end
+
+    if (IsWeaponBusy(weapon) or HasSecondaryAmmo(weapon)) then
+        client:Notify("Сначала завершите перезарядку и разрядите вторичный гранатомёт.")
+        return false
+    end
+
+    local spec = GetWeaponAmmoSpec(item, weapon, info.calibre)
+    if (!spec or spec.calibre != info.calibre) then
+        client:Notify("Не удалось определить точный тип патронов. Разрядка отменена во избежание подмены.")
+        return false
+    end
+
+    local ammoItem = spec.itemUniqueID and ix.item.list[spec.itemUniqueID]
+    if (!ammoItem) then
+        client:Notify("Не найден предмет коробки для этого типа патронов.")
+        return false
+    end
+
+    local clip = math.max(0, math.floor(tonumber(weapon:Clip1()) or 0))
+    local oldMags = table.Copy(weapon:GetMags())
+    local spare = math.max(0, math.floor(tonumber(weapon:GetSpareRounds()) or 0))
+    local total = clip + spare
+
+    if (total <= 0) then
+        client:Notify("Оружие пусто.")
+        return false
+    end
+
+    local boxPlan = BuildBoxPlan(ammoItem, total)
+    local freeSlots = FindFreeAmmoSlots(inventory, #boxPlan)
+    if (!freeSlots or #freeSlots < #boxPlan) then
+        client:Notify("Недостаточно места в инвентаре для всех коробок с патронами.")
+        return false
+    end
+
+    local beforeState, captureError = I.CaptureWeapon(weapon)
+    if (!beforeState) then
+        client:Notify("Не удалось сохранить состояние оружия. Разрядка отменена.")
+        ErrorNoHalt("[SLP IWP Ammo] Pre-unload capture failed: " .. tostring(captureError) .. "\n")
+        return false
+    end
+
+    local insertedRounds = 0
+    for index, boxRounds in ipairs(boxPlan) do
+        local slot = freeSlots[index]
+        local addedX, addedY = slot.inventory:Add(
+            spec.itemUniqueID,
+            1,
+            {rounds = boxRounds},
+            slot.x,
+            slot.y
+        )
+
+        if (!addedX or !addedY) then
+            -- Preserve the exact remaining count if a later inventory insertion
+            -- is rejected after earlier boxes have already been created.
+            local removeFromSpare = math.min(insertedRounds, spare)
+            local removeFromClip = insertedRounds - removeFromSpare
+            local remainingClip = math.max(0, clip - removeFromClip)
+            local leftToRemove = removeFromSpare
+            local remainingMags = {}
+
+            for indexMag = #oldMags, 1, -1 do
+                local magRounds = oldMags[indexMag]
+                local remove = math.min(magRounds, leftToRemove)
+                local left = magRounds - remove
+                if (left > 0) then remainingMags[#remainingMags + 1] = left end
+                leftToRemove = leftToRemove - remove
+            end
+
+            weapon:SetClip1(remainingClip)
+            weapon:SetMags(remainingMags)
+            item:SetData("iwpAmmoVariant", spec.variant)
+            I.SaveItemState(item, weapon)
+
+            local remaining = total - insertedRounds
+            client:Notify("Разрядка остановлена: в коробки перенесено " .. insertedRounds
+                .. " патронов; " .. remaining .. " осталось в оружии. Потери и дублирование исключены.")
+            return false
+        end
+
+        insertedRounds = insertedRounds + boxRounds
+    end
+
+    weapon:SetClip1(0)
+    weapon:SetMags({})
+    ClearAmmoAttachment(weapon)
+    item:SetData("iwpAmmoVariant", nil)
+
+    local saved, saveError = I.SaveItemState(item, weapon)
+    if (!saved) then
+        -- The live weapon is already empty and the boxes have been created.
+        -- Keep this state visible and report the persistence error for diagnosis.
+        ErrorNoHalt("[SLP IWP Ammo] Unload state save failed: " .. tostring(saveError) .. "\n")
+        client:Notify("Патроны извлечены, но не удалось записать состояние предмета. Сообщите администратору.")
+        return false
+    end
+
+    client:EmitSound("items/ammo_pickup.wav", 75, 100, 0.8)
+    client:Notify("Извлечено " .. total .. " патронов в " .. #boxPlan .. " коробок.")
+    return false
+end
+
 if (ix.command) then
     ix.command.Add("SLPIWPAmmoAudit", {
         description = "Проверить сопоставление коробок Anomaly и калибров IWP.",
