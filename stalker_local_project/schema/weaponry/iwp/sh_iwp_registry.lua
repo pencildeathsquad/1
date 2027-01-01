@@ -458,8 +458,9 @@ local function RegisterIWPWeapon(className, swep)
                     if (inventory) then
                         inventory:Remove(medItem.id)
                     else
-                        ErrorNoHalt("[SLP IWP] Depleted medical item has no inventory: "
+                        ErrorNoHalt("[SLP IWP] Depleted medical item has no inventory; removing orphan instance: "
                             .. tostring(medItem.uniqueID) .. "\n")
+                        if (isfunction(medItem.Remove)) then medItem:Remove() end
                     end
                 end
 
