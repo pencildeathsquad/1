@@ -84,10 +84,10 @@ end
 
 local function GetWidth(kind, swep)
     if (kind == "medical" or kind == "device" or kind == "melee") then return 1 end
-    local slot = tonumber(swep.Slot)
+    local slot = tonumber(GetInheritedField(swep, "Slot"))
     if (slot == 0) then return 1 end
     if (slot == 1) then return 2 end
-    if (slot == 3 or swep.Launcher or swep.BeltLinkBones) then return 4 end
+    if (slot == 3 or GetInheritedField(swep, "Launcher") or GetInheritedField(swep, "BeltLinkBones")) then return 4 end
     return 3
 end
 
