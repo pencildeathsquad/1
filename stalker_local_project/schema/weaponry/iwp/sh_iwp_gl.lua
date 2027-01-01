@@ -36,14 +36,14 @@ end
 -- All primary-magazine checks remain in the original action.
 for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
     local item = ix.item.list[uniqueID]
-    local action = item and item.functions and item.functions.LoadIWP
+    local action = item and item.functions and item.functions.SLP_2_Load
     if (action and isfunction(action.OnCanRun)) then
         local oldCanRun = action.OnCanRun
         local boxSpec = spec
 
         action.OnCanRun = function(self, ...)
             local client = self.player
-            if (IsValid(client) and client:GetCharacter() and !IsValid(self.entity)) then
+            if (IsValid(client) and client:GetCharacter()) then
                 local weapon = client:GetActiveWeapon()
                 local feed = I.GetUnderbarrelFeed(weapon)
                 if (feed and I.SupportsAmmoFeed(boxSpec, feed)) then
