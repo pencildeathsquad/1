@@ -1,4 +1,6 @@
--- Shared IWP ammo item actions. Server-side state changes live in sv_iwp_ammo.lua.
+-- Shared IWP ammo item actions.
+-- The Anomaly interaction layer provides a legacy GiveAmmo action; this file
+-- replaces only its visible "Зарядить" entry when an IWP weapon is in hand.
 if (!ix or !ix.item or !Schema or !Schema.IWP) then return end
 
 local I = Schema.IWP
@@ -63,6 +65,118 @@ local function HasSecondaryAmmo(weapon)
     return false
 end
 
+local function IsIWPWeapon(weapon)
+    return IsValid(weapon) and string.StartWith(weapon:GetClass(), "weapon_iwp_")
+end
+
+local function CanLoadIWP(boxItem, client, spec)
+    if (!IsValid(client) or !client:GetCharacter() or !spec) then return false end
+
+    local weapon = client:GetActiveWeapon()
+    if (!IsIWPWeapon(weapon)) then return false end
+
+    local info = I.WeaponInfo[weapon:GetClass()]
+    local item = weapon.ixItem
+    if (!info or info.kind != "firearm" or !item or !item.isIWP
+        or item:GetData("equip", false) != true or IsBusy(weapon)) then return false end
+
+    local rounds = math.max(0, math.floor(tonumber(boxItem:GetData("rounds", boxItem.ammoAmount)) or 0))
+    if (rounds <= 0) then return false end
+
+    -- Underbarrel feeds are distinct from the host rifle's primary calibre.
+    local underbarrelFeed = isfunction(I.GetUnderbarrelFeed) and I.GetUnderbarrelFeed(weapon) or nil
+    if (spec.feed == "underbarrel_m433" or (istable(spec.feeds) and spec.feeds.underbarrel_vog25)) then
+        return underbarrelFeed != nil and isfunction(I.SupportsAmmoFeed)
+            and I.SupportsAmmoFeed(spec, underbarrelFeed)
+            and !(isfunction(weapon.GetGLMode) and weapon:GetGLMode())
+    end
+
+    -- Standalone launchers (M320, RG-6/RGM-40, RPG-7) have explicit feeds.
+    if (spec.feed != nil) then
+        return info.calibre == spec.calibre and info.feed == spec.feed
+            and spec.noAttachment == true
+    end
+
+    return info.kind == "firearm" and !info.launcher and info.calibre == spec.calibre
+        and spec.feed == nil and spec.noAttachment != true
+        and (!spec.beltOnly or info.beltFed)
+end
+
+-- Preserve the original Anomaly reserve-ammo action for non-IWP weapons.
+for uniqueID, spec in pairs(I.AmmoBoxByItem or {}) do
+    local item = ix.item.list[uniqueID]
+    if (item) then
+        item.functions = item.functions or {}
+        local legacyAction = item.functions.SLP_2_Load
+
+        item.functions.SLP_2_Load = {
+            name = "Зарядить",
+            tip = "Загрузить коробку в совместимое оружие",
+            icon = "icon16/add.png",
+            OnRun = function(self)
+                local client = self.player
+                if (!IsValid(client) or !client:GetCharacter()) then return false end
+
+                local weapon = client:GetActiveWeapon()
+                if (!IsIWPWeapon(weapon)) then
+                    if (legacyAction and isfunction(legacyAction.OnRun)) then
+                        return legacyAction.OnRun(self)
+                    end
+                    client:Notify("Нет совместимого оружия для этой коробки.")
+                    return false
+                end
+
+                if (IsValid(self.entity)) then
+                    local inventory = client:GetCharacter():GetInventory()
+                    local itemID = self.id
+                    local success, err = self:Transfer(inventory:GetID(), nil, nil, client)
+                    if (!success) then
+                        client:NotifyLocalized(err or "unknownError")
+                        return false
+                    end
+
+                    -- A world item must first become a normal inventory instance;
+                    -- only then can its remaining rounds be updated safely.
+                    timer.Simple(0, function()
+                        if (!IsValid(client) or !client:GetCharacter()) then return end
+                        local box = ix.item.instances[itemID]
+                        if (!box) then return end
+
+                        local consumed = I.LoadAmmoBox(box, client)
+                        if (consumed) then
+                            local target = ix.item.inventories[box.invID]
+                            if (target) then target:Remove(itemID) else box:Remove() end
+                        end
+                    end)
+                    return true
+                end
+
+                if (!CanLoadIWP(self, client, spec)) then
+                    client:Notify("Эта коробка не подходит к оружию в руках.")
+                    return false
+                end
+
+                return I.LoadAmmoBox(self, client)
+            end,
+            OnCanRun = function(self)
+                local client = self.player
+                if (!IsValid(client) or !client:GetCharacter()) then return false end
+
+                local weapon = client:GetActiveWeapon()
+                if (IsIWPWeapon(weapon)) then
+                    return CanLoadIWP(self, client, spec)
+                end
+
+                if (legacyAction and isfunction(legacyAction.OnCanRun)) then
+                    return legacyAction.OnCanRun(self)
+                end
+
+                return false
+            end
+        }
+    end
+end
+
 for className, uniqueID in pairs(I.Weapons or {}) do
     local weaponClass = className
     local info = I.WeaponInfo[weaponClass]
@@ -106,3 +220,5 @@ for className, uniqueID in pairs(I.Weapons or {}) do
         }
     end
 end
+
+print("[SLP IWP Ammo] Shared IWP ammunition actions loaded.")
