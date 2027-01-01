@@ -105,7 +105,8 @@ local function GetDescription(className, swep, kind, mass)
     end
 
     local calibre = tostring(swep.Calibre or "не указан в SWEP")
-    local primary = GetInheritedField(swep, "Primary") or {}\n    local ammo = tostring(primary.Ammo or "none")
+    local primary = GetInheritedField(swep, "Primary") or {}
+    local ammo = tostring(primary.Ammo or "none")
     local clip = tonumber(primary.ClipSize) or 0
     local special = ""
     if (swep.BeltLinkBones) then
