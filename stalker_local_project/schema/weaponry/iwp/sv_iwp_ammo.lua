@@ -84,7 +84,7 @@ function I.LoadAmmoBox(boxItem)
 
     local info = I.WeaponInfo[weapon:GetClass()]
     local item = weapon.ixItem
-    local spec = boxItem.iwpAmmoSpec or I.AmmoBoxMap[boxItem.ammo]
+    local spec = boxItem.iwpAmmoSpec or I.AmmoBoxByItem[boxItem.uniqueID] or I.AmmoBoxMap[boxItem.ammo]
 
     if (!info or info.kind != "firearm" or info.launcher or !info.calibre
         or !item or !item.isIWP or item:GetData("equip", false) != true) then
@@ -92,7 +92,7 @@ function I.LoadAmmoBox(boxItem)
         return false
     end
 
-    if (!spec or spec.calibre != info.calibre) then
+    if (!spec or spec.calibre != info.calibre or (spec.beltOnly and !info.beltFed)) then
         client:Notify("Калибр коробки не соответствует оружию.")
         return false
     end
@@ -187,10 +187,12 @@ local function FindVariantSpec(calibre, variant)
     end
 end
 
-local function GetWeaponAmmoSpec(item, weapon, calibre)
+local function GetWeaponAmmoSpec(item, weapon, calibre, beltFed)
     local attachmentID = GetAmmoAttachment(weapon)
     if (attachmentID) then
-        return I.AmmoVariants[attachmentID]
+        local attachedSpec = I.AmmoVariants[attachmentID]
+        if (attachedSpec and attachedSpec.beltOnly and !beltFed) then return nil end
+        return attachedSpec
     end
 
     local savedVariant = item:GetData("iwpAmmoVariant")
@@ -290,7 +292,7 @@ function I.UnloadWeaponAmmo(item)
         return false
     end
 
-    local spec = GetWeaponAmmoSpec(item, weapon, info.calibre)
+    local spec = GetWeaponAmmoSpec(item, weapon, info.calibre, info.beltFed)
     if (!spec or spec.calibre != info.calibre) then
         client:Notify("Не удалось определить точный тип патронов. Разрядка отменена во избежание подмены.")
         return false
