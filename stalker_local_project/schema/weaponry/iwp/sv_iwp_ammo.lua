@@ -149,6 +149,12 @@ function I.LoadAmmoBox(boxItem)
 
     accepted = math.max(0, math.min(rounds, math.floor(tonumber(accepted) or 0)))
     if (accepted <= 0) then
+        if (isstring(oldMagData) and isfunction(weapon.SetMagData)) then
+            weapon:SetMagData(oldMagData)
+        else
+            weapon:SetMags(oldMags)
+        end
+        weapon:SetClip1(oldClip)
         weapon:SetAttData(oldAttData)
         client:Notify("В оружии нет свободного места для дополнительных патронов.")
         return false
