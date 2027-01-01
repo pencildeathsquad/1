@@ -16,6 +16,27 @@ I.CalibreVariants = I.CalibreVariants or {}
 I.AmmoBoxMap = I.AmmoBoxMap or {}
 I.AmmoItemByVariant = I.AmmoItemByVariant or {}
 
+I.DefaultAmmoVariantByCalibre = I.DefaultAmmoVariantByCalibre or {
+    ["1143x23"] = "fmj",
+    ["127x55"] = "fmj",
+    ["12x70"] = "buck",
+    ["357"] = "hp",
+    ["46x30"] = "fmj",
+    ["50bmg"] = "ball",
+    ["545x39"] = "ps",
+    ["556x45"] = "fmj",
+    ["57x28"] = "ss190",
+    ["762x25"] = "p",
+    ["762x39"] = "m43",
+    ["762x51"] = "fmj",
+    ["762x54"] = "7n1",
+    ["792x57"] = "fmj",
+    ["9x18"] = "fmj",
+    ["9x19"] = "fmj",
+    ["9x39"] = "pab9",
+    ["338lapua"] = "lapua"
+}
+
 -- The variant identity is authoritative. PenMult remains neutral until the
 -- weapon pack's damage/penetration balance is calibrated against the project.
 local BOXES = {
