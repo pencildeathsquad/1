@@ -544,12 +544,12 @@ local function OpenPDA(parent, embedded)
                     card.Paint=function(self,cw,ch)
                         surface.SetDrawColor(self:IsHovered() and C.panel3 or C.panel2); surface.DrawRect(0,0,cw,ch)
                         surface.SetDrawColor(C.line); surface.DrawOutlinedRect(0,0,cw,ch,1)
-                        draw.DrawText(table.concat(titleLines,"\\n"),"SLP_PDA_TAB",12,8,C.accent,TEXT_ALIGN_LEFT)
+                        draw.DrawText(table.concat(titlePreview, string.char(10)),"SLP_PDA_TAB",12,8,C.accent,TEXT_ALIGN_LEFT)
                         if selected~="ГРУППИРОВКИ" and shownBodyLines>0 then
                             local preview={}
                             for line=1,shownBodyLines do preview[#preview+1]=bodyLines[line] end
                             if #bodyLines>shownBodyLines then preview[#preview]="... (ПОЛНЫЙ ТЕКСТ ПО НАЖАТИЮ)" end
-                            draw.DrawText(table.concat(preview,"\\n"),"SLP_PDA_SMALL",12,8+titleHeight+4,C.muted,TEXT_ALIGN_LEFT)
+                            draw.DrawText(table.concat(preview, string.char(10)),"SLP_PDA_SMALL",12,8+titleHeight+4,C.muted,TEXT_ALIGN_LEFT)
                         end
                     end
                     card.DoClick=SLP_Click(function()
